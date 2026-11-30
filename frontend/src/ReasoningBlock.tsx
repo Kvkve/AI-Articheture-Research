@@ -33,7 +33,8 @@ function ReasoningBlock({ text, open, onOpenChange }: ReasoningBlockProps) {
       {/* The model ends each paragraph of its reasoning with line breaks.
           Shown at the end of the text, they make an empty line at the bottom
           of the block while the answer arrives. The stored summary of the
-          history has none, so the two would look different. */}
+          history has none, so the two would look different. The cut is made
+          for every block, also for one from the history. */}
       <p className="reasoning-text">{text.trimEnd()}</p>
     </details>
   )
