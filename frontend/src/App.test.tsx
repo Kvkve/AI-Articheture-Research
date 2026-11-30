@@ -548,6 +548,28 @@ describe('App', () => {
     expect(reasoningBlock().textContent).toBe('ReasoningLate thought')
   })
 
+  it('shows the reasoning without the white space at its end', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+
+    // The real model ends each paragraph of its reasoning with two line
+    // breaks. Shown as they are, they make an empty line at the bottom of the
+    // open block.
+    answer.send({ type: 'reasoning', text: 'First thought.\n\n' })
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningFirst thought.'))
+
+    // The line breaks between two paragraphs stay.
+    answer.send({ type: 'reasoning', text: 'Second thought.\n\n' })
+    await vi.waitFor(() =>
+      expect(reasoningBlock().textContent).toBe('ReasoningFirst thought.\n\nSecond thought.'),
+    )
+
+    answer.send({ type: 'text', text: 'Tea.' })
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(reasoningBlock().textContent).toBe('ReasoningFirst thought.\n\nSecond thought.')
+  })
+
   it('shows no reasoning block for an answer that has no reasoning', async () => {
     const answer = await sendHiWithControlledAnswer(() => [])
 
