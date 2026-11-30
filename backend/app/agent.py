@@ -46,6 +46,7 @@ from copilot.session import (
 from copilot.session_events import (
     AssistantMessageData,
     AssistantMessageDeltaData,
+    AssistantReasoningDeltaData,
     SessionErrorData,
     SessionEvent,
     SessionEventType,
@@ -111,9 +112,24 @@ class AnswerTimedOutError(AgentError):
 
 
 @dataclass(frozen=True)
+class AnswerPiece:
+    """One piece of an answer, as the model wrote it.
+
+    "reasoning" is a piece of the summary of the model's reasoning, and
+    "text" is a piece of the answer's text. Many answers have no reasoning.
+    """
+
+    kind: Literal["reasoning", "text"]
+    text: str
+
+
+@dataclass(frozen=True)
 class HistoryMessage:
     role: Literal["user", "assistant"]
     text: str
+    # The stored summary of the model's reasoning for an answer. None for an
+    # answer that had none, and always None for a message of the user.
+    reasoning: str | None = None
 
 
 @dataclass
@@ -277,7 +293,7 @@ class Agent:
 
     async def _produce_pieces(
         self, conversation_id: str, text: str, in_use: _ConversationInUse
-    ) -> AsyncGenerator[str]:
+    ) -> AsyncGenerator[AnswerPiece]:
         if self._in_use.get(conversation_id) is not in_use:
             # Step two came so late that the conversation was given free.
             raise AnswerTimedOutError("The answer was not read in time.")
@@ -307,8 +323,12 @@ class Agent:
             sent = True
             while True:
                 event = await self._next_event(events)
-                if event.type is SessionEventType.ASSISTANT_MESSAGE_DELTA:
-                    yield cast(AssistantMessageDeltaData, event.data).delta_content
+                if event.type is SessionEventType.ASSISTANT_REASONING_DELTA:
+                    reasoning = cast(AssistantReasoningDeltaData, event.data)
+                    yield AnswerPiece(kind="reasoning", text=reasoning.delta_content)
+                elif event.type is SessionEventType.ASSISTANT_MESSAGE_DELTA:
+                    message = cast(AssistantMessageDeltaData, event.data)
+                    yield AnswerPiece(kind="text", text=message.delta_content)
                 elif event.type is SessionEventType.SESSION_ERROR:
                     raise self._provider_error(cast(SessionErrorData, event.data))
                 elif event.type is SessionEventType.SESSION_IDLE:
@@ -540,7 +560,11 @@ class Agent:
 
 
 class Answer:
-    """Step two of sending a message: the pieces of the answer's text.
+    """Step two of sending a message: the pieces of the answer.
+
+    Each piece says whether it belongs to the summary of the model's
+    reasoning or to the answer's text. With the models seen so far, the
+    reasoning comes first, but a reader must not count on that.
 
     Read it with "async for". It ends when the answer ends. Stopping early,
     by aclose() or by cancelling the task that reads it, stops the model and
@@ -562,7 +586,7 @@ class Answer:
     def __aiter__(self) -> "Answer":
         return self
 
-    async def __anext__(self) -> str:
+    async def __anext__(self) -> AnswerPiece:
         return await anext(self._pieces)
 
     async def aclose(self) -> None:
@@ -579,10 +603,18 @@ def _history_from(events: list[SessionEvent]) -> list[HistoryMessage]:
             # "content" is the text as the user sent it. The runtime keeps
             # the text with its date line in another field.
             user_text = cast(UserMessageData, event.data).content
-            history.append(HistoryMessage(role="user", text=user_text))
+            history.append(HistoryMessage(role="user", text=user_text, reasoning=None))
         elif event.type is SessionEventType.ASSISTANT_MESSAGE:
-            answer_text = cast(AssistantMessageData, event.data).content
+            answer = cast(AssistantMessageData, event.data)
             # An answer that was only a request for a tool has no text.
-            if answer_text:
-                history.append(HistoryMessage(role="assistant", text=answer_text))
+            if answer.content:
+                history.append(
+                    HistoryMessage(
+                        role="assistant",
+                        text=answer.content,
+                        # An empty summary is shown as no summary, so a
+                        # frontend needs one rule only: null means none.
+                        reasoning=answer.reasoning_text or None,
+                    )
+                )
     return history

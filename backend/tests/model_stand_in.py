@@ -63,8 +63,14 @@ class RecordedRequest:
 class Plan:
     # The pieces of text to send, in order.
     pieces: list[str] = field(default_factory=list)
+    # The pieces of reasoning to send, in order, in a thinking block before
+    # the text block, as the provider does. Empty means no thinking block.
+    reasoning: list[str] = field(default_factory=list)
     # When set, send this many pieces, then wait until the test calls
-    # let_go(), then send the rest.
+    # let_go(), then send the rest. The pieces of reasoning count first and
+    # the pieces of text after them. So with three pieces of reasoning, 1
+    # holds inside the reasoning, and 3 holds after the reasoning and before
+    # the first piece of text.
     hold_after: int | None = None
     # When set, answer with this status and an error body instead.
     error_status: int | None = None
@@ -78,6 +84,7 @@ class Plan:
     finished: threading.Event = field(default_factory=threading.Event)
     connection_closed_early: threading.Event = field(default_factory=threading.Event)
     _go_on: threading.Event = field(default_factory=threading.Event)
+    # Counts the pieces of reasoning and of text, as hold_after does.
     pieces_sent: int = 0
 
     def let_go(self) -> None:
@@ -110,11 +117,19 @@ class ModelStandIn:
         self._server.server_close()
         self._thread.join()
 
-    def answer(self, *pieces: str) -> Plan:
-        return self._add(Plan(pieces=list(pieces)))
+    def answer(self, *pieces: str, reasoning: list[str] | None = None) -> Plan:
+        return self._add(Plan(pieces=list(pieces), reasoning=list(reasoning or [])))
 
-    def answer_and_hold(self, *pieces: str, hold_after: int) -> Plan:
-        return self._add(Plan(pieces=list(pieces), hold_after=hold_after))
+    def answer_and_hold(
+        self, *pieces: str, hold_after: int, reasoning: list[str] | None = None
+    ) -> Plan:
+        return self._add(
+            Plan(
+                pieces=list(pieces),
+                reasoning=list(reasoning or []),
+                hold_after=hold_after,
+            )
+        )
 
     def fail(self, status: int, echo_key: bool = False) -> Plan:
         return self._add(Plan(error_status=status, echo_key=echo_key))
@@ -207,40 +222,100 @@ class ModelStandIn:
                             },
                         },
                     )
+                    text_index = 0
+                    if plan.reasoning:
+                        if not self._send_thinking_block(plan):
+                            return
+                        text_index = 1
                     self._send_event(
                         "content_block_start",
                         {
                             "type": "content_block_start",
-                            "index": 0,
+                            "index": text_index,
                             "content_block": {"type": "text", "text": ""},
                         },
                     )
-                    for number, piece in enumerate(plan.pieces):
-                        if number == plan.hold_after and not self._wait_for_go_on(plan):
+                    for piece in plan.pieces:
+                        if not self._hold_here(plan):
                             return
                         self._send_event(
                             "content_block_delta",
                             {
                                 "type": "content_block_delta",
-                                "index": 0,
+                                "index": text_index,
                                 "delta": {"type": "text_delta", "text": piece},
                             },
                         )
                         plan.pieces_sent += 1
                     self._send_event(
-                        "content_block_stop", {"type": "content_block_stop", "index": 0}
+                        "content_block_stop",
+                        {"type": "content_block_stop", "index": text_index},
                     )
                     self._send_event(
                         "message_delta",
                         {
                             "type": "message_delta",
                             "delta": {"stop_reason": "end_turn", "stop_sequence": None},
-                            "usage": {"output_tokens": len(plan.pieces)},
+                            "usage": {
+                                "output_tokens": len(plan.reasoning) + len(plan.pieces)
+                            },
                         },
                     )
                     self._send_event("message_stop", {"type": "message_stop"})
                 except (BrokenPipeError, ConnectionResetError):
                     plan.connection_closed_early.set()
+
+            def _send_thinking_block(self, plan: Plan) -> bool:
+                # The form the real provider sent in task 8: the pieces as
+                # thinking deltas, then one signature delta, then the stop.
+                # Returns False when the runtime closed the connection during
+                # a hold.
+                self._send_event(
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {
+                            "type": "thinking",
+                            "thinking": "",
+                            "signature": "",
+                        },
+                    },
+                )
+                for piece in plan.reasoning:
+                    if not self._hold_here(plan):
+                        return False
+                    self._send_event(
+                        "content_block_delta",
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {"type": "thinking_delta", "thinking": piece},
+                        },
+                    )
+                    plan.pieces_sent += 1
+                self._send_event(
+                    "content_block_delta",
+                    {
+                        "type": "content_block_delta",
+                        "index": 0,
+                        "delta": {
+                            "type": "signature_delta",
+                            "signature": "stand-in-signature",
+                        },
+                    },
+                )
+                self._send_event(
+                    "content_block_stop", {"type": "content_block_stop", "index": 0}
+                )
+                return True
+
+            def _hold_here(self, plan: Plan) -> bool:
+                # Holds when the plan says to hold before the next piece.
+                # Returns False when the runtime closed the connection first.
+                if plan.pieces_sent == plan.hold_after:
+                    return self._wait_for_go_on(plan)
+                return True
 
             def _send_event(self, name: str, data: dict[str, Any]) -> None:
                 text = f"event: {name}\ndata: {json.dumps(data)}\n\n"

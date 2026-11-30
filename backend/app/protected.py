@@ -60,6 +60,13 @@ class ConversationList(BaseModel):
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     text: str
+    reasoning: str | None = Field(
+        description=(
+            "The stored summary of the model's reasoning for an answer, as one "
+            "text, or null when the answer has none. Always null for a "
+            "message of the user. Many answers have no reasoning."
+        )
+    )
 
 
 class MessageList(BaseModel):
@@ -176,7 +183,10 @@ async def read_messages(
         )
     history = await agent.read_history(conversation_id)
     return MessageList(
-        messages=[Message(role=message.role, text=message.text) for message in history]
+        messages=[
+            Message(role=message.role, text=message.text, reasoning=message.reasoning)
+            for message in history
+        ]
     )
 
 
@@ -201,6 +211,22 @@ class NewMessage(BaseModel):
 
 # Each kind of message of the stream has a "type" field with no default, so
 # that the generated documentation marks it as always present.
+
+
+class StreamReasoning(BaseModel):
+    """One piece of the summary of the model's reasoning. The pieces come in
+    order, each as soon as the model has written it. Joined in order, they
+    give the summary. Many answers have no reasoning, and then no message of
+    this kind comes. With the models seen so far, every piece comes before
+    the first "text" message, but this order is not promised: a reader must
+    take a "reasoning" message at any place before the end. No message marks
+    the end of the reasoning. A reader that does not show reasoning skips
+    these messages."""
+
+    type: Literal["reasoning"] = Field(description='Always "reasoning".')
+    text: str = Field(
+        description="The piece of the reasoning summary. It may hold line breaks."
+    )
 
 
 class StreamText(BaseModel):
@@ -231,7 +257,8 @@ class StreamError(BaseModel):
 
 
 StreamMessage = Annotated[
-    StreamText | StreamEnd | StreamError, Field(discriminator="type")
+    StreamReasoning | StreamText | StreamEnd | StreamError,
+    Field(discriminator="type"),
 ]
 
 SEND_MESSAGE_DESCRIPTION = """\
@@ -255,8 +282,14 @@ its status code, and never a stream:
 
 The stream. Each message is one line that begins with "data:" and holds one
 JSON object, followed by an empty line. The field "type" of the object gives
-the kind of message: "text", "end" or "error". The "event:" line of
-Server-Sent Events is not used.
+the kind of message: "reasoning", "text", "end" or "error". The "event:" line
+of Server-Sent Events is not used.
+
+A "reasoning" message holds a piece of the summary of the model's reasoning.
+Many answers have none. With the models seen so far the reasoning comes
+before the text, but a reader must take a "reasoning" message at any place
+before the end. No message marks the end of the reasoning. A reader that does
+not show reasoning skips these messages.
 
 A stream ends with exactly one "end" message or one "error" message, and no
 message follows it. No "end" follows an "error". A stream that closes with
@@ -356,7 +389,7 @@ async def begin_sending(
     description=SEND_MESSAGE_DESCRIPTION,
     response_class=EventSourceResponse,
     response_description=(
-        "The stream of the answer. Each message is one of three kinds, told "
+        "The stream of the answer. Each message is one of four kinds, told "
         'apart by the field "type".'
     ),
     responses={
@@ -410,7 +443,10 @@ async def send_message(
 ) -> AsyncIterable[StreamMessage]:
     try:
         async for piece in answer:
-            yield StreamText(type="text", text=piece)
+            if piece.kind == "reasoning":
+                yield StreamReasoning(type="reasoning", text=piece.text)
+            else:
+                yield StreamText(type="text", text=piece.text)
     except AgentError as error:
         # Only an error of the agent module becomes an error message. Any
         # other error is a fault of the backend's own code and must not be

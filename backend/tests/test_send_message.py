@@ -26,7 +26,7 @@ from conftest import (
 from fastapi.testclient import TestClient
 from model_stand_in import ModelStandIn
 
-from app.agent import AgentError, ConversationBusyError
+from app.agent import AgentError, AnswerPiece, ConversationBusyError
 from app.agent_errors import (
     ANSWER_FAILED_TEXT,
     BUSY_TEXT,
@@ -46,6 +46,10 @@ FAILED = {"type": "error", "message": ANSWER_FAILED_TEXT}
 
 def text(piece: str) -> dict[str, str]:
     return {"type": "text", "text": piece}
+
+
+def reasoning(piece: str) -> dict[str, str]:
+    return {"type": "reasoning", "text": piece}
 
 
 def messages_address(conversation_id: str) -> str:
@@ -119,7 +123,7 @@ class RecordedSends:
 class PiecesThenError:
     # Stands in for the Answer of the agent module: gives some pieces, then
     # raises an error of the module, and records whether it was closed.
-    def __init__(self, pieces: list[str], error: AgentError) -> None:
+    def __init__(self, pieces: list[AnswerPiece], error: AgentError) -> None:
         self._pieces = list(pieces)
         self._error = error
         self.closed = False
@@ -127,7 +131,7 @@ class PiecesThenError:
     def __aiter__(self) -> "PiecesThenError":
         return self
 
-    async def __anext__(self) -> str:
+    async def __anext__(self) -> AnswerPiece:
         if self._pieces:
             return self._pieces.pop(0)
         raise self._error
@@ -193,6 +197,67 @@ def test_the_pieces_are_delivered_while_the_answer_is_written(
 
 
 @pytest.mark.usefixtures("model_key")
+def test_the_reasoning_arrives_as_reasoning_messages_and_a_text_reader_can_skip_it(
+    stand_in: ModelStandIn,
+    client: TestClient,
+    add_user: Callable[[str], SavedUser],
+    sign_in: Callable[[SavedUser], str],
+) -> None:
+    stand_in.answer(
+        "Blue ", "and white.", reasoning=["The user asks ", "about the sky.\n", "Air."]
+    )
+    token = sign_in(add_user("alice"))
+    conversation_id = start_conversation(client, token)["id"]
+
+    messages = send(client, token, conversation_id, "What colour is the sky?")
+
+    assert messages == [
+        reasoning("The user asks "),
+        reasoning("about the sky.\n"),
+        reasoning("Air."),
+        text("Blue "),
+        text("and white."),
+        END,
+    ]
+    # A frontend that knows only the three older kinds, and skips any other
+    # kind, still gets the whole answer and one end.
+    older_kinds = [
+        message for message in messages if message["type"] in {"text", "end", "error"}
+    ]
+    assert older_kinds == [text("Blue "), text("and white."), END]
+
+
+@pytest.mark.usefixtures("model_key")
+def test_the_reasoning_is_delivered_while_the_model_writes_it(
+    stand_in: ModelStandIn,
+    client: TestClient,
+    add_user: Callable[[str], SavedUser],
+    sign_in: Callable[[SavedUser], str],
+) -> None:
+    held = stand_in.answer_and_hold(
+        "Blue.", reasoning=["The user asks ", "about the sky."], hold_after=1
+    )
+    token = sign_in(add_user("alice"))
+    conversation_id = start_conversation(client, token)["id"]
+
+    with client.stream(
+        "POST",
+        messages_address(conversation_id),
+        json={"text": "What colour is the sky?"},
+        headers=bearer(token),
+    ) as response:
+        assert response.status_code == 200
+        messages = read_messages(response.iter_lines())
+        # The stand-in holds inside the reasoning, so this piece can only
+        # have come while the model is still writing it.
+        assert next(messages) == reasoning("The user asks ")
+        assert not held.finished.is_set()
+        assert held.pieces_sent == 1
+        held.let_go()
+        assert list(messages) == [reasoning("about the sky."), text("Blue."), END]
+
+
+@pytest.mark.usefixtures("model_key")
 def test_after_a_complete_answer_the_history_holds_the_message_and_the_answer(
     stand_in: ModelStandIn,
     client: TestClient,
@@ -211,8 +276,8 @@ def test_after_a_complete_answer_the_history_holds_the_message_and_the_answer(
     # The text reaches the agent as the user wrote it, not trimmed.
     assert response.json() == {
         "messages": [
-            {"role": "user", "text": user_text},
-            {"role": "assistant", "text": "Blue and white."},
+            {"role": "user", "text": user_text, "reasoning": None},
+            {"role": "assistant", "text": "Blue and white.", "reasoning": None},
         ]
     }
 
@@ -274,7 +339,10 @@ def test_an_error_after_some_pieces_ends_the_stream_with_the_error(
     token = sign_in(add_user("alice"))
     conversation_id = start_conversation(client, token)["id"]
     error_text = secrets.token_hex(8)
-    answer = PiecesThenError(["Half ", "an "], AgentError(error_text))
+    answer = PiecesThenError(
+        [AnswerPiece(kind="text", text="Half "), AnswerPiece(kind="text", text="an ")],
+        AgentError(error_text),
+    )
 
     async def begin_answer(conversation_id: str, message_text: str) -> Any:
         return answer
@@ -453,6 +521,40 @@ def test_a_reader_that_goes_away_stops_the_answer_and_frees_the_conversation(
     assert held.pieces_sent == 1
     portal_of(client).call(wait_until_free, the_agent(), conversation_id)
     # The same conversation takes a new message, with no 409.
+    assert send(client, token, conversation_id, "Something else.") == [
+        text("A new "),
+        text("answer."),
+        END,
+    ]
+
+
+@pytest.mark.usefixtures("model_key")
+def test_a_reader_that_goes_away_during_the_reasoning_stops_the_answer(
+    stand_in: ModelStandIn,
+    client: TestClient,
+    add_user: Callable[[str], SavedUser],
+    sign_in: Callable[[SavedUser], str],
+) -> None:
+    held = stand_in.answer_and_hold(
+        "Never sent.", reasoning=["The user asks ", "about the sky."], hold_after=1
+    )
+    stand_in.answer("A new ", "answer.")
+    token = sign_in(add_user("alice"))
+    conversation_id = start_conversation(client, token)["id"]
+
+    with client.stream(
+        "POST",
+        messages_address(conversation_id),
+        json={"text": "What colour is the sky?"},
+        headers=bearer(token),
+    ) as response:
+        assert next(read_messages(response.iter_lines())) == reasoning("The user asks ")
+    # Leaving the block closes the connection while the stand-in holds
+    # inside the reasoning.
+
+    assert held.connection_closed_early.wait(STAND_IN_WAIT_SECONDS)
+    assert held.pieces_sent == 1
+    portal_of(client).call(wait_until_free, the_agent(), conversation_id)
     assert send(client, token, conversation_id, "Something else.") == [
         text("A new "),
         text("answer."),
@@ -752,7 +854,7 @@ def test_the_api_documentation_describes_the_endpoint_and_the_format(
     content_schema = stream["itemSchema"]["properties"]["data"]["contentSchema"]
     mapping = content_schema["discriminator"]["mapping"]
     assert content_schema["discriminator"]["propertyName"] == "type"
-    assert set(mapping) == {"text", "end", "error"}
+    assert set(mapping) == {"reasoning", "text", "end", "error"}
     for kind, reference in mapping.items():
         model = components[reference.rsplit("/", 1)[-1]]
         assert model["description"], kind
@@ -766,5 +868,21 @@ def test_the_api_documentation_describes_the_endpoint_and_the_format(
         assert answer["description"], status_code
         # The error answers are JSON, not a stream.
         assert set(answer["content"]) == {"application/json"}, status_code
+
+    # The message of the history has the field of the stored reasoning, always
+    # present, described, as a text or null.
+    history_operation = schema["paths"]["/conversations/{conversation_id}/messages"][
+        "get"
+    ]
+    history_schema = history_operation["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+    history_model = components[history_schema["$ref"].rsplit("/", 1)[-1]]
+    message_reference = history_model["properties"]["messages"]["items"]["$ref"]
+    message_model = components[message_reference.rsplit("/", 1)[-1]]
+    reasoning_field = message_model["properties"]["reasoning"]
+    assert "reasoning" in message_model["required"]
+    assert reasoning_field["description"]
+    assert reasoning_field["anyOf"] == [{"type": "string"}, {"type": "null"}]
 
     assert client.get("/docs").status_code == 200
