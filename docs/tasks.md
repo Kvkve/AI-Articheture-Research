@@ -433,10 +433,21 @@ The tasks:
     - The second round found both fixes closed and nothing new that must be fixed. It gave one suggestion on wording, which was taken. That one line was not reviewed again.
     - `reviewer` also reported that every other number of the new section matches the records, and that the four printed scripts are the files that ran.
   - Left open. They are in `docs/status.md` under "Open items":
-    - The product gives the runtime no option for the effort or the output limit. Whether it should get settings for them is the owner's choice.
+    - The product gives the runtime no option for the effort or the output limit. Whether it should get settings for them was the owner's choice. The owner chose on 2026-11-30 not to add them in the first PoC. It is under "Later".
     - Not tested with the real model: a request that reads from the prompt cache, a long conversation, a rate limit of the provider, and the session options through the code of the product.
-- [ ] 9. Show the model's reasoning. A fourth kind of message carries pieces of the reasoning summary. The chat view shows them in a block that the user can open and close. The history shows the stored summary too. This task is dropped if it proves troublesome.
+- [~] 9. Show the model's reasoning. A fourth kind of message carries pieces of the reasoning summary. The chat view shows them in a block that the user can open and close. The history shows the stored summary too. This task is dropped if it proves troublesome.
   - Accepted when: with a stand-in that sends reasoning, the block shows the pieces and closes when the answer starts; with no reasoning there is no block; an old conversation shows its stored reasoning; a frontend that ignores the new kind of message still works.
+  - A trial before the work, on 2026-11-30, in a scratch folder and against the stand-in. It showed that the task is not troublesome. A copy of the stand-in sent a thinking block before the text block. The SDK gave each piece of it as an event of the type `assistant.reasoning_delta`, before the first piece of the text. After the turn, and again after a restart, the history gave the assistant message with the whole summary in the field `reasoning_text`. An answer with no thinking block came with that field empty. A thinking block with no signature gave the same result.
+  - The task raised no design choice with more than one workable option. The plan and the acceptance criteria fix the main points. The main agent asked the owner nothing about the design.
+  - Small choices made inside the plan. The owner was told in conversation on 2026-11-30:
+    - The fourth kind of message has the type "reasoning" and one field, `text`, as a "text" message has. No message marks the end of the reasoning: the first "text" message does.
+    - In the history, the stored reasoning is a new field of the assistant message, `reasoning`. It is `null` when the answer has none. The other way, an entry of its own in the list, was not taken: a frontend that does not know it would show it as an answer, which breaks the fourth acceptance point.
+    - Both changes to the contract only add. A frontend that skips the new kind and does not read the new field works as before.
+    - The page shows the reasoning as plain text, not as Markdown.
+    - The block is the `details` element of HTML, with no new library.
+    - The reasoning of an answer that was stopped or failed leaves the page together with the part of the answer, because the history holds neither.
+    - There is no setting that switches the reasoning off. The cost that is known: the reasoning can repeat parts of the system prompt.
+    - No table changes. The summary is already in the SDK's session files.
 - [ ] 10. The owner reads the changes of the first PoC and asks about anything unclear.
 - [ ] At the end of the first PoC, look back at the choice of the Copilot SDK with what was learned. Write decision record 0007 if the choice stays and has become costly to change
 - [ ] At the end of the first PoC, look back at the working rules. Prune `AGENTS.md` and `CLAUDE.md`. Ask whether the owner's reasons for choices and the owner's reading of changes are enough to find gaps in understanding. Ask whether two untested rules work: "a lesson becomes a check or a rule" and "no new documents outside the document map"
@@ -450,6 +461,8 @@ Tools, knowledge sources and the response cache. Single sign-on. Deployment, and
 Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet.
 
 Before a build for hundreds of users, look again at three choices of the first PoC (the owner asked about this on 2026-11-23). Where the runtime runs: inside the backend's process, a crash stops every conversation. Where the conversation history lives: with several backend machines, session files on one machine's disk cannot be read by the others. The database: SQLite fits one machine only, so a database server is needed. The choices of the Copilot SDK and of Server-Sent Events are expected to carry over. Also decide then where requests are processed: the provider's default lets a request be processed in any region, and a setting keeps it in the United States at 1.1 times the price. Whether that setting can be passed through the Copilot SDK is not checked.
+
+Settings for the effort and for the output limit (found in task 8; the owner chose on 2026-11-30 not to add them in the first PoC). Today the runtime chooses effort "medium" and an output limit that depends on the model, and the product gives it no option. The session options `reasoning_effort` and `max_output_tokens` change them: a trial script showed this, and the code of the product never sent them. The effort also decides how often the model thinks, and so how often the reasoning block of task 9 appears. The cost that was accepted: the owner cannot tune this.
 
 Before tools or knowledge sources are added, decide where an image in an answer may load from (found in task 7). Text from outside can then reach the model, and an answer could send conversation text out in the address of an image.
 
