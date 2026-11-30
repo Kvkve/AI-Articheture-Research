@@ -24,6 +24,7 @@ from model_stand_in import ModelStandIn
 
 from app.agent import (
     AgentError,
+    AnswerPiece,
     ConversationBusyError,
     HistoryMessage,
 )
@@ -208,17 +209,20 @@ def test_the_history_gives_the_messages_in_order(
     stand_in.answer("Blue ", "and white.")
     stand_in.answer("Green", ".")
 
-    async def send(text: str) -> list[str]:
+    async def send(text: str) -> list[AnswerPiece]:
         # The test sends through the agent object of the application, so that
         # it tests the history endpoint alone.
         answer = await the_agent().begin_answer(conversation_id, text)
         return [piece async for piece in answer]
 
     assert portal_of(client).call(send, "What colour is the sky?") == [
-        "Blue ",
-        "and white.",
+        AnswerPiece(kind="text", text="Blue "),
+        AnswerPiece(kind="text", text="and white."),
     ]
-    assert portal_of(client).call(send, "And the grass?") == ["Green", "."]
+    assert portal_of(client).call(send, "And the grass?") == [
+        AnswerPiece(kind="text", text="Green"),
+        AnswerPiece(kind="text", text="."),
+    ]
 
     response = client.get(
         f"/conversations/{conversation_id}/messages", headers=bearer(token)
@@ -227,10 +231,51 @@ def test_the_history_gives_the_messages_in_order(
     assert response.status_code == 200
     assert response.json() == {
         "messages": [
-            {"role": "user", "text": "What colour is the sky?"},
-            {"role": "assistant", "text": "Blue and white."},
-            {"role": "user", "text": "And the grass?"},
-            {"role": "assistant", "text": "Green."},
+            {"role": "user", "text": "What colour is the sky?", "reasoning": None},
+            {"role": "assistant", "text": "Blue and white.", "reasoning": None},
+            {"role": "user", "text": "And the grass?", "reasoning": None},
+            {"role": "assistant", "text": "Green.", "reasoning": None},
+        ]
+    }
+
+
+@pytest.mark.usefixtures("model_key")
+def test_the_history_gives_the_stored_reasoning_or_null(
+    stand_in: ModelStandIn,
+    client: TestClient,
+    add_user: Callable[[str], SavedUser],
+    sign_in: Callable[[SavedUser], str],
+) -> None:
+    token = sign_in(add_user("alice"))
+    conversation_id = start_conversation(client, token)["id"]
+    stand_in.answer("Blue.", reasoning=["The user asks ", "about the sky."])
+    stand_in.answer("Green.")
+
+    async def send(text: str) -> None:
+        # Sends through the agent object, so that the test tests the history
+        # endpoint alone.
+        answer = await the_agent().begin_answer(conversation_id, text)
+        async for _ in answer:
+            pass
+
+    portal_of(client).call(send, "What colour is the sky?")
+    portal_of(client).call(send, "And the grass?")
+
+    response = client.get(
+        f"/conversations/{conversation_id}/messages", headers=bearer(token)
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "messages": [
+            {"role": "user", "text": "What colour is the sky?", "reasoning": None},
+            {
+                "role": "assistant",
+                "text": "Blue.",
+                "reasoning": "The user asks about the sky.",
+            },
+            {"role": "user", "text": "And the grass?", "reasoning": None},
+            {"role": "assistant", "text": "Green.", "reasoning": None},
         ]
     }
 

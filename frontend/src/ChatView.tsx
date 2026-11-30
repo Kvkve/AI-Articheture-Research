@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import {
   AnswerStoppedError,
   BackendError,
@@ -9,6 +9,7 @@ import {
   type StreamMessage,
 } from './backend.ts'
 import ChatMessage from './ChatMessage.tsx'
+import ReasoningBlock from './ReasoningBlock.tsx'
 
 type ChatViewProps = {
   token: string
@@ -32,9 +33,18 @@ type Phase = 'loading' | 'ready' | 'sending' | 'rereading' | 'notFound' | 'faile
 // until the history is read again or the answer ends.
 type Pending = {
   userText: string
+  // The summary of the model's reasoning so far. Empty while none has come.
+  reasoning: string
   answer: string
-  firstPieceArrived: boolean
+  textStarted: boolean
+  // The place that the answer takes in the list of messages once it has
+  // ended. Its reasoning block keeps its open state under this place.
+  answerIndex: number
 }
+
+// Which reasoning blocks are open, by the place of their answer in the list
+// of messages. A place that is missing is a closed block.
+type OpenBlocks = Record<number, boolean>
 
 const CONNECTION_LOST_TEXT = 'The connection was lost before the answer ended.'
 
@@ -46,6 +56,7 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
   const [phase, setPhase] = useState<Phase>('loading')
   const [messages, setMessages] = useState<Message[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [openBlocks, setOpenBlocks] = useState<OpenBlocks>({})
   const [draft, setDraft] = useState('')
   const [errorLine, setErrorLine] = useState<string | null>(null)
   const [notFoundText, setNotFoundText] = useState<string | null>(null)
@@ -58,6 +69,9 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
   const leavingRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const followBottomRef = useRef(true)
+  // True once the user has opened or closed the reasoning block of the
+  // answer that is arriving. The page then no longer opens or closes it.
+  const reasoningChosenRef = useRef(false)
 
   // Reads the history and shows it. isCurrent says whether the answer still
   // belongs on the page when it arrives. The setters run in the callbacks of
@@ -70,6 +84,8 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
             return
           }
           setMessages(history)
+          // Every reasoning block of a history that was read starts closed.
+          setOpenBlocks({})
           setPending(null)
           setPhase('ready')
         },
@@ -146,9 +162,13 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     }
     setErrorLine(null)
     setStopped(false)
-    setPending({ userText: text, answer: '', firstPieceArrived: false })
+    // The message of the user takes the next place, and the answer the one
+    // after it.
+    const answerIndex = messages.length + 1
+    setPending({ userText: text, reasoning: '', answer: '', textStarted: false, answerIndex })
     setPhase('sending')
     followBottomRef.current = true
+    reasoningChosenRef.current = false
     const controller = new AbortController()
     controllerRef.current = controller
 
@@ -181,20 +201,41 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     setDraft('')
     onStreamStarted()
 
+    let reasoning = ''
     let answer = ''
+    let textStarted = false
     let ending: 'end' | 'error' | 'cut' = 'cut'
+    // Opens or closes the block of the arriving answer, unless the user has
+    // chosen by hand.
+    const setBlockOpen = (open: boolean) => {
+      if (!reasoningChosenRef.current) {
+        setOpenBlocks((blocks) => ({ ...blocks, [answerIndex]: open }))
+      }
+    }
     try {
       for await (const message of stream) {
-        if (message.type === 'text') {
+        if (message.type === 'reasoning') {
+          if (reasoning === '' && !textStarted) {
+            // The block appears open with the first piece of reasoning, but
+            // only while the text has not started. The format lets reasoning
+            // come at any place, and nothing would close the block later.
+            setBlockOpen(true)
+          }
+          reasoning += message.text
+        } else if (message.type === 'text') {
+          if (!textStarted) {
+            // The block closes by itself once, when the answer starts.
+            setBlockOpen(false)
+            textStarted = true
+          }
           answer += message.text
-          const answerSoFar = answer
-          setPending({ userText: text, answer: answerSoFar, firstPieceArrived: true })
         } else if (message.type === 'end') {
           ending = 'end'
         } else {
           ending = 'error'
           setErrorLine(message.message)
         }
+        setPending({ userText: text, reasoning, answer, textStarted, answerIndex })
       }
     } catch (error) {
       controllerRef.current = null
@@ -217,7 +258,13 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     }
 
     if (ending === 'end') {
-      setMessages((shown) => [...shown, { role: 'user', text }, { role: 'assistant', text: answer }])
+      // The open state of the block stays under the same place, so the block
+      // stays as it is at this moment.
+      setMessages((shown) => [
+        ...shown,
+        { role: 'user', text, reasoning: null },
+        { role: 'assistant', text: answer, reasoning: reasoning === '' ? null : reasoning },
+      ])
       setPending(null)
       setPhase('ready')
       return
@@ -247,6 +294,23 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     void sendDraft()
   }
 
+  function handleBlockOpenChange(index: number, open: boolean) {
+    setOpenBlocks((blocks) => ({ ...blocks, [index]: open }))
+    if (pending !== null && index === pending.answerIndex) {
+      reasoningChosenRef.current = true
+    }
+  }
+
+  function reasoningBlock(index: number, text: string) {
+    return (
+      <ReasoningBlock
+        text={text}
+        open={openBlocks[index] === true}
+        onOpenChange={(open) => handleBlockOpenChange(index, open)}
+      />
+    )
+  }
+
   function handleStop() {
     controllerRef.current?.abort()
   }
@@ -264,11 +328,15 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
           </p>
         )}
         {messages.map((message, index) => (
-          <ChatMessage key={index} role={message.role} text={message.text} />
+          <Fragment key={index}>
+            {message.role === 'assistant' && message.reasoning && reasoningBlock(index, message.reasoning)}
+            <ChatMessage role={message.role} text={message.text} />
+          </Fragment>
         ))}
         {pending !== null && <ChatMessage role="user" text={pending.userText} />}
-        {pending !== null && pending.firstPieceArrived && <ChatMessage role="assistant" text={pending.answer} />}
-        {pending !== null && !pending.firstPieceArrived && phase === 'sending' && (
+        {pending !== null && pending.reasoning !== '' && reasoningBlock(pending.answerIndex, pending.reasoning)}
+        {pending !== null && pending.textStarted && <ChatMessage role="assistant" text={pending.answer} />}
+        {pending !== null && pending.reasoning === '' && !pending.textStarted && phase === 'sending' && (
           <p className="chat-note" role="status">
             The model is working…
           </p>

@@ -37,6 +37,9 @@ export type Conversation = {
 export type Message = {
   role: 'user' | 'assistant'
   text: string
+  // The stored summary of the model's reasoning for an answer, or null when
+  // the answer has none. Always null for a message of the user.
+  reasoning: string | null
 }
 
 // The token is missing, not valid or expired. The user must sign in again.

@@ -423,6 +423,210 @@ describe('App', () => {
     expect(answer?.closed()).toBe(true)
   })
 
+  // A body that the test writes to message by message, and closes when it
+  // wants. It fails as a fetch body does when the page closes the connection.
+  type ControlledAnswer = {
+    response: Response
+    send: (message: object) => void
+    close: () => void
+  }
+
+  function controlledAnswer(init: RequestInit): ControlledAnswer {
+    let bodyController: ReadableStreamDefaultController<Uint8Array> | undefined
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        bodyController = controller
+        init.signal?.addEventListener('abort', () => {
+          controller.error(new DOMException('The operation was aborted.', 'AbortError'))
+        })
+      },
+    })
+    return {
+      response: new Response(body, { status: 200 }),
+      send: (message) =>
+        bodyController?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(message)}\n\n`)),
+      close: () => bodyController?.close(),
+    }
+  }
+
+  // Opens conversation c1 with the given history reads, sends "Hi", and
+  // gives the body of the answer to the test.
+  async function sendHiWithControlledAnswer(historyReads: () => unknown[]): Promise<ControlledAnswer> {
+    signedInAsAlice([NO_TITLE])
+    window.location.hash = '#/conversations/c1'
+    routes['GET /api/conversations/c1/messages'] = () => jsonAnswer(200, { messages: historyReads() })
+    let answer: ControlledAnswer | undefined
+    routes['POST /api/conversations/c1/messages'] = (init) => {
+      answer = controlledAnswer(init)
+      return answer.response
+    }
+    const user = userEvent.setup()
+    render(<App />)
+    const box = await screen.findByRole('textbox', { name: 'Message' })
+    await screen.findByRole('button', { name: 'Send' })
+    await user.type(box, 'Hi{Enter}')
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    return answer as ControlledAnswer
+  }
+
+  function reasoningBlock(): HTMLDetailsElement {
+    return screen.getByRole('group', { name: 'Reasoning' }) as HTMLDetailsElement
+  }
+
+  it('shows the reasoning open while it arrives, closes it once when the answer starts, and keeps it at the end', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    const user = userEvent.setup()
+
+    answer.send({ type: 'reasoning', text: 'The user asks\n' })
+    answer.send({ type: 'reasoning', text: 'about tea.' })
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningThe user asks\nabout tea.'))
+    expect(reasoningBlock().open).toBe(true)
+    expect(screen.queryByRole('article', { name: 'Answer' })).toBeNull()
+    expect(screen.queryByText('The model is working…')).toBeNull()
+
+    answer.send({ type: 'text', text: 'Tea ' })
+    await screen.findByRole('article', { name: 'Answer' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+
+    // The user opens the block again; more text does not close it.
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    answer.send({ type: 'text', text: 'is green.' })
+    await vi.waitFor(() =>
+      expect(screen.getByRole('article', { name: 'Answer' }).textContent).toBe('Tea is green.'),
+    )
+    expect(reasoningBlock().open).toBe(true)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    // The block is as it was the moment before the end, right above the
+    // answer and not inside it.
+    const block = reasoningBlock()
+    expect(block.open).toBe(true)
+    expect(block.textContent).toBe('ReasoningThe user asks\nabout tea.')
+    const answerArticle = screen.getByRole('article', { name: 'Answer' })
+    expect(block.nextElementSibling).toBe(answerArticle)
+    expect(answerArticle.textContent).toBe('Tea is green.')
+  })
+
+  it("keeps the user's own choice when the text of the answer starts", async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    const user = userEvent.setup()
+    answer.send({ type: 'reasoning', text: 'Thinking' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+
+    // The user closes the block and opens it again by hand.
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+
+    answer.send({ type: 'text', text: 'Hello' })
+    await screen.findByRole('article', { name: 'Answer' })
+    expect(reasoningBlock().open).toBe(true)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(reasoningBlock().open).toBe(true)
+  })
+
+  it('shows reasoning that comes after the text has started in a closed block', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+
+    answer.send({ type: 'text', text: 'Hello' })
+    await screen.findByRole('article', { name: 'Answer' })
+    answer.send({ type: 'reasoning', text: 'Late thought' })
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningLate thought'))
+    expect(reasoningBlock().open).toBe(false)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(reasoningBlock().open).toBe(false)
+    expect(reasoningBlock().textContent).toBe('ReasoningLate thought')
+  })
+
+  it('shows no reasoning block for an answer that has no reasoning', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+
+    answer.send({ type: 'text', text: 'Hello' })
+    await screen.findByRole('article', { name: 'Answer' })
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+
+    expect(document.querySelector('details')).toBeNull()
+  })
+
+  it('shows the stored reasoning of the history in a closed block that opens', async () => {
+    signedInAsAlice([NO_TITLE])
+    window.location.hash = '#/conversations/c1'
+    routes['GET /api/conversations/c1/messages'] = () =>
+      jsonAnswer(200, {
+        messages: [
+          { role: 'user', text: 'First', reasoning: null },
+          { role: 'assistant', text: 'With **reasoning**', reasoning: 'Step one\n**Step two**' },
+          { role: 'user', text: 'Second', reasoning: null },
+          { role: 'assistant', text: 'Without', reasoning: null },
+        ],
+      })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('article', { name: 'Answer' })
+
+    expect(document.querySelectorAll('details').length).toBe(1)
+    const block = reasoningBlock()
+    expect(block.open).toBe(false)
+    expect(block.nextElementSibling).toBe(screen.getAllByRole('article', { name: 'Answer' })[0])
+
+    await user.click(screen.getByText('Reasoning'))
+
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    // Plain text with its line breaks, not Markdown.
+    const text = block.querySelector('.reasoning-text')
+    expect(text?.textContent).toBe('Step one\n**Step two**')
+    expect(block.querySelector('strong')).toBeNull()
+  })
+
+  it('takes the reasoning of a stopped answer off the page when the history is read again', async () => {
+    let historyReads = 0
+    const answer = await sendHiWithControlledAnswer(() => {
+      historyReads += 1
+      return historyReads === 1 ? [] : [{ role: 'user', text: 'Hi', reasoning: null }]
+    })
+    const user = userEvent.setup()
+    answer.send({ type: 'reasoning', text: 'Thinking' })
+    await vi.waitFor(() => expect(reasoningBlock()).toBeDefined())
+
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+
+    expect(await screen.findByText('The answer was stopped.')).toBeDefined()
+    await vi.waitFor(() => expect(historyReads).toBe(2))
+    await screen.findByRole('button', { name: 'Send' })
+    expect(screen.queryByRole('group', { name: 'Reasoning' })).toBeNull()
+    expect(screen.getByRole('article', { name: 'Your message' }).textContent).toBe('Hi')
+  })
+
+  it('takes the reasoning of an answer that ends with "error" off the page when the history is read again', async () => {
+    let historyReads = 0
+    const answer = await sendHiWithControlledAnswer(() => {
+      historyReads += 1
+      return historyReads === 1 ? [] : [{ role: 'user', text: 'Hi', reasoning: null }]
+    })
+    answer.send({ type: 'reasoning', text: 'Thinking' })
+    await vi.waitFor(() => expect(reasoningBlock()).toBeDefined())
+
+    answer.send({ type: 'error', message: 'The answer could not be completed.' })
+    answer.close()
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The answer could not be completed.')
+    await vi.waitFor(() => expect(historyReads).toBe(2))
+    await screen.findByRole('button', { name: 'Send' })
+    expect(screen.queryByRole('group', { name: 'Reasoning' })).toBeNull()
+  })
+
   it('shows the error of the reader when the stream breaks its format', async () => {
     signedInAsAlice([NO_TITLE])
     window.location.hash = '#/conversations/c1'

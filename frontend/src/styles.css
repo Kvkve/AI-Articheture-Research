@@ -179,6 +179,28 @@ textarea:read-only {
   overflow-wrap: anywhere;
 }
 
+/* The block of the model's reasoning, right above its answer. Quieter than
+   the answer, so the eye goes to the answer first. */
+.reasoning {
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-left: 3px solid #d0d7de;
+  color: #57606a;
+}
+
+.reasoning summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+/* Keeps the line breaks of the reasoning, which is plain text. */
+.reasoning-text {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .message-assistant pre {
   overflow-x: auto;
   padding: 0.5rem;

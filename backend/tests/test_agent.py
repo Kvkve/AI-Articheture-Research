@@ -24,6 +24,7 @@ from app.agent import (
     Agent,
     AgentError,
     Answer,
+    AnswerPiece,
     AnswerTimedOutError,
     ConversationBusyError,
     HistoryMessage,
@@ -61,11 +62,19 @@ class MovedClock:
         self._moved_by += seconds
 
 
-async def read_all(answer: Answer) -> list[str]:
+def text_piece(text: str) -> AnswerPiece:
+    return AnswerPiece(kind="text", text=text)
+
+
+def text_pieces(*texts: str) -> list[AnswerPiece]:
+    return [text_piece(text) for text in texts]
+
+
+async def read_all(answer: Answer) -> list[AnswerPiece]:
     return [piece async for piece in answer]
 
 
-async def send(agent: Agent, conversation_id: str, text: str) -> list[str]:
+async def send(agent: Agent, conversation_id: str, text: str) -> list[AnswerPiece]:
     return await read_all(await agent.begin_answer(conversation_id, text))
 
 
@@ -80,12 +89,69 @@ def test_the_pieces_arrive_in_order(stand_in: ModelStandIn) -> None:
     pieces = ["The ", "sky ", "is ", "blue", "."]
     stand_in.answer(*pieces)
 
-    async def steps() -> list[str]:
+    async def steps() -> list[AnswerPiece]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             return await send(agent, conversation_id, "What colour is the sky?")
 
-    assert asyncio.run(steps()) == pieces
+    assert asyncio.run(steps()) == text_pieces(*pieces)
+
+
+@pytest.mark.usefixtures("model_key")
+def test_reasoning_and_text_arrive_in_order_each_with_its_kind(
+    stand_in: ModelStandIn,
+) -> None:
+    stand_in.answer(
+        "The sky ", "is blue.", reasoning=["The user asks ", "about the sky.\n", "Air."]
+    )
+
+    async def steps() -> list[AnswerPiece]:
+        async with started_agent() as agent:
+            conversation_id = await agent.start_conversation()
+            return await send(agent, conversation_id, "What colour is the sky?")
+
+    assert asyncio.run(steps()) == [
+        AnswerPiece(kind="reasoning", text="The user asks "),
+        AnswerPiece(kind="reasoning", text="about the sky.\n"),
+        AnswerPiece(kind="reasoning", text="Air."),
+        AnswerPiece(kind="text", text="The sky "),
+        AnswerPiece(kind="text", text="is blue."),
+    ]
+
+
+@pytest.mark.usefixtures("model_key")
+def test_the_history_gives_the_stored_reasoning_also_after_a_restart(
+    stand_in: ModelStandIn,
+) -> None:
+    stand_in.answer("The sky ", "is blue.", reasoning=["The user asks ", "about air."])
+    stand_in.answer("Green.")
+
+    async def first_run() -> tuple[str, list[HistoryMessage]]:
+        async with started_agent() as agent:
+            conversation_id = await agent.start_conversation()
+            await send(agent, conversation_id, "What colour is the sky?")
+            await send(agent, conversation_id, "And the grass?")
+            return conversation_id, await agent.read_history(conversation_id)
+
+    async def second_run(conversation_id: str) -> list[HistoryMessage]:
+        async with started_agent() as agent:
+            return await agent.read_history(conversation_id)
+
+    conversation_id, history = asyncio.run(first_run())
+    history_after_restart = asyncio.run(second_run(conversation_id))
+
+    expected = [
+        HistoryMessage(role="user", text="What colour is the sky?", reasoning=None),
+        HistoryMessage(
+            role="assistant",
+            text="The sky is blue.",
+            reasoning="The user asks about air.",
+        ),
+        HistoryMessage(role="user", text="And the grass?", reasoning=None),
+        HistoryMessage(role="assistant", text="Green.", reasoning=None),
+    ]
+    assert history == expected
+    assert history_after_restart == expected
 
 
 @pytest.mark.usefixtures("model_key")
@@ -127,13 +193,13 @@ def test_a_second_message_while_answering_is_refused(stand_in: ModelStandIn) -> 
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "First message")
-            assert await anext(answer) == "First "
+            assert await anext(answer) == text_piece("First ")
 
             with pytest.raises(ConversationBusyError):
                 await agent.begin_answer(conversation_id, "Second message")
 
             held.let_go()
-            assert await read_all(answer) == ["answer."]
+            assert await read_all(answer) == text_pieces("answer.")
 
     asyncio.run(steps())
 
@@ -180,14 +246,16 @@ def test_a_conversation_with_no_message_takes_its_first_message_after_a_restart(
         async with started_agent() as agent:
             return await agent.start_conversation()
 
-    async def second_run(conversation_id: str) -> list[str]:
+    async def second_run(conversation_id: str) -> list[AnswerPiece]:
         async with started_agent() as agent:
             assert await agent.read_history(conversation_id) == []
             return await send(agent, conversation_id, "Hello")
 
     conversation_id = asyncio.run(first_run())
 
-    assert asyncio.run(second_run(conversation_id)) == ["Hello ", "after the restart."]
+    assert asyncio.run(second_run(conversation_id)) == text_pieces(
+        "Hello ", "after the restart."
+    )
 
 
 @pytest.mark.usefixtures("model_key")
@@ -195,7 +263,9 @@ def test_closing_the_answer_early_stops_the_model(stand_in: ModelStandIn) -> Non
     held = stand_in.answer_and_hold("one ", "two ", "three ", "four", hold_after=2)
     stand_in.answer("A new ", "answer.")
 
-    async def steps() -> tuple[list[str], list[str], list[HistoryMessage]]:
+    async def steps() -> tuple[
+        list[AnswerPiece], list[AnswerPiece], list[HistoryMessage]
+    ]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Count to four.")
@@ -211,9 +281,9 @@ def test_closing_the_answer_early_stops_the_model(stand_in: ModelStandIn) -> Non
 
     read, next_answer, history = asyncio.run(steps())
 
-    assert read == ["one ", "two "]
+    assert read == text_pieces("one ", "two ")
     assert held.pieces_sent == 2
-    assert next_answer == ["A new ", "answer."]
+    assert next_answer == text_pieces("A new ", "answer.")
     # What the history holds after a stop: the user's message, and no part
     # of the stopped answer.
     assert history == [
@@ -229,11 +299,11 @@ def test_cancelling_the_reading_task_stops_the_model(stand_in: ModelStandIn) -> 
     held = stand_in.answer_and_hold("one ", "two ", "three ", "four", hold_after=2)
     stand_in.answer("A new ", "answer.")
 
-    async def steps() -> tuple[list[str], list[str]]:
+    async def steps() -> tuple[list[AnswerPiece], list[AnswerPiece]]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Count to four.")
-            read: list[str] = []
+            read: list[AnswerPiece] = []
             two_read = asyncio.Event()
 
             async def reader() -> None:
@@ -253,9 +323,9 @@ def test_cancelling_the_reading_task_stops_the_model(stand_in: ModelStandIn) -> 
 
     read, next_answer = asyncio.run(steps())
 
-    assert read == ["one ", "two "]
+    assert read == text_pieces("one ", "two ")
     assert held.pieces_sent == 2
-    assert next_answer == ["A new ", "answer."]
+    assert next_answer == text_pieces("A new ", "answer.")
 
 
 @pytest.mark.usefixtures("model_key")
@@ -266,11 +336,13 @@ def test_a_cancel_scope_like_starlettes_stops_the_model(stand_in: ModelStandIn) 
     held = stand_in.answer_and_hold("one ", "two ", "three ", "four", hold_after=2)
     stand_in.answer("A new ", "answer.")
 
-    async def steps() -> tuple[list[str], list[HistoryMessage], list[str]]:
+    async def steps() -> tuple[
+        list[AnswerPiece], list[HistoryMessage], list[AnswerPiece]
+    ]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Count to four.")
-            read: list[str] = []
+            read: list[AnswerPiece] = []
             two_read = anyio.Event()
 
             async def reader() -> None:
@@ -297,10 +369,10 @@ def test_a_cancel_scope_like_starlettes_stops_the_model(stand_in: ModelStandIn) 
 
     read, history, next_answer = asyncio.run(steps())
 
-    assert read == ["one ", "two "]
+    assert read == text_pieces("one ", "two ")
     assert held.pieces_sent == 2
     assert history == [HistoryMessage(role="user", text="Count to four.")]
-    assert next_answer == ["A new ", "answer."]
+    assert next_answer == text_pieces("A new ", "answer.")
 
 
 @pytest.mark.usefixtures("model_key")
@@ -317,9 +389,9 @@ def test_stopping_the_agent_while_an_answer_is_open_gives_no_sdk_error(
         second_id = await agent.start_conversation()
         # One answer is read and closed after the stop, the other is read on.
         to_close = await agent.begin_answer(first_id, "First")
-        assert await anext(to_close) == "one "
+        assert await anext(to_close) == text_piece("one ")
         to_read = await agent.begin_answer(second_id, "Second")
-        assert await anext(to_read) == "three "
+        assert await anext(to_read) == text_piece("three ")
 
         await agent.stop()
 
@@ -327,7 +399,7 @@ def test_stopping_the_agent_while_an_answer_is_open_gives_no_sdk_error(
         # the SDK would fail the test.
         with contextlib.suppress(AgentError):
             await to_close.aclose()
-        rest: list[str] = []
+        rest: list[AnswerPiece] = []
         with contextlib.suppress(AgentError):
             rest = await read_all(to_read)
         # The end comes at once, with no piece the model sent after the stop.
@@ -352,7 +424,7 @@ def test_a_history_read_that_waits_while_the_agent_stops_ends_with_an_agent_erro
         await agent.start()
         conversation_id = await agent.start_conversation()
         answer = await agent.begin_answer(conversation_id, "Question")
-        assert await anext(answer) == "one "
+        assert await anext(answer) == text_piece("one ")
         reading_answer = asyncio.create_task(read_all(answer))
         reading_history = asyncio.create_task(agent.read_history(conversation_id))
         for _ in range(10):
@@ -388,7 +460,7 @@ def test_a_history_read_that_wakes_after_the_stop_starts_no_runtime(
         assert sdk_client is not None
         conversation_id = await agent.start_conversation()
         answer = await agent.begin_answer(conversation_id, "Question")
-        assert await anext(answer) == "one "
+        assert await anext(answer) == text_piece("one ")
         reading_history = asyncio.create_task(agent.read_history(conversation_id))
         for _ in range(10):
             await asyncio.sleep(0)
@@ -412,14 +484,14 @@ def test_closing_an_answer_before_reading_it_frees_the_conversation(
 ) -> None:
     stand_in.answer("Answered.")
 
-    async def steps() -> list[str]:
+    async def steps() -> list[AnswerPiece]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             unread = await agent.begin_answer(conversation_id, "Never sent.")
             await unread.aclose()
             return await send(agent, conversation_id, "Sent.")
 
-    assert asyncio.run(steps()) == ["Answered."]
+    assert asyncio.run(steps()) == text_pieces("Answered.")
     requests = stand_in.message_requests()
     assert len(requests) == 1
     assert "Never sent." not in requests[0].all_text()
@@ -436,7 +508,7 @@ def test_an_answer_that_is_never_read_frees_the_conversation_after_the_wait(
     monkeypatch.setattr(agent_module, "time", clock)
     stand_in.answer("Answered.")
 
-    async def steps() -> list[str]:
+    async def steps() -> list[AnswerPiece]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             await agent.begin_answer(conversation_id, "Never read.")
@@ -445,7 +517,7 @@ def test_an_answer_that_is_never_read_frees_the_conversation_after_the_wait(
             clock.move_on(Settings().answer_wait_seconds + 1)
             return await send(agent, conversation_id, "After the wait.")
 
-    assert asyncio.run(steps()) == ["Answered."]
+    assert asyncio.run(steps()) == text_pieces("Answered.")
     assert len(stand_in.message_requests()) == 1
 
 
@@ -460,7 +532,7 @@ def test_a_provider_error_reaches_the_reader_without_the_key(
     stand_in.fail(400, echo_key=True)
     stand_in.answer("Working ", "again.")
 
-    async def steps() -> tuple[ModelProviderError, list[str]]:
+    async def steps() -> tuple[ModelProviderError, list[AnswerPiece]]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             if message_before:
@@ -475,7 +547,7 @@ def test_a_provider_error_reaches_the_reader_without_the_key(
     assert "400" in str(error)
     assert model_key not in str(error)
     assert model_key not in repr(error)
-    assert next_answer == ["Working ", "again."]
+    assert next_answer == text_pieces("Working ", "again.")
 
 
 def test_a_silent_provider_ends_the_answer_with_a_time_out(
@@ -487,7 +559,7 @@ def test_a_silent_provider_ends_the_answer_with_a_time_out(
     silent = stand_in.stay_silent()
     stand_in.answer("Back ", "again.")
 
-    async def steps() -> list[str]:
+    async def steps() -> list[AnswerPiece]:
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             with pytest.raises(AnswerTimedOutError):
@@ -495,30 +567,30 @@ def test_a_silent_provider_ends_the_answer_with_a_time_out(
             await wait_for(silent.connection_closed_early)
             return await send(agent, conversation_id, "Hello again.")
 
-    assert asyncio.run(steps()) == ["Back ", "again."]
+    assert asyncio.run(steps()) == text_pieces("Back ", "again.")
 
 
 @pytest.mark.usefixtures("model_key")
 def test_two_conversations_answer_at_the_same_time(stand_in: ModelStandIn) -> None:
     held = stand_in.answer_and_hold("Slow ", "answer.", hold_after=1)
 
-    async def steps() -> tuple[list[str], list[str]]:
+    async def steps() -> tuple[list[AnswerPiece], list[AnswerPiece]]:
         async with started_agent() as agent:
             slow_id = await agent.start_conversation()
             quick_id = await agent.start_conversation()
             slow = await agent.begin_answer(slow_id, "Slow question")
-            assert await anext(slow) == "Slow "
+            assert await anext(slow) == text_piece("Slow ")
             # The slow answer is held open while the quick one is answered.
             stand_in.answer("Quick ", "answer.")
             quick_pieces = await send(agent, quick_id, "Quick question")
             assert not held.finished.is_set()
             held.let_go()
-            return quick_pieces, ["Slow ", *await read_all(slow)]
+            return quick_pieces, [text_piece("Slow "), *await read_all(slow)]
 
     quick_pieces, slow_pieces = asyncio.run(steps())
 
-    assert quick_pieces == ["Quick ", "answer."]
-    assert slow_pieces == ["Slow ", "answer."]
+    assert quick_pieces == text_pieces("Quick ", "answer.")
+    assert slow_pieces == text_pieces("Slow ", "answer.")
 
 
 def test_a_request_holds_only_its_own_conversation_and_the_settings(
@@ -639,14 +711,14 @@ def test_reading_the_history_while_answering_waits_for_the_answer(
         async with started_agent() as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Question")
-            assert await anext(answer) == "Finished "
+            assert await anext(answer) == text_piece("Finished ")
             reading = asyncio.create_task(agent.read_history(conversation_id))
             # Let the read start. It must wait, because the answer is open.
             for _ in range(10):
                 await asyncio.sleep(0)
             assert not reading.done()
             held.let_go()
-            assert await read_all(answer) == ["answer."]
+            assert await read_all(answer) == text_pieces("answer.")
             return await reading
 
     assert asyncio.run(steps()) == [

@@ -7,6 +7,7 @@
 // backend/app/protected.py.
 
 export type StreamMessage =
+  | { type: 'reasoning'; text: string }
   | { type: 'text'; text: string }
   | { type: 'end' }
   | { type: 'error'; message: string }
@@ -92,6 +93,11 @@ function parseMessage(data: string): StreamMessage | null {
   }
 
   switch (parsed.type) {
+    case 'reasoning':
+      if (typeof parsed.text !== 'string') {
+        throw new StreamFormatError()
+      }
+      return { type: 'reasoning', text: parsed.text }
     case 'text':
       if (typeof parsed.text !== 'string') {
         throw new StreamFormatError()

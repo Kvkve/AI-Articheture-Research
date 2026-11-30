@@ -54,6 +54,19 @@ SECOND_ANSWER = ["First piece. ", "Second piece. ", "Third piece. ", "第四段�
 # How many pieces of the second answer the stand-in sends before it holds.
 PIECES_BEFORE_HOLD = 2
 
+# An answer with reasoning, for the test of the reasoning block.
+REASONING_MESSAGE = "Why is the sky blue?"
+REASONING = [
+    "The user asks about the sky. ",
+    "Light meets the air. ",
+    "Blue scatters most.",
+]
+REASONING_ANSWER = ["Because of ", "the air."]
+# How many pieces of the reasoning the stand-in sends before it holds.
+REASONING_PIECES_BEFORE_HOLD = 2
+NO_REASONING_MESSAGE = "And the grass?"
+NO_REASONING_ANSWER = ["It is ", "green."]
+
 
 def free_port() -> int:
     # Asks the system for a port that is free now. Another program could
@@ -301,6 +314,72 @@ def test_two_users_chat_through_the_whole_product(
 
     # Every request that reached the stand-in carried the key of the test,
     # not a key of the machine.
+    requests = stand_in.message_requests()
+    assert len(requests) == 2
+    assert all(request.headers["x-api-key"] == model_key for request in requests)
+
+
+def test_the_reasoning_of_an_answer_shows_in_a_block_that_opens_and_closes(
+    page: Page,
+    stand_in: ModelStandIn,
+    model_key: str,
+    add_user: Callable[[str], SavedUser],
+) -> None:
+    alice = add_user("alice")
+    answers = page.get_by_role("article", name="Answer", exact=True)
+    blocks = page.locator("details")
+    block = page.get_by_role("group", name="Reasoning")
+    send_button = page.get_by_role("button", name="Send")
+
+    sign_in(page, alice)
+    page.get_by_role("button", name="New conversation").click()
+    expect(page).to_have_url(re.compile(r"#/conversations/[^/]+$"))
+    expect(send_button).to_be_visible()
+
+    # The stand-in holds inside the reasoning: the block is open and shows
+    # the pieces that were sent and none of the rest, and no answer yet.
+    plan = stand_in.answer_and_hold(
+        *REASONING_ANSWER,
+        reasoning=REASONING,
+        hold_after=REASONING_PIECES_BEFORE_HOLD,
+    )
+    send(page, REASONING_MESSAGE)
+    expect(block).to_be_visible()
+    expect(block).to_have_js_property("open", value=True)
+    expect(block).to_contain_text("".join(REASONING[:REASONING_PIECES_BEFORE_HOLD]))
+    for piece in REASONING[REASONING_PIECES_BEFORE_HOLD:]:
+        expect(block).not_to_contain_text(piece.strip())
+    expect(answers).to_have_count(0)
+
+    # Once the answer has started, the block is closed and the answer shows.
+    plan.let_go()
+    expect(answers).to_have_text(["".join(REASONING_ANSWER)])
+    expect(send_button).to_be_visible()
+    expect(block).to_have_js_property("open", value=False)
+
+    # An answer with no reasoning gets no block.
+    stand_in.answer(*NO_REASONING_ANSWER)
+    send(page, NO_REASONING_MESSAGE)
+    expect(answers).to_have_text(
+        ["".join(REASONING_ANSWER), "".join(NO_REASONING_ANSWER)]
+    )
+    expect(send_button).to_be_visible()
+    expect(blocks).to_have_count(1)
+
+    # After a reload the stored reasoning is there, in a closed block that
+    # shows the whole summary when it is opened.
+    page.reload()
+    expect(answers).to_have_text(
+        ["".join(REASONING_ANSWER), "".join(NO_REASONING_ANSWER)]
+    )
+    expect(blocks).to_have_count(1)
+    expect(block).to_have_js_property("open", value=False)
+    block.get_by_text("Reasoning", exact=True).click()
+    expect(block).to_have_js_property("open", value=True)
+    reasoning_text = block.locator(".reasoning-text")
+    expect(reasoning_text).to_be_visible()
+    expect(reasoning_text).to_have_text("".join(REASONING))
+
     requests = stand_in.message_requests()
     assert len(requests) == 2
     assert all(request.headers["x-api-key"] == model_key for request in requests)

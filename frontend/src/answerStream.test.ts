@@ -49,6 +49,20 @@ describe('readAnswerStream', () => {
     ])
   })
 
+  it('reads a piece of reasoning', async () => {
+    const messages = await readAll([
+      'data: {"type":"reasoning","text":"The user asks\\nabout"}\n\n',
+      'data: {"type":"text","text":"Hello"}\n\n',
+      'data: {"type":"end"}\n\n',
+    ])
+
+    expect(messages).toEqual([
+      { type: 'reasoning', text: 'The user asks\nabout' },
+      { type: 'text', text: 'Hello' },
+      { type: 'end' },
+    ])
+  })
+
   it('reads a message cut in two chunks', async () => {
     const messages = await readAll(['data: {"type":"te', 'xt","text":"Hello"}\n\n'])
 
@@ -107,7 +121,7 @@ describe('readAnswerStream', () => {
 
   it('skips a kind that it does not know', async () => {
     const messages = await readAll([
-      'data: {"type":"reasoning","text":"thinking"}\n\n',
+      'data: {"type":"a-later-kind","text":"something"}\n\n',
       'data: {"type":"text","text":"Hello"}\n\n',
       'data: {"type":"end"}\n\n',
     ])
@@ -161,6 +175,7 @@ describe('readAnswerStream', () => {
   it('reports a known kind that lacks its field', async () => {
     await expect(readAll(['data: {"type":"text"}\n\n'])).rejects.toBeInstanceOf(StreamFormatError)
     await expect(readAll(['data: {"type":"error"}\n\n'])).rejects.toBeInstanceOf(StreamFormatError)
+    await expect(readAll(['data: {"type":"reasoning"}\n\n'])).rejects.toBeInstanceOf(StreamFormatError)
   })
 
   it('reports JSON that is not an object with a type', async () => {
