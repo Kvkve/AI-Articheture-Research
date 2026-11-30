@@ -435,7 +435,7 @@ The tasks:
   - Left open. They are in `docs/status.md` under "Open items":
     - The product gives the runtime no option for the effort or the output limit. Whether it should get settings for them was the owner's choice. The owner chose on 2026-11-30 not to add them in the first PoC. It is under "Later".
     - Not tested with the real model: a request that reads from the prompt cache, a long conversation, a rate limit of the provider, and the session options through the code of the product.
-- [~] 9. Show the model's reasoning. A fourth kind of message carries pieces of the reasoning summary. The chat view shows them in a block that the user can open and close. The history shows the stored summary too. This task is dropped if it proves troublesome.
+- [x] 9. Show the model's reasoning. A fourth kind of message carries pieces of the reasoning summary. The chat view shows them in a block that the user can open and close. The history shows the stored summary too. This task is dropped if it proves troublesome.
   - Accepted when: with a stand-in that sends reasoning, the block shows the pieces and closes when the answer starts; with no reasoning there is no block; an old conversation shows its stored reasoning; a frontend that ignores the new kind of message still works.
   - A trial before the work, on 2026-11-30, in a scratch folder and against the stand-in. It showed that the task is not troublesome. A copy of the stand-in sent a thinking block before the text block. The SDK gave each piece of it as an event of the type `assistant.reasoning_delta`, before the first piece of the text. After the turn, and again after a restart, the history gave the assistant message with the whole summary in the field `reasoning_text`. An answer with no thinking block came with that field empty. A thinking block with no signature gave the same result.
   - The task raised no design choice with more than one workable option. The plan and the acceptance criteria fix the main points. The main agent asked the owner nothing about the design.
@@ -448,6 +448,51 @@ The tasks:
     - The reasoning of an answer that was stopped or failed leaves the page together with the part of the answer, because the history holds neither.
     - There is no setting that switches the reasoning off. The cost that is known: the reasoning can repeat parts of the system prompt.
     - No table changes. The summary is already in the SDK's session files.
+  - Built on 2026-11-30 in pull request #18. The work had two parts, each accepted and committed before the next: the backend, then the frontend with the browser test. How each point was shown:
+    - With a stand-in that sends reasoning, the block shows the pieces and closes when the answer starts: the second browser test, in `backend/tests/test_browser.py`, runs the real backend against the stand-in. The stand-in holds after two of three pieces of reasoning. The page shows the block, open, with those two pieces and not the third, and no answer. The test lets the stand-in go, and the page shows the answer with the block closed. A unit test of the page shows the same steps one by one, and that the block closes at the first piece of text. The main agent took the closing out of the page, and the unit test and the browser test both failed.
+    - With no reasoning there is no block: in the browser test, a second answer with no reasoning leaves one `details` element on the page, that of the first answer. A unit test shows that an answer with no reasoning has none.
+    - An old conversation shows its stored reasoning: in the browser test, after a reload the block is there, closed, and shows the whole summary when it is opened. Tests of the backend show that the history gives the summary of an answer, also after a restart of the agent, and `null` for an answer with none and for a message of the user.
+    - A frontend that ignores the new kind of message still works: the backend part was committed with the frontend untouched, and every check passed, the browser test too. The reader of that frontend skips a kind that it does not know, and its unit test for this used the kind "reasoning" already. The main agent also drove the unchanged page against the new backend by hand, with an answer that has reasoning: the page said that the model is working, then showed the whole answer, and showed the history after a reload. A test of the backend shows that a reader that keeps only "text", "end" and "error" gets the whole answer and one "end".
+    - Tests also show: the pieces of reasoning and of text arrive in order, each with its kind; reasoning is delivered while the model writes it; a reader that goes away during the reasoning frees the conversation; the generated API documentation lists the four kinds, each with a description, and the field `reasoning` as a text or null.
+    - The main agent broke two things of the backend in memory, and the tests failed on each: a history that drops the reasoning, and an endpoint that sends reasoning as text. `implementer` broke seven things of the backend and seven of the page, with the same result.
+    - The main agent drove the finished page by hand against the stand-in and looked at the screenshots: the open block with two pieces of reasoning and "Stop"; the closed block above the whole answer; after a reload, the block opened with the whole summary, above an answer with no block.
+  - What the task changed, in short:
+    - The contract. The stream has a fourth kind of message, `{"type": "reasoning", "text": "…"}`. A message of the history has a new field, `reasoning`, always present, a text or `null`. The order of "reasoning" and "text" messages is not promised: with the models seen so far, the reasoning comes first.
+    - `backend/app/agent.py`: an answer gives pieces of the type `AnswerPiece`, each with a kind, "reasoning" or "text". `HistoryMessage` has the field `reasoning`.
+    - `backend/tests/model_stand_in.py`: a plan can hold pieces of reasoning. `hold_after` counts the pieces of reasoning first, then the pieces of text.
+    - The page: a new file, `frontend/src/ReasoningBlock.tsx`. The chat view decides which blocks are open.
+    - No table, no setting and no package changed.
+  - Small choices that `implementer` made inside the brief. The owner was told in conversation on 2026-11-30:
+    - The block is a file of its own. Its summary line says "Reasoning".
+    - The note "The model is working…" goes away when the first piece of reasoning arrives.
+    - The page treats a history message with no `reasoning` field, or with an empty one, as one with no reasoning.
+    - The stand-in has one count for the hold, and one hold for each plan, as before.
+    - The browser test of the block is a second test. It starts the servers again and adds about 4 seconds.
+  - Existing tests that changed, as the brief allowed. No assertion got weaker and no test was deleted.
+    - `backend/tests/test_agent.py`: 16 tests compare the pieces of an answer. They now compare pieces with a kind, where they compared strings.
+    - `backend/tests/test_send_message.py`: the stand-in for an answer gives pieces with a kind; one history comparison got the new field; the test of the API documentation expects four kinds.
+    - `backend/tests/test_conversations.py`: one test got pieces with a kind and the new field.
+    - `frontend/src/answerStream.test.ts`: the test of a kind that is not known used the kind "reasoning". It now uses another made-up kind.
+  - Two review rounds, by one `reviewer`.
+    - The first round found nothing that must be fixed. It ran the checks. It broke five things of the page in a scratch copy and two of the backend in memory, and a test failed on each.
+    - It gave four suggestions. Two were taken, by `implementer` in one round of fixes:
+      - A test for the rule that the page keeps the user's own choice of an open or closed block. `reviewer` had broken that rule, and no test failed.
+      - The page opens the block by itself only while the text of the answer has not started. Before, a first piece of reasoning that came after the text had started made the block appear open, and nothing closed it. No model seen so far sends reasoning that late. A test covers it.
+    - Two were not taken. They are under "Known limits": an answer that has reasoning and no text, and the default of the field `reasoning` of `HistoryMessage`.
+    - The main agent read the diff of the round of fixes and ran the checks. It did not break the two rules itself.
+    - The second round found both suggestions closed, nothing that must be fixed and nothing new. It broke each of the two rules in a scratch copy, and each time the new test failed and no other. It also took the opening of the block out, and the test of the first round failed: the fix did not lose that guard. `implementer` had reported the same for the two new tests.
+  - The checks on GitHub passed on the draft of the pull request at the first try, with both browser tests.
+  - Known limits. They are accepted for the first PoC and are not fixed:
+    - The block was seen with the stand-in only, not with a real summary of the real model. A real summary may hold Markdown marks, which the page shows as they are, because the reasoning is plain text.
+    - How often the model thinks is the runtime's choice of effort. In the browser run of task 8, three of five answers had no reasoning, and then there is no block. The owner chose on 2026-11-30 not to add a setting for the effort.
+    - The reasoning can repeat parts of the system prompt, and no setting switches the reasoning off: the backend sends it to every reader. Look at this before a system prompt holds anything that a user must not see.
+    - An answer that has reasoning and no text is left out of the history, with its reasoning: the agent module leaves out an assistant message with no text, as it did before. The page shows such an answer until the next read of the history. This was not seen with the stand-in or with the real model.
+    - No test fails when the model is not stopped after a reader has gone away, as long as the session is disconnected: the disconnect alone closes the request to the stand-in. `implementer` found this. It held before task 9, for the text too.
+    - `HistoryMessage` gives `reasoning` a default of `None`. So the tests from before this task did not change, and code that builds one and forgets the field gets no error. One place builds them today, and it gives the field.
+    - When the page closes the block in the same instant in which the user clicks it, the click may be read the wrong way. `reviewer` named this and did not see it.
+    - The order of the block and the answer is fixed: the block is above the answer, also when the reasoning came after the text.
+    - `./scripts/check.sh` now takes about 160 seconds.
+  - The diagram was not drawn in the session. Its text was checked with a small script: every box that an arrow names is defined, every box is on an arrow, every group is closed, and every file in a box is in the table. The picture that GitHub draws is the one that counts.
 - [ ] 10. The owner reads the changes of the first PoC and asks about anything unclear.
 - [ ] At the end of the first PoC, look back at the choice of the Copilot SDK with what was learned. Write decision record 0007 if the choice stays and has become costly to change
 - [ ] At the end of the first PoC, look back at the working rules. Prune `AGENTS.md` and `CLAUDE.md`. Ask whether the owner's reasons for choices and the owner's reading of changes are enough to find gaps in understanding. Ask whether two untested rules work: "a lesson becomes a check or a rule" and "no new documents outside the document map"
