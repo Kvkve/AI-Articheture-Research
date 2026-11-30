@@ -510,6 +510,44 @@ describe('App', () => {
     expect(answerArticle.textContent).toBe('Tea is green.')
   })
 
+  it("keeps the user's own choice when the text of the answer starts", async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    const user = userEvent.setup()
+    answer.send({ type: 'reasoning', text: 'Thinking' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+
+    // The user closes the block and opens it again by hand.
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+
+    answer.send({ type: 'text', text: 'Hello' })
+    await screen.findByRole('article', { name: 'Answer' })
+    expect(reasoningBlock().open).toBe(true)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(reasoningBlock().open).toBe(true)
+  })
+
+  it('shows reasoning that comes after the text has started in a closed block', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+
+    answer.send({ type: 'text', text: 'Hello' })
+    await screen.findByRole('article', { name: 'Answer' })
+    answer.send({ type: 'reasoning', text: 'Late thought' })
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningLate thought'))
+    expect(reasoningBlock().open).toBe(false)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(reasoningBlock().open).toBe(false)
+    expect(reasoningBlock().textContent).toBe('ReasoningLate thought')
+  })
+
   it('shows no reasoning block for an answer that has no reasoning', async () => {
     const answer = await sendHiWithControlledAnswer(() => [])
 

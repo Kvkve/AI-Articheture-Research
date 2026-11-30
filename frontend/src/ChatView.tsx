@@ -215,8 +215,10 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     try {
       for await (const message of stream) {
         if (message.type === 'reasoning') {
-          if (reasoning === '') {
-            // The block appears open with the first piece of reasoning.
+          if (reasoning === '' && !textStarted) {
+            // The block appears open with the first piece of reasoning, but
+            // only while the text has not started. The format lets reasoning
+            // come at any place, and nothing would close the block later.
             setBlockOpen(true)
           }
           reasoning += message.text
