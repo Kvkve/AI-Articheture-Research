@@ -271,6 +271,54 @@ This is task 8 of the first PoC. The owner chose that the main agent drives the 
 - The settings were tried with the trial script, not through the code of the product.
 - The outside connections of the runtime were not recorded this time.
 
+## Fifth run: the reasoning block with the real model (2026-11-30)
+
+Task 9 of the first PoC built the block that shows the model's reasoning, and showed it with the stand-in of the tests only. After the task was merged, the owner agreed to one look with the real model. This is that look: one message, one run.
+
+### Method
+
+- A cloud session on the project environment `AI-Articheture-Research`, which holds the key in the variable `POC_MODEL_API_KEY`. `microsoft-copilot-sdk==2.0.1`, Playwright 1.63.0 with the Chromium of the session, without a window.
+- The product as it is on `main` after task 9, commit 7565650, with no change. The backend runs under uvicorn with the real key and the model from configuration, `claude-haiku-5-5`. The page runs on the development server of the frontend. The database file and the session folder are in a scratch folder.
+- One script starts both servers, signs a throwaway user in, starts a conversation and sends one message: "I have a 3-litre jug and a 5-litre jug and a tap. Describe the shortest way to measure exactly 4 litres, as numbered steps." This is the message of the fourth run that made the model think for seconds. The script would have sent a second message only if the first answer had come with no reasoning. It did not need to.
+- While the answer arrives, the script reads the page about every 0.03 seconds: whether the block is there, whether it is open, how long its text is, and whether an answer is there. It takes pictures and records a video of the page. A picture stops the reading for a moment, so the script does not see every state of the page.
+- The key. The script never reads it. The backend gets it from the environment of the session. A search after the run is under "Results".
+- All of this is evidence of the kind "measured data, one request on one machine, one model".
+
+### Results
+
+1. The block on the page, while the answer arrived.
+   - The page said "The model is working…" from the first reading, at 0.05 seconds, to the reading at 1.85 seconds.
+   - At 1.88 seconds the block was there, open, with 33 characters of reasoning. It stayed open and its text grew: the script saw it at 20 different lengths. At 4.90 seconds, the last reading before the answer, it held 627 characters.
+   - At 4.93 seconds the answer was there, with 429 characters, and the block was closed and held all 906 characters of the reasoning. No reading shows an answer together with an open block, and none shows a closed block before the answer.
+   - At 5.21 seconds the answer had ended, with 538 characters. The script saw the answer at three different lengths only. So here, as in the fourth run, the reasoning came during the wait and the text came almost at once.
+2. The reasoning text.
+   - Three paragraphs of plain prose in the first person, such as "I'm working through the water jug puzzle, aiming for the shortest sequence of fills and pours." It holds no Markdown marks: no asterisks, no backticks, no heading marks, no list marks. So the choice to show it as plain text cost nothing here.
+   - It is a summary, not the model's full thinking: 906 characters for 791 reasoning tokens.
+   - The pieces that arrived end with two line breaks. The page shows them as an empty line at the bottom of the open block.
+3. After a reload.
+   - The page showed one block, closed. Opened by hand, it showed the stored summary: 904 characters, the same text as before the reload without the two line breaks at its end.
+4. The answer was drawn as Markdown: a sentence, then a numbered list of six steps with bold words.
+5. Timing, tokens and cost, from the one usage record that the runtime wrote.
+   - Time to the first token: 1.74 seconds. Duration: 5.01 seconds. The first reasoning was on the page at 1.88 seconds, so the product's own path added about 0.14 seconds.
+   - 169 input tokens and 1,066 output tokens, of which 791 were reasoning. Both cache counts were 0. The record names the effort "medium" and reports a cost of 0, as in the fourth run.
+   - At the prices of the fourth run, $0.10 for a million input tokens and $0.50 for a million output tokens, the request cost about $0.0006.
+6. No error and no warning in the console of the page. No line with an error or a warning in the log of the backend.
+7. The key. A search after the run looked for the bytes of the key in every file of the scratch folder of the session, 105 files with the pictures, the video and the logs, and in the 271 files of the repository outside the installed packages. No file holds it.
+8. The main agent looked at the pictures and sent three of them and the video to the owner in the conversation. They are not in the repository.
+
+### What this changes
+
+- The reasoning block works with the real model: it opens when the reasoning starts, grows, closes when the answer starts, and comes back from the history after a reload. Until now this was shown with the stand-in only.
+- New: the live reasoning and the stored summary differ by two line breaks at the end. The open block shows an empty line at its bottom while the answer arrives. The block from the history does not.
+- The first reasoning reached the page 0.14 seconds after the runtime's time to the first token. The fourth run measured 0.10 to 0.23 seconds for the first text.
+
+### Limits of this run
+
+- One message and one request. The timings are single numbers.
+- One summary. Whether a real summary can hold Markdown marks is still not known.
+- An answer with no reasoning was not sent in this run. The fourth run and the tests cover it.
+- "Stop" during the reasoning was not tried with the real model. A test covers it against the stand-in.
+
 ## Not tested
 
 - Latency over many runs. Answers of many thousands of tokens. A rate limit of the provider. Providers other than Anthropic, and models other than `claude-opus-5-5` and `claude-haiku-5-5`. The open BYOK bugs listed in the basics note.
@@ -1107,4 +1155,282 @@ async function newConversation(page) {
   fs.writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1));
   console.log('console errors of the page:', results.console.length);
 })().catch((error) => { console.error('FAILED', error); process.exit(1); });
+```
+
+## The trial script of the fifth run
+
+The fifth run used the script below. It is a throwaway experiment and not project code. It ran from `backend/`, from a scratch folder outside the repository. A second script of under 30 lines is not printed: it reads the key from the variable, searches the bytes of each file, and prints the number of files searched and the names of files that hold the key.
+
+```python
+# Trial for task 9: the reasoning block of the page with the REAL model.
+# Throwaway experiment. Not project code.
+#
+# The backend gets the model key from the environment of the session. This
+# script never reads the key, never prints it and never writes it. Each
+# message calls the real model and costs money: the script sends one message,
+# and one more only when the first answer came with no reasoning.
+#
+# Run from backend/:
+#   PYTHONPATH=. uv run --no-sync python <this file> <output folder>
+import json
+import os
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx2
+from playwright.sync_api import Page, expect, sync_playwright
+
+OUT = Path(sys.argv[1]).resolve()
+OUT.mkdir(parents=True, exist_ok=True)
+BACKEND = Path.cwd()
+FRONTEND = BACKEND.parent / "frontend"
+
+MESSAGES = [
+    "I have a 3-litre jug and a 5-litre jug and a tap. Describe the shortest "
+    "way to measure exactly 4 litres, as numbered steps.",
+    "Ann, Ben and Cy share a bill of 127.50. Ann pays twice as much as Ben, "
+    "and Ben pays 10 more than Cy. How much does each pay? Give the three "
+    "amounts and one line that checks the sum.",
+]
+
+READ_PAGE = """
+() => {
+  const blocks = document.querySelectorAll('details.reasoning')
+  const answers = document.querySelectorAll('article[aria-label="Answer"]')
+  const last = blocks.length ? blocks[blocks.length - 1] : null
+  const lastAnswer = answers.length ? answers[answers.length - 1] : null
+  const text = last ? last.querySelector('.reasoning-text') : null
+  return {
+    blocks: blocks.length,
+    open: last ? last.open : null,
+    reasoningLength: text ? text.textContent.length : 0,
+    answers: answers.length,
+    answerLength: lastAnswer ? lastAnswer.textContent.length : 0,
+    working: document.body.innerText.includes('The model is working'),
+    stop: [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Stop'),
+  }
+}
+"""
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def start(command: list[str], folder: Path, environment: dict[str, str], log: Path) -> subprocess.Popen[bytes]:
+    return subprocess.Popen(command, cwd=folder, env=environment, stdout=log.open("wb"), stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def stop(process: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(10)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+    except ProcessLookupError:
+        process.wait()
+
+
+def wait_for(address: str, process: subprocess.Popen[bytes], log: Path) -> None:
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise SystemExit(f"server for {address} stopped:\n{log.read_text()}")
+        try:
+            if httpx2.get(address, timeout=1.0, trust_env=False).status_code == 200:
+                return
+        except httpx2.TransportError:
+            pass
+        time.sleep(0.1)
+    raise SystemExit(f"{address} did not answer:\n{log.read_text()}")
+
+
+def one_message(page: Page, number: int, text: str, answers_before: int) -> dict:
+    """Sends one message and watches the page until the answer has ended."""
+    label = f"message{number}"
+    page.get_by_role("textbox", name="Message", exact=True).fill(text)
+    started = time.monotonic()
+    page.get_by_role("button", name="Send").click()
+    timeline = []
+    first_reasoning = None
+    first_text = None
+    shots = 0
+    last_shot_at = 0.0
+    closed_at = None
+    while True:
+        at = time.monotonic() - started
+        state = page.evaluate(READ_PAGE)
+        timeline.append({"at": round(at, 3), **state})
+        answering = state["answers"] > answers_before
+        if state["reasoningLength"] > 0 and first_reasoning is None and not answering:
+            first_reasoning = at
+        if answering and first_text is None:
+            first_text = at
+            page.screenshot(path=str(OUT / f"{label}_3_answer_started.png"))
+        if answering and state["open"] is False and closed_at is None:
+            closed_at = at
+        # Up to three pictures while the reasoning arrives and no answer yet.
+        if first_reasoning is not None and not answering and shots < 3 and at - last_shot_at > 1.0:
+            shots += 1
+            last_shot_at = at
+            page.screenshot(path=str(OUT / f"{label}_{shots}_reasoning_arriving_{shots}.png"))
+        if answering and not state["stop"]:
+            break
+        if at > 150:
+            raise SystemExit(f"{label}: no end after 150 seconds: {state}")
+        time.sleep(0.03)
+    ended = time.monotonic() - started
+    final = page.evaluate(READ_PAGE)
+    page.screenshot(path=str(OUT / f"{label}_4_answer_complete.png"))
+    result = {
+        "message": text,
+        "had_reasoning_block": final["blocks"] > 0 and final["reasoningLength"] > 0,
+        "seconds_to_first_reasoning_on_the_page": None if first_reasoning is None else round(first_reasoning, 2),
+        "seconds_to_first_text_on_the_page": None if first_text is None else round(first_text, 2),
+        "seconds_to_the_end": round(ended, 2),
+        "block_open_at_the_end": final["open"],
+        "block_was_open_while_reasoning_arrived": any(
+            s["reasoningLength"] > 0 and s["answers"] == answers_before and s["open"] for s in timeline
+        ),
+        "block_was_closed_once_the_answer_started": closed_at is not None,
+        "working_note_seen_before_the_first_piece": any(s["working"] for s in timeline),
+        "reasoning_characters": final["reasoningLength"],
+        "answer_characters": final["answerLength"],
+        "steps_in_which_the_reasoning_grew": len({s["reasoningLength"] for s in timeline if s["reasoningLength"] > 0}),
+        "pictures_while_reasoning_arrived": shots,
+    }
+    (OUT / f"{label}_timeline.json").write_text(json.dumps(timeline, indent=1))
+    return result
+
+
+def main() -> None:
+    run = OUT / "run"
+    run.mkdir(exist_ok=True)
+    children: list[subprocess.Popen[bytes]] = []
+    environment = dict(os.environ)
+    environment["POC_DATABASE_FILE"] = str(run / "app.db")
+    environment["POC_SESSION_DIRECTORY"] = str(run / "sessions")
+    environment["POC_TOKEN_SECRET_KEY"] = secrets.token_urlsafe(48)
+    if not environment.get("POC_MODEL_API_KEY"):
+        raise SystemExit("The session has no model key. Nothing was sent.")
+
+    from app.database import connect, create_tables
+    from app.users import create_user
+
+    password = secrets.token_urlsafe(16)
+    connection = connect(run / "app.db")
+    create_tables(connection)
+    create_user(connection, "trial_user", password)
+    connection.close()
+
+    results = []
+    try:
+        backend_port = free_port()
+        backend_log = run / "backend.log"
+        backend = start([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(backend_port)], BACKEND, environment, backend_log)
+        children.append(backend)
+        wait_for(f"http://127.0.0.1:{backend_port}/health", backend, backend_log)
+
+        page_port = free_port()
+        page_log = run / "frontend.log"
+        page_environment = {k: v for k, v in os.environ.items() if k != "POC_MODEL_API_KEY"}
+        page_environment["POC_BACKEND_ADDRESS"] = f"http://127.0.0.1:{backend_port}"
+        vite = start([str(FRONTEND / "node_modules" / ".bin" / "vite"), "--host", "127.0.0.1", "--port", str(page_port), "--strictPort"], FRONTEND, page_environment, page_log)
+        children.append(vite)
+        wait_for(f"http://127.0.0.1:{page_port}/api/health", vite, page_log)
+
+        with sync_playwright() as playwright:
+            chromium = playwright.chromium.launch()
+            context = chromium.new_context(
+                viewport={"width": 1100, "height": 760},
+                device_scale_factor=2,
+                record_video_dir=str(OUT / "video"),
+                record_video_size={"width": 1100, "height": 760},
+            )
+            page = context.new_page()
+            expect.set_options(timeout=20_000)
+            console: list[str] = []
+            page.on("console", lambda m: console.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
+            page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
+            page.goto(f"http://127.0.0.1:{page_port}")
+            page.get_by_role("textbox", name="User name").fill("trial_user")
+            page.get_by_label("Password").fill(password)
+            page.get_by_role("button", name="Sign in").click()
+            expect(page.get_by_text("Signed in as trial_user")).to_be_visible()
+            page.get_by_role("button", name="New conversation").click()
+            expect(page.get_by_role("button", name="Send")).to_be_visible()
+            # The page makes a new chat view for a new conversation. Wait
+            # until it is there before a message is written.
+            expect(page).to_have_url(__import__("re").compile(r"#/conversations/[^/]+$"))
+            time.sleep(0.5)
+
+            answers_before = 0
+            for number, text in enumerate(MESSAGES, start=1):
+                result = one_message(page, number, text, answers_before)
+                results.append(result)
+                answers_before += 1
+                print(json.dumps(result, indent=1))
+                if result["had_reasoning_block"]:
+                    break
+                print(f"message {number}: the answer came with no reasoning.")
+
+            blocks = page.locator("details.reasoning")
+            if blocks.count() > 0:
+                block = blocks.last
+                block.locator("summary").click()
+                expect(block).to_have_js_property("open", True)
+                time.sleep(0.3)
+                block.scroll_into_view_if_needed()
+                page.screenshot(path=str(OUT / "5_block_opened_by_hand.png"))
+                (OUT / "reasoning_text.txt").write_text(block.locator(".reasoning-text").inner_text())
+            answers = page.get_by_role("article", name="Answer", exact=True)
+            (OUT / "answer_text.txt").write_text(answers.last.inner_text())
+
+            page.reload()
+            expect(answers).to_have_count(answers_before)
+            time.sleep(0.5)
+            after_reload = page.evaluate(READ_PAGE)
+            page.screenshot(path=str(OUT / "6_after_reload.png"))
+            reloaded = {"blocks": after_reload["blocks"], "open": after_reload["open"], "reasoning_characters": after_reload["reasoningLength"]}
+            if blocks.count() > 0:
+                blocks.last.locator("summary").click()
+                expect(blocks.last).to_have_js_property("open", True)
+                time.sleep(0.3)
+                blocks.last.scroll_into_view_if_needed()
+                page.screenshot(path=str(OUT / "7_after_reload_opened.png"))
+                stored = blocks.last.locator(".reasoning-text").inner_text()
+                (OUT / "reasoning_text_after_reload.txt").write_text(stored)
+                reloaded["same_text_as_before_the_reload"] = stored == (OUT / "reasoning_text.txt").read_text()
+            print("after a reload:", json.dumps(reloaded))
+            print("errors and warnings in the console of the page:", console or "none")
+            context.close()
+            chromium.close()
+
+        # The usage records that the runtime wrote, one for each answered request.
+        usage = []
+        for events_file in (run / "sessions").rglob("events.jsonl"):
+            for line in events_file.read_text().splitlines():
+                event = json.loads(line)
+                if event.get("type") == "session.usage_record":
+                    usage.append(event.get("data"))
+        (OUT / "usage_records.json").write_text(json.dumps(usage, indent=1))
+        print("usage records:", len(usage))
+        log_lines = backend_log.read_text().splitlines()
+        problems = [line for line in log_lines if "error" in line.lower() or "Traceback" in line or "warning" in line.lower()]
+        print("error or warning lines in the log of the backend:", problems or "none")
+        (OUT / "results.json").write_text(json.dumps({"messages": results, "after_reload": reloaded}, indent=1))
+    finally:
+        for child in children:
+            stop(child)
+
+
+main()
 ```

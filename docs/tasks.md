@@ -483,7 +483,8 @@ The tasks:
     - The second round found both suggestions closed, nothing that must be fixed and nothing new. It broke each of the two rules in a scratch copy, and each time the new test failed and no other. It also took the opening of the block out, and the test of the first round failed: the fix did not lose that guard. `implementer` had reported the same for the two new tests.
   - The checks on GitHub passed on the draft of the pull request at the first try, with both browser tests.
   - Known limits. They are accepted for the first PoC and are not fixed:
-    - The block was seen with the stand-in only, not with a real summary of the real model. A real summary may hold Markdown marks, which the page shows as they are, because the reasoning is plain text.
+    - The block was seen with the real model once, with one message. See the point "A look with the real model" below. Whether a real summary can hold Markdown marks is not known: the one summary that was seen held none. The page would show such marks as they are, because the reasoning is plain text.
+    - While an answer arrives, the open block shows an empty line at its bottom: the pieces of the real model end with two line breaks. The stored summary does not have them. Found in the look with the real model.
     - How often the model thinks is the runtime's choice of effort. In the browser run of task 8, three of five answers had no reasoning, and then there is no block. The owner chose on 2026-11-30 not to add a setting for the effort.
     - The reasoning can repeat parts of the system prompt, and no setting switches the reasoning off: the backend sends it to every reader. Look at this before a system prompt holds anything that a user must not see.
     - An answer that has reasoning and no text is left out of the history, with its reasoning: the agent module leaves out an assistant message with no text, as it did before. The page shows such an answer until the next read of the history. This was not seen with the stand-in or with the real model.
@@ -493,6 +494,12 @@ The tasks:
     - The order of the block and the answer is fixed: the block is above the answer, also when the reasoning came after the text.
     - `./scripts/check.sh` now takes about 160 seconds.
   - The diagram was not drawn in the session. Its text was checked with a small script: every box that an arrow names is defined, every box is on an arrow, every group is closed, and every file in a box is in the table. The picture that GitHub draws is the one that counts.
+  - A look with the real model, on 2026-11-30, after pull request #18 was merged. The owner agreed to it. The main agent ran the product as it is on `main` with the real key and `claude-haiku-5-5`, and a script sent one message from the page. The account is the section "Fifth run: the reasoning block with the real model (2026-11-30)" of `docs/research/research_notes/第一版 PoC 技术调研/sdk_trial_run.md`. It changed no code. No `reviewer` checked that section against the records.
+    - The page said that the model is working for 1.9 seconds. Then the block was there, open, and grew for 3 seconds. When the answer came, at 4.9 seconds, the block was closed. After a reload the block was there, closed, and showed the stored summary when it was opened.
+    - The summary was three paragraphs of plain prose, 906 characters for 791 reasoning tokens, with no Markdown marks.
+    - The request used 169 input tokens and 1,066 output tokens, and cost about $0.0006.
+    - The key is in no file: a search after the run found it in none of 105 files of the scratch folder and none of 271 files of the repository.
+    - The owner saw three pictures and a video of the page.
 - [ ] 10. The owner reads the changes of the first PoC and asks about anything unclear.
 - [ ] At the end of the first PoC, look back at the choice of the Copilot SDK with what was learned. Write decision record 0007 if the choice stays and has become costly to change
 - [ ] At the end of the first PoC, look back at the working rules. Prune `AGENTS.md` and `CLAUDE.md`. Ask whether the owner's reasons for choices and the owner's reading of changes are enough to find gaps in understanding. Ask whether two untested rules work: "a lesson becomes a check or a rule" and "no new documents outside the document map"
