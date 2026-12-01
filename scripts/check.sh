@@ -24,17 +24,21 @@ step() {
   echo "== $current_step"
 }
 
+# Everything in Python runs with the Python of the backend's environment, not
+# with the machine's own "python3". That one can be older than the scripts
+# need: on 2026-12-01 a Python 3.8 stopped the first step.
+# "--no-sync" stops uv from installing anything here.
+python_tool=(uv run --no-sync --project "$backend")
+
 step "Document map"
-python3 "$repository_root/scripts/check_document_map.py"
+"${python_tool[@]}" python "$repository_root/scripts/check_document_map.py"
 
 step "Architecture file paths"
-python3 "$repository_root/scripts/check_architecture.py"
+"${python_tool[@]}" python "$repository_root/scripts/check_architecture.py"
 
 # The Python tools run from the repository root and read their settings from
 # backend/pyproject.toml, so backend/ and scripts/ follow one set of rules.
-# "--no-sync" stops uv from installing anything here.
 cd "$repository_root"
-python_tool=(uv run --no-sync --project "$backend")
 python_config="$backend/pyproject.toml"
 
 step "Python: ruff lint (backend and scripts)"

@@ -6,6 +6,19 @@ https://code.claude.com/docs/en/hooks, read 2026-11-23):
 0 lets the agent end; 2 keeps the agent working and gives it our standard
 error text; any other non-zero code is shown to the user and does not block.
 Uses the standard library only, so it runs before any dependency is installed.
+
+.claude/settings.json starts this file with uv, from the folder backend/ and
+with no project. uv then uses the Python of backend/.venv when that folder
+exists, and otherwise the version that backend/.python-version names. It makes
+no virtual environment. The machine's own "python3" is not used, because it
+can be too old: under Python 3.8 this file stops with an error before it runs
+a check, and Claude Code does not block on that error.
+
+The command in .claude/settings.json has a first step that starts Python with
+nothing to do. When uv cannot start Python, uv itself ends with code 2, which
+Claude Code reads as "keep the agent working". This file would then never run,
+so its guard against blocking a second time would never work, and the agent
+could not end its turn. The first step turns that failure into code 1.
 """
 
 import json
