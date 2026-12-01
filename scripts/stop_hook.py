@@ -6,6 +6,12 @@ https://code.claude.com/docs/en/hooks, read 2026-11-23):
 0 lets the agent end; 2 keeps the agent working and gives it our standard
 error text; any other non-zero code is shown to the user and does not block.
 Uses the standard library only, so it runs before any dependency is installed.
+
+.claude/settings.json starts this file with uv, from the folder backend/ and
+with no project. uv then takes the Python version that backend/.python-version
+names, and makes no virtual environment. The machine's own "python3" is not
+used, because it can be too old: under Python 3.8 this file stops with an
+error before it runs a check, and Claude Code does not block on that error.
 """
 
 import json

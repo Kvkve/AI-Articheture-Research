@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/stop_hook.py",
+            "command": "uv run --directory \"$CLAUDE_PROJECT_DIR\"/backend --no-project python \"$CLAUDE_PROJECT_DIR\"/scripts/stop_hook.py",
             "timeout": 300
           }
         ]
