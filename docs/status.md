@@ -1,6 +1,6 @@
 # Current status
 
-Updated 2026-11-30 (US Eastern Time).
+Updated 2026-12-01 (US Eastern Time).
 
 ## Where the work stands
 
@@ -17,6 +17,8 @@ Updated 2026-11-30 (US Eastern Time).
   - Task 7, the frontend and the browser test (pull request #16).
   - Task 8, the trial with the real model (pull request #17). It changed no code.
   - Task 9, the model's reasoning on the page (pull request #18).
+- Task 10, the owner's reading of the changes, is in progress. It began on 2026-11-30 with an overview in Chinese: the parts, the path of one message, where the data lives, and the main choices. How it goes on is under "Next step".
+- What follows the first PoC is the owner's plan of 2026-12-01: a trial on the owner's own computer, a copy in a work setting that the owner builds there, and research here in the meantime. `docs/tasks.md` has it under "What follows the first PoC", with each choice and its reason. The part "Before a deployment" of that file has what a search found about a deployment. It is unverified.
 - What is built, file by file, is in `docs/architecture.md`: one diagram and a table of what each component does. `implementer` updates it as part of each task and `reviewer` checks it against the code. The rule is in `CLAUDE.md`. The file states its own rules near its top.
 - What tasks 1 to 3 added, in short:
   - `backend/` is a FastAPI application. Its dependencies are managed with `uv` and locked in `backend/uv.lock`. `frontend/` is a React and TypeScript application made with `create-vite`.
@@ -188,19 +190,33 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner means to get hands-on when building in the work setting. For the trial of task 8 the owner chose on 2026-11-27 that the main agent drives the browser in the cloud session, and not to run the product in person. Whether the owner writes any part by hand is the owner's choice. Do not set exercises.
 - A choice can be asked with the question form of the session, with the recommended option first. Each question must stand by itself, because the owner may see only the form. The owner answered the choices of tasks 3, 4, 5 and 6 this way. In task 5 the owner took another option than the recommended one for the order of the list. So the owner reads the options, and the costs must be written with care. In task 6 the main agent first wrote the options and the small choices it would make by itself in the conversation, in Chinese, and then asked with the form. In task 7 it did the same, with a table of the options and their costs for each choice, and the owner took the four recommended options. In task 8 it did the same for two choices, and the owner took both recommended options. Task 9 raised no design choice: the plan and the acceptance criteria fixed the main points. The main agent listed its small choices in Chinese and asked two other things with the form: whether to merge the open pull request of task 8, and the choice that task 8 had left. The owner took both recommended options.
 - A file can be shown to the owner in the conversation: screenshots as pictures, and a video of the page as a file. In task 8 the main agent sent seven screenshots and one video this way. They were not put in the repository.
+- How the owner wants the first PoC explained, said on 2026-12-01. The main agent began a walk-through as a story in text, one stop of a user's path at a time. The owner did not like it. The owner wants a clean picture and the concrete design: which components there are and which code holds each one. The reason: the owner will build a copy from it. The owner finds the one diagram of `docs/architecture.md` too crowded to read. The owner offered two ways: the owner draws a new picture in draw.io while the main agent explains, and shows each part as it is drawn; or the main agent draws.
+- The owner asked on 2026-12-01 whether a new session on Opus is enough for the walk-through. The main agent's answer: yes. The walk-through reads what the repository already holds and explains it.
+- Do not write anything into the repository about what a work setting of the owner has or uses. The repository is public. Write such a point in general words, as `docs/tasks.md` does under "What follows the first PoC".
 
 ## Next step
 
-1. Task 10 of the plan: the owner reads the changes of the first PoC and asks about anything unclear. The main agent answers in full, in Chinese. It needs no code and no real model. What can help the owner read:
-   - `docs/architecture.md`: one diagram of everything that is built, and the path of each kind of request in words.
-   - The entries of tasks 1 to 9 in `docs/tasks.md`: each choice with its reason and its cost, how each point was shown, and the known limits.
-   - The generated API documentation, at `/docs` of a backend that runs: the contract for every frontend.
-   - The page itself. "How to run and verify" says how to start it with the stand-in, with no real model.
-2. Then the two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+1. Ask the owner first which of the next two points comes first, and in which session. The owner asked this on 2026-12-01. The main agent's advice was: one local session on the owner's own computer, on Opus, does both, and the trial comes first. The two do not depend on each other: if the install on the owner's computer does not work, the walk-through can go on in a cloud session. The owner had not answered when this was written.
+2. The trial on the owner's own computer, in a local session of Claude Code. Install the dependencies, create a user, start the backend and the page, and let the owner use the page in the owner's own browser. "How to run and verify" has the commands. What a local session must know:
+   - Which operating system the owner's computer has is not known. `scripts/setup.sh` and `scripts/check.sh`, which the Stop hook runs, are scripts for a Unix shell. They have run on Linux only. On Windows they need a Linux layer such as WSL. Not tried.
+   - The computer needs `git`, `uv` and `npm`, and a way to `github.com` for the runtime of the SDK, about 196 MB.
+   - The model key: the owner sets the variable `POC_MODEL_API_KEY` in the terminal that starts the backend. Never write the key into a file. Each message then calls the real model and costs a small part of a cent. With no key, sign-in and the conversations work, and a message is refused with 503.
+   - The Stop hook runs every check when the main agent ends a turn, about 160 seconds. It needs the browser of the browser test. `scripts/setup.sh` installs that browser on a machine that does not bring its own.
+   - The notes of this file about a cloud session do not hold on the owner's computer: the browser that is already installed, the key in the environment, and the proxy.
+   - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
+3. Task 10 goes on: the walk-through of what is built, with a picture. "How the work with the owner goes" says what the owner wants. The form that the main agent proposed, which the owner has not chosen yet:
+   - The main agent draws a base picture in layers, as a file for draw.io that the owner can change. First one overview of about ten boxes. Then one picture for each part, with the files inside it. Then the path of one request, drawn on the overview.
+   - The owner asks, and draws again whatever the owner wants to understand better.
+   - With the product running, each box can be shown as a real thing: the two processes, the folder with the database file and the session files, and the page `/docs`.
+   - Where such a file is kept is the owner's choice. A file for draw.io in the repository would be a new kind of document.
+   - Whether `docs/architecture.md` changes its form is the owner's choice too, after the owner has seen a picture that works. The choice of 2026-11-24 was one whole picture, down to the files.
+   - What can help: `docs/architecture.md` for the parts and for the path of each request in words; the entries of tasks 1 to 9 in `docs/tasks.md` for each choice with its reason; the generated API documentation at `/docs` of a backend that runs.
+4. Then the two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+5. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. It is in `docs/tasks.md`.
 
 At the start of a session, look at the open pull requests on GitHub before the work. `main` may lack the work of the session before. On 2026-11-30 the pull request of task 8 was still open when the session for task 9 began. The main agent said in Chinese what it changes, the owner agreed, and the main agent merged it before the work.
 
-How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for task 10 too.
+How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for every cloud session.
 
 ## How to run and verify
 
@@ -281,6 +297,8 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
 
 ## Open items
 
+- Pull request #4, from 2026-11-23, is still open. It would let the main agent merge a pull request that changes only records. The rule in `AGENTS.md` today says another thing: a pull request is merged only when the owner agrees. The main agent advised on 2026-11-30 to close it. The owner has not answered. The look back at the working rules is the place to settle it.
+- The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC".
 - One task under "Set the rules" waits for the owner: protect `main` on GitHub. When `main` is protected, the check named `checks` can be made required for merging. The default branch is already `main`.
 - The research did not compare the SDK with other agent SDKs or with a plain model client.
 - The trials with a real model are single runs: one with `claude-opus-5-5` and one with `claude-haiku-5-5`, the model now chosen, and one more request to it for the reasoning block. Still not tested with a real model: latency over many runs, answers of many thousands of tokens, a rate limit of the provider, a request that reads from the prompt cache, and a long conversation.

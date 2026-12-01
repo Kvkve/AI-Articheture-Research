@@ -508,6 +508,7 @@ The tasks:
 - [~] 10. The owner reads the changes of the first PoC and asks about anything unclear.
   - Started on 2026-11-30. The main agent gave an overview in Chinese: the parts, the path of one message, where the data lives, and the main choices with what carries over to hundreds of users.
   - The owner chose on 2026-12-01 how to go on: the main agent walks through what is built, one part at a time, and the owner asks. The look back at the SDK and the look back at the rules, the two tasks below, come after it.
+  - The first try of the walk-through, on 2026-12-01, was a story in text: two stops of a user's path, opening the page and sign-in. The owner did not like the form. The owner wants a clean picture and the concrete design: which components there are and which code holds each one. `docs/status.md` has the form that the main agent proposed for the next try, under "Next step".
 - [ ] At the end of the first PoC, look back at the choice of the Copilot SDK with what was learned. Write decision record 0007 if the choice stays and has become costly to change
 - [ ] At the end of the first PoC, look back at the working rules. Prune `AGENTS.md` and `CLAUDE.md`. Ask whether the owner's reasons for choices and the owner's reading of changes are enough to find gaps in understanding. Ask whether two untested rules work: "a lesson becomes a check or a rule" and "no new documents outside the document map"
 
