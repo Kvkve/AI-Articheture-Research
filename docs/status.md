@@ -196,7 +196,7 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 
 ## Next step
 
-1. Ask the owner first which of the next two points comes first, and in which session. The owner asked this on 2026-12-01. The main agent's advice was: one local session on the owner's own computer, on Opus, does both, and the trial comes first. The two do not depend on each other: if the install on the owner's computer does not work, the walk-through can go on in a cloud session. The owner had not answered when this was written.
+1. The owner chose on 2026-12-01 how the next two points are done: in one new session, a local session on the owner's own computer, on Opus. The trial comes first, and the walk-through follows in the same session. The two do not depend on each other: if the install on the owner's computer does not work, the walk-through can go on in a cloud session.
 2. The trial on the owner's own computer, in a local session of Claude Code. Install the dependencies, create a user, start the backend and the page, and let the owner use the page in the owner's own browser. "How to run and verify" has the commands. What a local session must know:
    - Which operating system the owner's computer has is not known. `scripts/setup.sh` and `scripts/check.sh`, which the Stop hook runs, are scripts for a Unix shell. They have run on Linux only. On Windows they need a Linux layer such as WSL. Not tried.
    - The computer needs `git`, `uv` and `npm`, and a way to `github.com` for the runtime of the SDK, about 196 MB.
@@ -212,7 +212,10 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
    - Whether `docs/architecture.md` changes its form is the owner's choice too, after the owner has seen a picture that works. The choice of 2026-11-24 was one whole picture, down to the files.
    - What can help: `docs/architecture.md` for the parts and for the path of each request in words; the entries of tasks 1 to 9 in `docs/tasks.md` for each choice with its reason; the generated API documentation at `/docs` of a backend that runs.
 4. Then the two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
-5. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. It is in `docs/tasks.md`.
+5. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
+   - The owner shares the repository with a work setting and builds a copy there, with the AI tools of that setting. The copy runs on one computer first. The change to the sign-in with a Copilot subscription is made there, and the owner asks there for what a deployment needs. The owner may start this while points 2 to 4 go on.
+   - In this repository, in the meantime: research on how to cache answers, on a process that improves the knowledge sources, and on guardrails. The main agent advised to research first and to build after the copy runs. The owner has not answered that. A research round needs a plan that the owner approves.
+   - A command that starts the whole product with the stand-in for the model provider, only if the copy needs it.
 
 At the start of a session, look at the open pull requests on GitHub before the work. `main` may lack the work of the session before. On 2026-11-30 the pull request of task 8 was still open when the session for task 9 began. The main agent said in Chinese what it changes, the owner agreed, and the main agent merged it before the work.
 
