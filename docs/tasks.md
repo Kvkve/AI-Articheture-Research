@@ -531,7 +531,7 @@ What was settled in conversation on 2026-12-06, before the research:
 - The first deployment keeps the product as it is: one backend process, a page that is reached by HTTPS, and data that outlives a restart. Single sign-on, more than one replica, knowledge sources and automatic deployment are not part of it. The research still lists what they need, because the owner wants the full list now.
 - The owner wants a database server in place of the SQLite file. The main agent's advice: move the two tables at the deployment, if the research confirms that a SQLite file on a network file share is not reliable.
 - The conversation content stays in the SDK's session files, on storage outside the container. A copy of the messages in the database is not added now. See "Later".
-- The main agent advised to run the containers on the owner's computer first, and on Azure after that. The owner has not answered that.
+- The main agent advised to run the containers on the owner's computer first, and on Azure after that. The owner agreed on 2026-12-06, after the research: it is step 1 of "First deployment on Azure".
 
 The tasks:
 
@@ -543,11 +543,83 @@ The tasks:
   - The main agent read the three sets of notes and the report in full. It checked one claim in the installed packages: FastAPI 0.165.0, the pinned version, has the method `app.frontend`. It changed one sentence of the reading note of the report.
   - The main agent opened the report on GitHub on 2026-12-06, on the work branch. GitHub draws the diagram of section 4, with every box and arrow.
   - The report recommends and does not decide. No design choice is made until the owner has read it.
-- [ ] A plan with tasks and acceptance criteria for the deployment, for the owner to review
+- [x] A plan with tasks and acceptance criteria for the deployment, for the owner to review
+  - The main agent proposed an order of five steps in the conversation on 2026-12-06, and the owner approved it. It is the section "First deployment on Azure", with the acceptance criteria that the main agent wrote for the first four steps.
+
+## First deployment on Azure
+
+The owner's goal, said on 2026-12-06: put the product on Azure, in a personal subscription, and learn at each step what is done and what must be requested for it, so that the owner can repeat it in an organization. The owner hopes to get as far as possible on the same day. At the end the owner wants a first plan of the design and a list of what to request.
+
+### Choices
+
+The owner made these on 2026-12-06, after reading the main agent's summary of the report. The options and their costs are in section 5 of `docs/research/reports/Azure 部署调研.md`.
+
+- The database for the two tables: Azure SQL Database. The reason: the owner knows SQL Server best. The other option was Azure Database for PostgreSQL, which the report recommends because less of the hand-written SQL changes. The cost that was accepted: more SQL to rewrite. Not chosen yet: the free offer, which pauses a database after 15 minutes with no use, or a paid size.
+- Knowledge sources are researched now, before the database is created: see "Research on knowledge sources". The reason: the owner wants to request everything together, and a knowledge source may need a database or a search service.
+- A new version is deployed by hand first. Automatic deployment comes after the trial. The reason: the automatic way runs the same steps as a script, and the owner wants to learn each step. The automatic checks on every pull request exist already.
+- The owner creates the Azure account, and said that paying for it is fine. The main agent's advice: begin with the free account, and change it to pay-as-you-go when a step needs that.
+
+The owner approved the order of the steps as a whole. The main agent had put three recommendations into it, and reads the approval as a yes to each:
+
+- One container: the backend also serves the built page. The other option was a second container with a web server. The cost: the page and the API share one replica.
+- The container tool on the owner's computer is Docker Desktop. The computer had only the command `docker`, with nothing that runs a container. The other option was Colima. The cost: in a large organization Docker Desktop needs a paid license. The commands are the same with either tool.
+- The model stays on the Anthropic API for the trial. Claude in Microsoft Foundry is not tried now.
+
+Small choices of the main agent:
+
+- The API keeps its addresses. A second, small application object serves the built page at `/` and passes every address under `/api` on to the application of today, with the prefix taken off. This is what the development server does today. So the contract, the page and the tests do not change.
+- The files of the page can be read with no token. A browser must load the sign-in page before anyone has signed in. The API under `/api` keeps its rule: every endpoint needs a token, but for the short list of open ones. That list does not change.
+
+### Steps
+
+- [ ] Step 1: the product runs as one container on the owner's computer. No Azure, no cost.
+  - Acceptance criteria:
+    - One Dockerfile in the repository builds one image. The image holds the backend, the built page, and the runtime of the SDK for the CPU of the image. A container downloads nothing when it starts.
+    - The base image is a slim Debian image with Python, not Alpine: the runtime needs the C library of Debian. The license text of the runtime is in the image.
+    - The image builds for `linux/amd64`, the only kind that Azure Container Apps runs. It also builds for the CPU of the owner's computer.
+    - A container from the image listens on one port. It serves the page at `/` and the API under `/api`. In a browser, sign-in, the list of conversations, a message with an answer that streams, and a reload all work.
+    - Every value comes from the environment: the model key, the key that signs the tokens, the paths of the data. The image holds no key and no data. A file `.dockerignore` keeps the data folder, the environments and the git history out of the build.
+    - The database file and the session files are under one folder. With a volume on that folder, a new container still has the users and the conversations.
+    - The way of development does not change: two processes, and the development server passes the calls on. No test of today is changed or removed.
+    - New tests, with no Docker: the new application object serves the page from a folder; a call under `/api` reaches the API; an answer streams through it; a call under `/api` with no token gets 401.
+    - `docs/architecture.md` shows the new part. Every check passes. `reviewer` has reviewed the change.
+  - Not automatic: no check builds the image or starts a container. `./scripts/check.sh` runs at the end of every turn, and a build would make it much slower and would need Docker. The main agent builds and runs the container by hand, and the owner tries it in a browser.
+- [ ] Step 2: the Azure account and the tools.
+  - The owner creates the account and signs in. The main agent creates no account and types no payment detail and no password.
+  - Acceptance criteria: the Azure command line tool is installed, with its extension for Container Apps; the owner is signed in on the computer; a region is chosen; the resource providers that the trial needs are registered; a budget with an email alert is set, or the reason why it cannot be set yet is written down.
+- [ ] Step 3: the first run on Azure, with the data on the container's own disk.
+  - A restart loses the users and the conversations. This step only shows that the product runs there, that an answer streams through the entrance of Container Apps, and that the backend reaches the model.
+  - Acceptance criteria: a resource group; a registry of the Basic size, with the image pushed under the commit id as its tag; a managed identity that may pull the image; a Container Apps environment with the default network; one application with exactly one replica; the model key and a fixed key for the tokens as secrets of the application, typed by the owner; the page opens over HTTPS; the owner signs in and gets a streamed answer from the real model; what was seen is written down, with the times.
+  - Ask the owner before each command that makes a resource that costs money.
+- [ ] Step 4: the session files on an Azure Files share.
+  - Acceptance criteria: a storage account and a share, mounted into the container; the session files of a new conversation are on the share; a second message in the same conversation is answered, which means that the SDK resumed the session from the share; the times are compared with step 3; every error is written down.
+  - The two tables are still on the container's own disk in this step. So a restart still loses the users. Whether a conversation outlives a restart is shown in step 5.
+- [ ] Step 5: the two tables in Azure SQL Database. It changes code. Its tasks and acceptance criteria are written before it starts, when the research on knowledge sources is done, and the owner approves them.
+- [ ] A learning note in Chinese for the owner, in `docs/learning/`: for each step, what was done, why, and what it needs to be requested in an organization. At the end: the first plan of the design and the list of what to request.
+
+## Research on knowledge sources
+
+The owner's goal, said on 2026-12-06: plan the knowledge sources now. If they need a database or a search service, the owner wants to request it together with the first deployment. The owner also asked for the experience of projects that exist: how others build a knowledge source, and what works best. The research for a deployment did not cover that.
+
+Plan (approved by the owner on 2026-12-06): three `researcher` subagents on Sonnet in parallel, then one report in Chinese written by a subagent on Opus. The same way as the research for a deployment.
+
+What was settled before the research:
+
+- Azure SQL Database is chosen for the two tables. The research says whether the same database can hold a first knowledge source.
+- One approach is covered in depth, because the owner has used it with AI coding tools: knowledge files in a repository, with an index file that helps the AI find the right file.
+- Two sizes, which are the main agent's assumption and not the owner's words. A first knowledge source: one team, some tens to a few hundred documents, some tens of users. Later: several teams, thousands of documents, rules about who may see which document, hundreds of users at the same time.
+
+The tasks:
+
+- [ ] Researcher 1, the approaches, and what vendors and studies say: files with an index, search by meaning, search by words and the mix of both, everything in the prompt, hosted retrieval tools; the size at which each stops working; access rules; answers that name their source. Notes: `docs/research/research_notes/知识库调研/approaches_and_guidance.md`
+- [ ] Researcher 2, what real projects did, and how knowledge is kept good: accounts of real projects and what went wrong; open-source projects and their licenses; who owns a document and how feedback flows back into the knowledge; how the quality of answers is measured. Notes: `docs/research/research_notes/知识库调研/experience_of_projects.md`
+- [ ] Researcher 3, Azure, and this product: how the Copilot SDK can give the agent knowledge; where knowledge files live on Azure; search by meaning in Azure SQL Database and in Azure AI Search; the embedding model that search by meaning needs; cost; what must be requested. Notes: `docs/research/research_notes/知识库调研/azure_and_this_product.md`
+- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库调研.md`
+- [ ] The owner chooses an approach for a first knowledge source, and the list of what to request is updated
 
 ## Later
 
-Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet. The research for a deployment began on 2026-12-06: see "Research for a deployment on Azure".
+Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet. The research for a deployment began on 2026-12-06: see "Research for a deployment on Azure". The deployment itself and the research on knowledge sources began on the same day: see "First deployment on Azure" and "Research on knowledge sources".
 
 A copy of the messages in the application's own database, next to the SDK's session files (talked about on 2026-12-06). The owner chose to record it and study it later: it need not be settled in a PoC. The session files stay in any case, because the SDK resumes a conversation from them. Whether the SDK can keep a session in another place was not looked up. What a copy gives: the content can be queried with SQL, it does not depend on the vendor's file format, and the history can be read without the SDK. What must be decided first: which copy counts when the two differ, and what happens when the write to the database fails after the SDK has stored the message. One case from the product: after "Stop", the session files hold the user's message and no part of the answer. The main agent expects that the target platform stores both. That is the main agent's view and was not researched.
 
@@ -594,7 +666,7 @@ The owner's plan, said on 2026-12-01. It is not a milestone plan yet: it has no 
   - Not tried: whether the SDK finds the sign-in of an installed Copilot CLI, and whether the stream, the reasoning and the history behave the same.
   - A coding assistant for the command line that offers no model service at a network address cannot stand in for a model key. Its vendor may offer a model service of its own in the OpenAI or the Anthropic format. That would be a change of settings only. Not tried.
 - A command that starts the whole product with the stand-in for the model provider. The main agent proposed it as a small task. The owner chose on 2026-12-01 not to add it now, and to look at it again if the copy needs it. Without it and with no model key, sign-in and the conversations work, and a message is refused with 503.
-- Research in this repository while the copy is built: how to cache answers, a process that improves the knowledge sources, and guardrails. The main agent's advice, which the owner has not answered yet: research first, with one `researcher` for each topic and one report, and build after the copy runs. Guardrails are not in the target architecture of `README.md`.
+- Research in this repository while the copy is built: how to cache answers, a process that improves the knowledge sources, and guardrails. The main agent's advice, which the owner has not answered yet: research first, with one `researcher` for each topic and one report, and build after the copy runs. Guardrails are not in the target architecture of `README.md`. The owner chose on 2026-12-06 to research the knowledge sources now: see "Research on knowledge sources". That research covers the process that keeps the knowledge good. Caching and guardrails are not started.
 - No license file (the owner's choice on 2026-12-01). The owner uses the code on the owner's own computers only. Look at this again if an organization takes the code over.
 - Whether the repository becomes private is not decided. It is public today. By GitHub's documentation (search summaries read on 2026-12-01): a collaborator of a private repository of a personal account always gets write access (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository); branch protection of a private repository needs a paid plan (https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule); an account that an enterprise manages cannot be invited to a repository outside that enterprise, and can read public repositories (https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/abilities-and-restrictions-of-managed-user-accounts).
 
