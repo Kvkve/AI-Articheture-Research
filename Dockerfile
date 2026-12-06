@@ -56,10 +56,12 @@ WORKDIR /product/backend
 # The Python packages, from backend/uv.lock only, without the packages that
 # only the tests and the checks need. uv is lent to this one step from its
 # official image, so the image that runs does not hold it. It uses the
-# Python of this image and downloads none.
+# Python of this image and downloads none. It keeps no cache of the
+# packages, which would put every package into the image a second time.
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 \
+    UV_NO_CACHE=1 \
     uv sync --locked --no-dev
 
 # The runtime of the SDK, for the CPU of this image, in the version that the
@@ -67,8 +69,15 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
 # and not into the cache folder of a user, because root downloads it here
 # and another user runs the container. The SDK reads the same variable at
 # start and finds it there.
+#
+# The SDK unpacks the runtime into a folder that only the user who unpacked
+# it can enter. So the second command lets every user read the files and
+# enter the folders. Without it the user that runs the container cannot see
+# the runtime, and the product fails at start. It is in the same step as the
+# download, because a step of its own would store every file a second time.
 ENV COPILOT_CLI_EXTRACT_DIR=/product/copilot-runtime
-RUN python -m copilot download-runtime --in-process
+RUN python -m copilot download-runtime --in-process \
+    && chmod -R a+rX /product/copilot-runtime
 
 # The license of the runtime, from the vendor's repository, at the tag of the
 # runtime version. Its terms ask for a copy wherever the runtime goes. The
@@ -93,8 +102,8 @@ COPY backend/app ./app
 COPY --from=page /build/frontend/dist /product/page
 
 # The container runs as a user that is not root. Its home folder is where
-# the runtime keeps its own state. It owns /data and can write nothing else
-# in the image.
+# the runtime keeps its own state. It can write to /data and to its home
+# folder. It cannot change the code, the packages or the runtime.
 RUN useradd --create-home --uid 10001 product \
     && mkdir /data \
     && chown product /data

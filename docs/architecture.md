@@ -69,7 +69,7 @@ flowchart TB
             USERS["app/users.py<br/>stores a new user, checks a name<br/>and password, finds a user by id"]
             SEC["app/security.py<br/>turns a password into a one-way hash,<br/>makes and reads signed tokens"]
             AGENT["app/agent.py<br/>the one module that imports the SDK:<br/>start a conversation, send a message<br/>and get the answer in pieces<br/>of reasoning and of text,<br/>read the history with the reasoning; one message<br/>at a time per conversation"]
-            RUNTIME["Copilot SDK runtime<br/>runs inside the backend's process;<br/>downloaded by scripts/setup.sh,<br/>not kept in the repository"]
+            RUNTIME["Copilot SDK runtime<br/>runs inside the backend's process;<br/>downloaded by scripts/setup.sh in development<br/>and by the Dockerfile for the image,<br/>not kept in the repository"]
             UV -->|"in development"| FAST
             UV -->|"in the container"| PRODOBJ
             PRODOBJ -->|"calls under /api,<br/>without /api"| FAST
