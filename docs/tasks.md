@@ -627,7 +627,7 @@ The tasks:
   - The main agent read the report in full and changed three sentences, for precision. It checked that the five links which the report took from the report on the deployment are in that report.
   - Many sources of Researcher 1 have a name and a date and no link, because the notes give none. The report says so.
   - The report recommends and does not decide. Its recommendation for a first knowledge source: files with an index, a short index in the system prompt, and two or three read-only tools that the application writes, on a read-only file share of their own. It says that the evidence for this is weak: almost all of it is about code, and nobody has measured it on ordinary documents.
-  - Not done: nobody has seen the diagram of section 4 as GitHub draws it yet. The main agent looks at it when the branch is on GitHub.
+  - The main agent opened the report on GitHub on 2026-12-06, on the work branch. GitHub draws the diagram of section 4.
 - [ ] The owner chooses an approach for a first knowledge source, and the list of what to request is updated
 
 ## Later
