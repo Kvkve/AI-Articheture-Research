@@ -541,7 +541,7 @@ The tasks:
 - [x] One report in Chinese for the owner, with sources: `docs/research/reports/Azure 部署调研.md`. It holds: the terms of Azure in plain words; the options and the cost of each design choice; two lists, what the trial here needs and what a deployment in an organization usually has to ask for; and the questions that only a trial can answer
   - Written on 2026-12-06 by a subagent on Opus, from the three sets of notes. It opened no web page.
   - The main agent read the three sets of notes and the report in full. It checked one claim in the installed packages: FastAPI 0.165.0, the pinned version, has the method `app.frontend`. It changed one sentence of the reading note of the report.
-  - Not done: nobody has seen the diagram of the report as GitHub draws it. The main agent checked it by reading its text.
+  - The main agent opened the report on GitHub on 2026-12-06, on the work branch. GitHub draws the diagram of section 4, with every box and arrow.
   - The report recommends and does not decide. No design choice is made until the owner has read it.
 - [ ] A plan with tasks and acceptance criteria for the deployment, for the owner to review
 
