@@ -618,7 +618,10 @@ The tasks:
   - The main agent read the notes in full on 2026-12-06 and changed nothing.
   - Where the two sets of notes speak of the same source, Researcher 1 opened the interview with the maker of one coding tool, which Researcher 2 saw second-hand, and Researcher 2 opened the post of another coding tool's vendor, which Researcher 1 saw as a search summary. The report uses the one that opened the page.
   - One license needs the owner's word before any use: Dify has its own license, Apache-2.0 with two added conditions. Nothing is borrowed from any of these projects now.
-- [ ] Researcher 3, Azure, and this product: how the Copilot SDK can give the agent knowledge; where knowledge files live on Azure; search by meaning in Azure SQL Database and in Azure AI Search; the embedding model that search by meaning needs; cost; what must be requested. Notes: `docs/research/research_notes/知识库调研/azure_and_this_product.md`
+- [x] Researcher 3, Azure, and this product: how the Copilot SDK can give the agent knowledge; where knowledge files live on Azure; search by meaning in Azure SQL Database and in Azure AI Search; the embedding model that search by meaning needs; cost; what must be requested. Notes: `docs/research/research_notes/知识库调研/azure_and_this_product.md`
+  - The main agent read the notes in full on 2026-12-06 and mended one broken sentence.
+  - Every fact about the SDK in these notes comes from the documentation of its newest code, not of the pinned version 2.0.1. None was tried. Each needs a trial on the pinned version before a plan rests on it.
+  - The notes name a system-assigned identity for the Container Apps environment. The report on the deployment recommends a user-assigned one. The report on knowledge sources names this difference.
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库调研.md`
 - [ ] The owner chooses an approach for a first knowledge source, and the list of what to request is updated
 
