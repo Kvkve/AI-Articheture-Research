@@ -511,15 +511,41 @@ The tasks:
   - The first try of the walk-through, on 2026-12-01, was a story in text: two stops of a user's path, opening the page and sign-in. The owner did not like the form. The owner wants a clean picture and the concrete design: which components there are and which code holds each one. The form that the main agent proposed for the next try is under "What follows the first PoC".
   - Closed on 2026-12-06 by the owner's choice. What the owner had by then: the overview of 2026-11-30, the answers to the owner's questions in the session of 2026-12-01, and the trial on the owner's own computer, where the owner used the product. The questions of that session were about what follows the first PoC, such as what a copy in a work setting needs and what a license file is. None was about the changes themselves. The walk-through with a picture was not done. The owner took it out of this task and said that it is not urgent. It is now a point of its own under "What follows the first PoC".
 - [ ] At the end of the first PoC, look back at the choice of the Copilot SDK with what was learned. Write decision record 0007 if the choice stays and has become costly to change
+  - The owner's view on 2026-12-06, after building the copy in a work setting: the SDK gives no trouble so far, and replacing it later does not look hard. The owner chose to do the detailed look back later. The main agent agreed: a deployment puts the runtime into an image and the session files onto cloud storage, and only then is it known whether that makes the SDK more costly to replace.
 - [ ] At the end of the first PoC, look back at the working rules. Prune `AGENTS.md` and `CLAUDE.md`. Ask whether the owner's reasons for choices and the owner's reading of changes are enough to find gaps in understanding. Ask whether two untested rules work: "a lesson becomes a check or a rule" and "no new documents outside the document map"
+  - Pull request #4 was closed on 2026-12-06 by the owner's choice, and was not merged. It would have let the main agent merge a pull request that changes only records. The rule in `AGENTS.md` stays: a pull request is merged only when the owner agrees.
+  - The main agent proposed on 2026-12-06 to do this look back after the research for a deployment too. The owner did not object.
 
 ### Not in the first PoC
 
 Tools, knowledge sources and the response cache. Single sign-on. Deployment, and more than one backend machine. A page to register, and password reset. Renaming, deleting and searching conversations. Uploading files. Limits on how much a user may send. Encryption of the session files. A layout for phones.
 
+## Research for a deployment on Azure
+
+The owner's goal, said on 2026-12-06: host the frontend and the backend in containers on Azure. First comes a trial with this repository, in a personal Azure subscription. The copy in a work setting follows it later. The owner wants three things from the research: to understand Azure well enough to make the design choices; a full list of what a deployment needs, so that later steps do not bring up new needs one at a time; and to see what others use and how.
+
+Plan (approved by the owner on 2026-12-06): three `researcher` subagents on Sonnet in parallel, then one report in Chinese written by a subagent on Opus. After the report, the main agent proposes a plan with tasks and acceptance criteria, for the owner to approve. Nothing is built before that.
+
+What was settled in conversation on 2026-12-06, before the research:
+
+- The first deployment keeps the product as it is: one backend process, a page that is reached by HTTPS, and data that outlives a restart. Single sign-on, more than one replica, knowledge sources and automatic deployment are not part of it. The research still lists what they need, because the owner wants the full list now.
+- The owner wants a database server in place of the SQLite file. The main agent's advice: move the two tables at the deployment, if the research confirms that a SQLite file on a network file share is not reliable.
+- The conversation content stays in the SDK's session files, on storage outside the container. A copy of the messages in the database is not added now. See "Later".
+- The main agent advised to run the containers on the owner's computer first, and on Azure after that. The owner has not answered that.
+
+The tasks:
+
+- [ ] Researcher 1, running the containers and releasing a new version: the basic terms of Azure, the services that run containers, streaming through them, one replica, the registry for images, the tools on a developer's computer, how a new version is released, logs, and cost. Notes: `docs/research/research_notes/Azure 部署调研/hosting_and_release.md`
+- [ ] Researcher 2, data, secrets and access: the database for the two tables, SQLite on a file share, changes to tables, storage for the session files, secrets and managed identity, single sign-on, network limits, and where a knowledge store would live. Notes: `docs/research/research_notes/Azure 部署调研/data_secrets_and_access.md`
+- [ ] Researcher 3, the parts specific to this product, and what others do: the runtime of the SDK in a container and its license, a model service on Azure with a model key, serving the built page and passing the calls on, and the reference architectures and samples for a chat application on Azure. Notes: `docs/research/research_notes/Azure 部署调研/product_specifics_and_practice.md`
+- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/Azure 部署调研.md`. It holds: the terms of Azure in plain words; the options and the cost of each design choice; two lists, what the trial here needs and what a deployment in an organization usually has to ask for; and the questions that only a trial can answer
+- [ ] A plan with tasks and acceptance criteria for the deployment, for the owner to review
+
 ## Later
 
-Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet.
+Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet. The research for a deployment began on 2026-12-06: see "Research for a deployment on Azure".
+
+A copy of the messages in the application's own database, next to the SDK's session files (talked about on 2026-12-06). The owner chose to record it and study it later: it need not be settled in a PoC. The session files stay in any case, because the SDK resumes a conversation from them. Whether the SDK can keep a session in another place was not looked up. What a copy gives: the content can be queried with SQL, it does not depend on the vendor's file format, and the history can be read without the SDK. What must be decided first: which copy counts when the two differ, and what happens when the write to the database fails after the SDK has stored the message. One case from the product: after "Stop", the session files hold the user's message and no part of the answer. The main agent expects that the target platform stores both. That is the main agent's view and was not researched.
 
 Before a build for hundreds of users, look again at three choices of the first PoC (the owner asked about this on 2026-11-23). Where the runtime runs: inside the backend's process, a crash stops every conversation. Where the conversation history lives: with several backend machines, session files on one machine's disk cannot be read by the others. The database: SQLite fits one machine only, so a database server is needed. The choices of the Copilot SDK and of Server-Sent Events are expected to carry over. Also decide then where requests are processed: the provider's default lets a request be processed in any region, and a setting keeps it in the United States at 1.1 times the price. Whether that setting can be passed through the Copilot SDK is not checked.
 

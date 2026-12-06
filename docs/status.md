@@ -206,8 +206,9 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 
 ## Next step
 
-1. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
-2. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
+1. The research for a deployment on Azure. The owner approved its plan on 2026-12-06: three `researcher` subagents on Sonnet in parallel, then one report in Chinese by a subagent on Opus, then a plan with tasks and acceptance criteria for the owner to approve. `docs/tasks.md` has the goal, what was settled before the research, and the tasks, under "Research for a deployment on Azure". The work is on the branch `claude/azure-deployment-research`.
+2. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later, and `docs/tasks.md` has the owner's view so far. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+3. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
    - The owner shares the repository with a work setting and builds a copy there, with the AI tools of that setting. The copy runs on one computer first. The change to the sign-in with a Copilot subscription is made there, and the owner asks there for what a deployment needs. The owner may start this at any time.
    - In this repository, in the meantime: research on how to cache answers, on a process that improves the knowledge sources, and on guardrails. The main agent advised to research first and to build after the copy runs. The owner has not answered that. A research round needs a plan that the owner approves.
    - The walk-through of what is built, with a picture, when the owner asks for it. The owner took it out of task 10 on 2026-12-06 and said that it is not urgent. `docs/tasks.md` has what the owner wants from it and the form that the main agent proposed.
@@ -312,7 +313,7 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
 
 ## Open items
 
-- Pull request #4, from 2026-11-23, is still open. It would let the main agent merge a pull request that changes only records. The rule in `AGENTS.md` today says another thing: a pull request is merged only when the owner agrees. The main agent advised on 2026-11-30 to close it. The owner has not answered. The look back at the working rules is the place to settle it.
+- Pull request #4 was closed on 2026-12-06 by the owner's choice, and was not merged. Its branch `claude/gallant-brown-mm3dcs` is still on GitHub.
 - The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC".
 - One task under "Set the rules" waits for the owner: protect `main` on GitHub. When `main` is protected, the check named `checks` can be made required for merging. The default branch is already `main`.
 - Found in the trial on the owner's computer and left as they are:
