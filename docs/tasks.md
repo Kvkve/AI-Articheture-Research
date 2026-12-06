@@ -611,8 +611,13 @@ What was settled before the research:
 
 The tasks:
 
-- [ ] Researcher 1, the approaches, and what vendors and studies say: files with an index, search by meaning, search by words and the mix of both, everything in the prompt, hosted retrieval tools; the size at which each stops working; access rules; answers that name their source. Notes: `docs/research/research_notes/知识库调研/approaches_and_guidance.md`
-- [ ] Researcher 2, what real projects did, and how knowledge is kept good: accounts of real projects and what went wrong; open-source projects and their licenses; who owns a document and how feedback flows back into the knowledge; how the quality of answers is measured. Notes: `docs/research/research_notes/知识库调研/experience_of_projects.md`
+- [x] Researcher 1, the approaches, and what vendors and studies say: files with an index, search by meaning, search by words and the mix of both, everything in the prompt, hosted retrieval tools; the size at which each stops working; access rules; answers that name their source. Notes: `docs/research/research_notes/知识库调研/approaches_and_guidance.md`
+  - The main agent read the notes in full on 2026-12-06 and changed two lines. It took a stray opening out of the first takeaway. It took one pair of numbers out of the part "What can only be learned by trying", because they disagreed with the numbers of the same study in section 2 of the notes. Which of the two is right was not checked.
+  - The notes say that no source measures the size at which files with an index stop working for ordinary documents. The numbers that exist are rules of thumb.
+- [x] Researcher 2, what real projects did, and how knowledge is kept good: accounts of real projects and what went wrong; open-source projects and their licenses; who owns a document and how feedback flows back into the knowledge; how the quality of answers is measured. Notes: `docs/research/research_notes/知识库调研/experience_of_projects.md`
+  - The main agent read the notes in full on 2026-12-06 and changed nothing.
+  - Where the two sets of notes speak of the same source, Researcher 1 opened the interview with the maker of one coding tool, which Researcher 2 saw second-hand, and Researcher 2 opened the post of another coding tool's vendor, which Researcher 1 saw as a search summary. The report uses the one that opened the page.
+  - One license needs the owner's word before any use: Dify has its own license, Apache-2.0 with two added conditions. Nothing is borrowed from any of these projects now.
 - [ ] Researcher 3, Azure, and this product: how the Copilot SDK can give the agent knowledge; where knowledge files live on Azure; search by meaning in Azure SQL Database and in Azure AI Search; the embedding model that search by meaning needs; cost; what must be requested. Notes: `docs/research/research_notes/知识库调研/azure_and_this_product.md`
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库调研.md`
 - [ ] The owner chooses an approach for a first knowledge source, and the list of what to request is updated
