@@ -1,0 +1,156 @@
+# Tests of the product of backend/app/product.py: the one object that the
+# container starts. It serves the built page at / and passes every call under
+# /api on to the API of backend/app/main.py, with /api taken off. Only one
+# test starts the product, because each start stops the runtime of the SDK at
+# its end, which takes one second.
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import SavedUser, bearer
+from fastapi.testclient import TestClient
+from model_stand_in import ModelStandIn
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
+
+from app.main import app as api
+from app.product import create_product
+
+PAGE_TEXT = "<!doctype html><title>The page of the test</title>"
+SCRIPT_TEXT = "console.log('the script of the test')"
+
+
+@pytest.fixture
+def page_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    # A made-up build of the page, in the shape that the build command of the
+    # frontend gives: index.html and a folder of assets.
+    folder = tmp_path / "page"
+    (folder / "assets").mkdir(parents=True)
+    (folder / "index.html").write_text(PAGE_TEXT)
+    (folder / "assets" / "app.js").write_text(SCRIPT_TEXT)
+    monkeypatch.setenv("POC_BUILT_PAGE_FOLDER", str(folder))
+    return folder
+
+
+def read_messages(lines: Any) -> list[dict[str, Any]]:
+    # Each message of the stream is one "data:" line with one JSON object.
+    # A line that begins with a colon is a comment.
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in lines
+        if line.startswith("data: ")
+    ]
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_the_page_is_served_from_the_folder() -> None:
+    # Without "with", the test client does not start the product. Files need
+    # no start.
+    client = TestClient(create_product())
+
+    page = client.get("/")
+    script = client.get("/assets/app.js")
+
+    assert page.status_code == 200
+    assert page.text == PAGE_TEXT
+    assert page.headers["content-type"].startswith("text/html")
+    assert script.status_code == 200
+    assert script.text == SCRIPT_TEXT
+    assert client.get("/assets/missing.js").status_code == 404
+
+
+def test_a_folder_that_does_not_exist_stops_the_product_from_being_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("POC_BUILT_PAGE_FOLDER", str(tmp_path / "missing"))
+
+    with pytest.raises(RuntimeError, match="does not exist"):
+        create_product()
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_a_call_under_api_reaches_the_api_and_keeps_its_rule_about_tokens() -> None:
+    client = TestClient(create_product())
+
+    assert client.get("/api/health").json() == {"status": "ok"}
+    # Endpoints that need a token answer 401 under /api too.
+    assert client.get("/api/users/me").status_code == 401
+    assert client.get("/api/conversations").status_code == 401
+    assert client.post("/api/conversations").status_code == 401
+    assert client.get("/api/conversations/abc/messages").status_code == 401
+    # The generated API documentation opens under /api and names the address
+    # of its description with the prefix, so the page can load it.
+    docs = client.get("/api/docs")
+    assert docs.status_code == 200
+    assert "/api/openapi.json" in docs.text
+    assert client.get("/api/openapi.json").status_code == 200
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_the_product_has_no_open_part_but_the_page_and_the_api() -> None:
+    product = create_product()
+
+    # Exactly two parts: the API under /api, and the files of the page.
+    assert len(product.routes) == 2
+    api_part, page_part = product.routes
+    assert isinstance(api_part, Mount)
+    assert api_part.path == "/api"
+    assert api_part.app is api
+    assert isinstance(page_part, Mount)
+    assert page_part.path == ""
+    assert isinstance(page_part.app, StaticFiles)
+
+    # The addresses of the API are not reachable without the prefix, and the
+    # product adds no documentation of its own.
+    client = TestClient(product)
+    for address in ("/health", "/users/me", "/conversations", "/docs", "/openapi.json"):
+        assert client.get(address).status_code == 404, address
+
+
+@pytest.mark.usefixtures("page_folder", "model_key")
+def test_the_product_starts_the_api_and_an_answer_streams_through_it(
+    stand_in: ModelStandIn, add_user: Callable[[str], SavedUser]
+) -> None:
+    held = stand_in.answer_and_hold("one ", "two ", "three", hold_after=2)
+    user = add_user("alice")
+
+    # "with" runs the start of the product. Starting a conversation needs the
+    # agent, which only the start of the API makes. So a 201 shows that the
+    # product ran the start of the API.
+    with TestClient(create_product()) as client:
+        signed_in = client.post(
+            "/api/login/access-token",
+            data={"username": user.username, "password": user.password},
+        )
+        assert signed_in.status_code == 200, signed_in.text
+        token = signed_in.json()["access_token"]
+        started = client.post("/api/conversations", headers=bearer(token))
+        assert started.status_code == 201, started.text
+        conversation_id = started.json()["id"]
+
+        with client.stream(
+            "POST",
+            f"/api/conversations/{conversation_id}/messages",
+            json={"text": "Count to three."},
+            headers=bearer(token),
+        ) as response:
+            assert response.status_code == 200
+            assert response.headers["content-type"].startswith("text/event-stream")
+            lines = response.iter_lines()
+            # The stand-in holds the rest, so the first two pieces can only
+            # have come through while the answer is still being written.
+            first_two: list[dict[str, Any]] = []
+            while len(first_two) < 2:
+                first_two += read_messages([next(lines)])
+            assert first_two == [
+                {"type": "text", "text": "one "},
+                {"type": "text", "text": "two "},
+            ]
+            assert not held.finished.is_set()
+            held.let_go()
+            assert read_messages(lines) == [
+                {"type": "text", "text": "three"},
+                {"type": "end"},
+            ]

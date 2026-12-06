@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     # history, as plain text.
     session_directory: Path = BACKEND_FOLDER / "data" / "sessions"
 
+    # The folder of the built page, which the build command of the frontend
+    # makes. Only the product of backend/app/product.py reads it, so the
+    # backend alone starts without it. The container sets it to the folder
+    # that holds the page in the image.
+    built_page_folder: Path = BACKEND_FOLDER.parent / "frontend" / "dist"
+
     # The system prompt of every conversation. It replaces the runtime's own
     # prompt, which is written for a coding agent.
     system_prompt: str = DEFAULT_SYSTEM_PROMPT

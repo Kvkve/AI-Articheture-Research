@@ -70,6 +70,7 @@ def fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "POC_ANSWER_WAIT_SECONDS",
         "POC_LONGEST_MESSAGE_CHARACTERS",
         "POC_TITLE_CHARACTERS",
+        "POC_BUILT_PAGE_FOLDER",
     ):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
