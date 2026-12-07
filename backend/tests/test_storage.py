@@ -189,7 +189,8 @@ def test_a_name_of_the_longest_length_is_stored_whole(
     connection: DatabaseConnection,
 ) -> None:
     # Also shows that LONGEST_USERNAME in the code is not larger than the
-    # column of the T-SQL script: a longer column is not tested here.
+    # column of the T-SQL script. The check at the end shows that it is not
+    # smaller either, so the two numbers cannot drift apart.
     password = new_password()
     name = "a" * LONGEST_USERNAME
 
@@ -199,6 +200,14 @@ def test_a_name_of_the_longest_length_is_stored_whole(
     assert user is not None
     assert user.id == user_id
     assert user.username == name
+    if isinstance(connection, mssql_python.Connection):
+        # COL_LENGTH gives bytes, and NVARCHAR takes two bytes for each code
+        # unit.
+        row = connection.execute(
+            "SELECT COL_LENGTH('dbo.users', 'username') / 2 AS longest"
+        ).fetchone()
+        assert row is not None
+        assert row["longest"] == LONGEST_USERNAME
 
 
 def test_a_name_with_emoji_counts_two_for_each_emoji(

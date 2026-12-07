@@ -134,11 +134,24 @@ class Settings(BaseSettings):
             )
         return key
 
+    @field_validator("database_server")
+    @classmethod
+    def take_an_empty_server_as_not_set(cls, server: str | None) -> str | None:
+        # A variable that is set to an empty text, for example by a template
+        # of a deployment, means "no server": the backend uses the SQLite file.
+        if server is not None and not server.strip():
+            return None
+        return server
+
     @model_validator(mode="after")
     def refuse_database_settings_that_cannot_work(self) -> Self:
-        # A value that the chosen way of signing in does not use is refused
-        # too, because it is most likely a mistake that would otherwise be
-        # ignored without a word.
+        # A name, a sign-in, a client id, a user or a password that the
+        # chosen way of signing in does not use is refused too, because it is
+        # most likely a mistake that would otherwise be ignored without a
+        # word. Three settings are let through even when nothing uses them:
+        # POC_DATABASE_TRUST_SERVER_CERTIFICATE, POC_DATABASE_ACCESS_SCOPE and
+        # POC_DATABASE_CONNECT_WAIT_SECONDS. They have a default, so the
+        # settings cannot tell a value that was not given from one that was.
         if self.database_server is None:
             others = {
                 "POC_DATABASE_NAME": self.database_name,

@@ -79,6 +79,20 @@ def test_settings_that_cannot_work_are_refused(
         server_settings(**changes)
 
 
+@pytest.mark.parametrize("server", ["", "   "])
+def test_an_empty_server_means_the_sqlite_file(
+    monkeypatch: pytest.MonkeyPatch, database_file: Path, server: str
+) -> None:
+    monkeypatch.setenv("POC_DATABASE_SERVER", server)
+
+    settings = Settings()
+
+    assert settings.database_server is None
+    connection = open_connection(settings)
+    assert isinstance(connection, sqlite3.Connection)
+    connection.close()
+
+
 def test_a_sign_in_that_is_not_known_is_refused() -> None:
     with pytest.raises(ValidationError, match="database_sign_in"):
         server_settings(database_sign_in="certificate")
@@ -216,6 +230,31 @@ def test_the_token_is_asked_for_the_scope_of_the_settings(
     assert database.connect_to_sql_server(settings) == "connected"  # type: ignore[comparison-overlap]
     assert asked == [("azure_cli", None, SCOPE)]
     assert list(given[0].values()) == [token_structure("a-token")]
+
+
+def test_the_pool_of_the_driver_is_off_when_it_connects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A pooled connection stays open after the request, which keeps the free
+    # database awake. The pool is turned on first, as the driver does by
+    # itself at its first connection, so the test fails when the backend
+    # does not turn it off.
+    mssql_python.pooling(enabled=True)
+    pool_on_at_connect: list[bool] = []
+
+    def connect(text: str, attrs_before: dict[int, Any] | None) -> str:
+        pool_on_at_connect.append(mssql_python.PoolingManager.is_enabled())
+        return "connected"
+
+    monkeypatch.setattr(mssql_python, "connect", connect)
+    settings = server_settings(
+        database_sign_in="password",
+        database_user="tester",
+        database_password=SecretStr(secrets.token_urlsafe(16)),
+    )
+
+    assert database.connect_to_sql_server(settings) == "connected"  # type: ignore[comparison-overlap]
+    assert pool_on_at_connect == [False]
 
 
 def test_a_token_goes_to_the_driver_with_its_length_first() -> None:

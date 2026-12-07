@@ -40,6 +40,10 @@ jobs:
   # tested on every pull request too.
   storage-on-sql-server:
     runs-on: ubuntu-latest
+    # Without a limit, a server that never starts or a test that hangs would
+    # hold the runner for the default of six hours. A good run takes a few
+    # minutes; the rest is room for a slow start of the server.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
