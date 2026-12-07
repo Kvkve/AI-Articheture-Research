@@ -628,12 +628,28 @@ Small choices of the main agent:
     - The page of the generated API documentation is open at `/api/docs`. The main agent had written that the owner decides this before the product gets a public address, and did not raise it in time: the address was public with no limit for about half an hour.
     - Settled by the owner on 2026-12-06: the entrance lets through only the public address of the owner's own network. One rule on the entrance does it, with no change to the code. The reason: it also stops a stranger from trying passwords on the sign-in page, and the real model key is behind that page. The other options were to leave the address open, or to add a setting to the product that turns the documentation page off, which leaves the sign-in page open. The cost that was accepted: the rule must be changed when the address of the network changes, and the product cannot be opened from another network. Checked from the owner's network only: the product still answers, and the replica is the same one. Nobody tried from another network.
     - Before the registry was made, the main agent read one sentence of the owner as a yes and tried to create it. The safety check of Claude Code refused the command, and nothing was created. The main agent asked again and got a clear yes.
-- [ ] Step 4: the session files on an Azure Files share.
+- [x] Step 4: the session files on an Azure Files share.
   - Acceptance criteria: a storage account and a share, mounted into the container; the session files of a new conversation are on the share; a second message in the same conversation is answered, which means that the SDK resumed the session from the share; the times are compared with step 3; every error is written down.
   - The two tables are still on the container's own disk in this step. So a restart still loses the users. Whether a conversation outlives a restart is shown in step 5.
   - Progress on 2026-12-06. The owner agreed to the storage account and to four short messages to the real model, which time the product before and after the mount.
     - The storage account `agentplatformtrial`, of the kind StorageV2 with locally redundant storage, in Central US. Azure made it in 24 seconds. In it, the file share `sessions` with a limit of 1 GB.
     - The environment knows the share under the name `sessions`, for reading and writing. It reaches the share with the key of the storage account. The main agent passed the key from one command of Azure to the next and did not show it. This did not restart the application.
+    - The mount. The share is mounted on the folder of the session files, `/data/sessions`. The command line tool has no option for it, so the main agent sent the changed template of the application to the API of Azure. The change made a new revision with a new replica, 44 seconds from its creation to the start of the product; the first replica had taken 26 seconds. The container's own disk was new, so the owner created the user again.
+    - One error on the way. Azure refused the first request: the tool reads the application with a preview version of the API, and its answer holds a field, `imageType`, that the stable version `2024-03-01` does not know. The second request left that field out and was accepted. Nothing had changed in between.
+    - Inside the new container the share is mounted with the SMB protocol, open for writing to every user of the container, and the user of the product can write to it.
+    - The session files are on the share after the owner's messages: a folder for the session with `events.jsonl`, `workspace.yaml` and three folders, and a folder of lock files. So the runtime locks files, and that works on the share. The share holds 15 KB. The main agent read names and sizes only.
+    - A second message in the same conversation was answered. The product disconnects from a session after each answer, so the runtime resumed this one from the share. The log of the product holds no error.
+    - The times, from a script that the owner ran on the owner's computer: one run before the mount and one after, two short messages to the real model in one new conversation each. One run each, so small differences mean nothing: the time of the model itself changes from one request to the next.
+
+      | | Session files on the container's disk | Session files on the share |
+      |---|---|---|
+      | Sign-in | 0.63 s | 0.46 s |
+      | Start of a conversation | 0.08 s | 0.45 s |
+      | First message, until the whole answer | 0.80 s | 1.05 s |
+      | Second message, until the whole answer | 0.65 s | 0.77 s |
+      | Reading the history | 0.11 s | 0.10 s |
+
+    - What the times show: the start of a conversation, which makes the files of a new session, takes about 0.4 seconds longer on the share. A message takes 0.1 to 0.25 seconds longer, which may be the share or the model. Reading the history is the same. Not measured: long conversations, and many users at the same time.
 - [ ] Step 5: the two tables in Azure SQL Database. It changes code. Its tasks and acceptance criteria are written before it starts, when the research on knowledge sources is done, and the owner approves them.
   - The owner asked on 2026-12-06, during step 4: should the conversations also be stored in the database, as a trial? Today the database holds the users and one row for each conversation, and the text of the messages is only in the session files of the SDK. The main agent advised to make it an option in the plan of this step, with its cost, and not to mix it into step 4. What is known is in "Later", in the paragraph about a copy of the messages. Whether the SDK can keep a session in another place than files is still not looked up.
 - [ ] A learning note in Chinese for the owner, in `docs/learning/`: for each step, what was done, why, and what it needs to be requested in an organization. At the end: the first plan of the design and the list of what to request.
