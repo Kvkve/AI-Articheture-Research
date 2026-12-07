@@ -650,7 +650,8 @@ Small choices of the main agent:
       | Reading the history | 0.11 s | 0.10 s |
 
     - What the times show: the start of a conversation, which makes the files of a new session, takes about 0.4 seconds longer on the share. A message takes 0.1 to 0.25 seconds longer, which may be the share or the model. Reading the history is the same. Not measured: long conversations, and many users at the same time.
-- [ ] Step 5: the two tables in Azure SQL Database. It changes code. Its tasks and acceptance criteria are written before it starts, when the research on knowledge sources is done, and the owner approves them.
+- [x] Step 5: the two tables in Azure SQL Database. It changes code. Its tasks and acceptance criteria are written before it starts, when the research on knowledge sources is done, and the owner approves them.
+  - Ticked on 2026-12-06 for task 1, the two tables: every acceptance criterion of task 1 below is met. Task 2, the copy of the messages, is the next line of this list and is not started.
   - The owner asked on 2026-12-06, during step 4: should the conversations also be stored in the database, as a trial? Today the database holds the users and one row for each conversation, and the text of the messages is only in the session files of the SDK. The main agent advised to make it an option in the plan of this step, with its cost, and not to mix it into step 4. What is known is in "Later", in the paragraph about a copy of the messages. Whether the SDK can keep a session in another place than files was looked up later on the same day: see the last point of the trial below.
   - A trial before the step, 2026-12-06. The owner asked to try Azure SQL Database on the same day. The main agent proposed a small trial with no change to the code of the product, and did it. Nothing in it costs money.
     - The server `agentplatformtrial` in Central US. Azure made it in 69 seconds. It accepts sign-ins of Microsoft Entra only: it has no user name and no password of its own. The owner is its administrator. Its firewall lets in the public address of the owner's network and nothing else.
@@ -689,7 +690,7 @@ Small choices of the main agent:
       - With the owner: a user is created, the owner signs in and sends a message. After a new replica, the user, the list of conversations and the history of an old conversation are still there, and a new message in the old conversation is answered. This is what step 4 left open.
       - The times of step 4 are measured again.
       - `docs/architecture.md` shows the database. Every check passes. `reviewer` has reviewed the change.
-    - Task 1, what was done on 2026-12-06. Everything below is done except the two criteria that need the owner: the run with a user and the real model, and the times of step 4 measured again. So the step is not ticked yet.
+    - Task 1, what was done on 2026-12-06. Every acceptance criterion is met.
       - The code. One `implementer` wrote it, in commits `13301c3` and `0fc5dec`. Each statement is a pair, one text for SQLite and one in T-SQL, in `backend/app/users.py` and `backend/app/conversations.py`. The script for the tables is `backend/sql/azure_sql_tables.sql`. `docs/architecture.md` shows the parts and the settings.
       - Differences between the two databases that were found and closed, each with a storage test that runs on both:
         - The default collation of the database does not tell upper case from lower case. The user name and the id of a conversation get a binary collation.
@@ -707,6 +708,7 @@ Small choices of the main agent:
         2. The length of the user name was written in two places with nothing to hold them together. A storage test now reads the length of the column on SQL Server and compares.
         3. An empty `POC_DATABASE_SERVER` was taken as a server with an empty name. It now means "no server". The comment above the check of the settings said more than the check did, and was made true.
         4. The new job had no time limit. It has one of 20 minutes.
+      - Who saw the second round. The `reviewer` did not see commit `0fc5dec`. The main agent, which did not write it, read the change, ran every check and the storage tests against the test database, and tried the new pool test with the line removed.
       - What the `reviewer` noted and nobody changed. The owner can ask for any of it:
         - A streamed answer keeps its connection to the database open until the stream ends. So one session is open for as long as a long answer takes.
         - The start of the backend waits up to 90 seconds when the database is paused. The entrance of Container Apps must not give up before that. Not tried with a paused database on Azure.
@@ -731,12 +733,24 @@ Small choices of the main agent:
         - After the new replica. The owner reloaded the page at 23:23:45 and was still signed in: the log shows no new sign-in, so the token of before was accepted, because the key that signs the tokens is a fixed secret. The list showed the conversation and the history was read. At 23:24:20 a new message in the old conversation was answered, and the time of its last activity in the table moved to that moment. The owner's words: still signed in after the reload, the conversation is there, and it can go on. The log of the new replica holds no error.
         - So a conversation outlives a new replica, which step 4 had left open: the rows are in Azure SQL Database, and the session files are on the share.
         - Seen on the way: two replicas of the product ran together for about 7 seconds. The product keeps in memory which conversation is answering, so a message in those seconds could reach a replica that does not know that the other one is answering. Nothing went wrong, and nobody sent a message in those seconds.
-      - Still open in task 1, with the owner: the times of step 4 are measured again.
+      - The times of step 4, measured again at 23:36 with the same script. The owner ran it on the owner's computer and typed the user name and the password: two short messages to the real model in one new conversation. The first two columns are from steps 3 and 4.
+
+        | | All data on the container's disk | Session files on the share | And the two tables in Azure SQL Database |
+        |---|---|---|---|
+        | Sign-in | 0.63 s | 0.46 s | 1.00 s |
+        | Start of a conversation | 0.08 s | 0.45 s | 0.67 s |
+        | First message, until the whole answer | 0.80 s | 1.05 s | 1.18 s |
+        | Second message, until the whole answer | 0.65 s | 0.77 s | 1.09 s |
+        | Reading the history | 0.11 s | 0.10 s | 0.30 s |
+
+      - What the times show. One run each, so a small difference means nothing, and the time of the model changes from one request to the next. Still, every step got slower by 0.1 to 0.5 seconds, and every step uses the database. The likely cause: each request opens a new connection to the database, and the trial measured 0.2 seconds for one connection from the container. A pool of open connections would save that time. It is off on purpose, so that the free database can pause. With a database that never pauses, the pool could be on: this belongs to the owner's open choice between the free offer and a paid size. The sign-in grew by 0.4 to 0.5 seconds, more than one connection explains, and why was not looked into. Not measured: many runs, and the first request after the database has paused.
+      - Why the owner ran the script. The script signs in with the password of a user. The main agent types no password, and it does not sign in with a password on the public address of the product. A copy of the product whose name marks it as a test environment, with test users and made-up data only, would let the main agent run such a check alone. There is none.
     - Task 2, the copy of the messages. Its acceptance criteria are written after task 1, for the owner to approve.
     - Not automatic: no check reaches Azure. What runs by hand is written down with its result.
     - What needs the owner: a password for each user that is created, the yes to each run with the real model, and the merge.
+- [ ] Step 5, the second task: a copy of the messages in the database, in a third table. The owner chose it on 2026-12-06: see choice 4 in the plan of step 5. Its acceptance criteria are not written yet. The main agent writes them, and the owner approves them, before it starts.
 - [x] A learning note in Chinese for the owner, in `docs/learning/`: for each step, what was done, why, and what it needs to be requested in an organization. At the end: the first plan of the design and the list of what to request.
-  - Written on 2026-12-06: `docs/learning/第一次部署到 Azure.md`. The main agent sent the owner a first version in the conversation before step 5 was built, and then added the results of step 5. It names what is still open with the owner in step 5. The owner has not read the final version yet.
+  - Written on 2026-12-06: `docs/learning/第一次部署到 Azure.md`. The main agent sent the owner a first version in the conversation before step 5 was built, and then added the results of step 5. It has the results of the run with the owner and the times. The owner has not read the final version yet.
 
 ## Research on knowledge sources
 
