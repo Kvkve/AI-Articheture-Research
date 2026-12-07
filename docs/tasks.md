@@ -611,6 +611,11 @@ Small choices of the main agent:
   - A restart loses the users and the conversations. This step only shows that the product runs there, that an answer streams through the entrance of Container Apps, and that the backend reaches the model.
   - Acceptance criteria: a resource group; a registry of the Basic size, with the image pushed under the commit id as its tag; a managed identity that may pull the image; a Container Apps environment with the default network; one application with exactly one replica; the model key and a fixed key for the tokens as secrets of the application, typed by the owner; the page opens over HTTPS; the owner signs in and gets a streamed answer from the real model; what was seen is written down, with the times.
   - Ask the owner before each command that makes a resource that costs money.
+  - Progress on 2026-12-06. The owner agreed in the conversation to the two parts that cost money: the registry, about 5 dollars a month, and the application, a rough 10 to 33 dollars a month. Both are paid from the credit of the free trial.
+    - The resource group `agent-platform-trial` in Central US. It costs nothing.
+    - The registry `agentplatformtrial` of the Basic size, with its admin user off. Azure made it in 9 seconds.
+    - The image for `linux/amd64`, built from commit `14dba62` and pushed as `ai-agent-platform:14dba62`. The push took 7 seconds. The registry holds 141 MB for it.
+    - Before that, the main agent read one sentence of the owner as a yes and tried to create the registry. The safety check of Claude Code refused the command, and nothing was created. The main agent asked again and got a clear yes.
 - [ ] Step 4: the session files on an Azure Files share.
   - Acceptance criteria: a storage account and a share, mounted into the container; the session files of a new conversation are on the share; a second message in the same conversation is answered, which means that the SDK resumed the session from the share; the times are compared with step 3; every error is written down.
   - The two tables are still on the container's own disk in this step. So a restart still loses the users. Whether a conversation outlives a restart is shown in step 5.
