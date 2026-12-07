@@ -36,6 +36,15 @@ RUN npm run build
 # library of Debian.
 FROM python:3.13-slim-bookworm
 
+# The ODBC driver inside the Python package mssql-python, which connects to
+# Azure SQL Database, needs three system libraries that the slim image lacks.
+# The lists of packages are removed in the same step, so the image does not
+# keep them.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        libltdl7 libkrb5-3 libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The defaults of the settings in this image. Each one can be changed with
 # -e when a container starts.
 # - The database file and the session files are both under /data, so one

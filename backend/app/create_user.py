@@ -13,7 +13,7 @@ import sys
 from getpass import getpass
 
 from app.config import Settings
-from app.database import connect, create_tables
+from app.database import open_connection, prepare_tables
 from app.users import InvalidUserError, UserExistsError, create_user
 
 
@@ -29,10 +29,11 @@ def main(arguments: list[str] | None = None) -> int:
         return 1
 
     settings = Settings()
-    connection = connect(settings.database_file)
+    connection = open_connection(settings)
     try:
-        # The tables may not exist yet if the backend has never started.
-        create_tables(connection)
+        # The SQLite tables may not exist yet if the backend has never
+        # started. On SQL Server this checks that the script has made them.
+        prepare_tables(connection)
         create_user(connection, username, password)
     except (InvalidUserError, UserExistsError) as error:
         print(f"{error} No user was created.", file=sys.stderr)
