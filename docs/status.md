@@ -59,7 +59,7 @@ Updated 2026-12-06 (US Eastern Time).
     - The session files are on the file share `sessions` of the storage account `agentplatformtrial`, mounted on `/data/sessions`.
     - The two tables are in the database `agentplatform` on the server `agentplatformtrial`, under the free offer of Azure SQL Database. The server takes sign-ins of Microsoft Entra only, and the owner is its administrator. The identity of the application may read and write data and cannot make a table. The tables hold one user, `owner`, which the owner created, and the owner's conversations.
     - A second free database, `agentplatform-test`, is for the storage tests only.
-    - A budget, `trial-monthly`, of 20 dollars a month sends email to the owner. It stops nothing. The registry costs about 5 dollars a month and the application a rough 10 to 33. Both are paid from the credit of the free trial.
+    - A budget, `trial-monthly`, of 20 dollars a month sends email to the owner. It stops nothing. The registry costs about 5 dollars a month and the application a rough 10 to 33. Both are paid from the credit of the free trial. The owner said on 2026-12-06 that this cost does not matter, and the application stays running.
   - What the deployment added to the code. `docs/architecture.md` has it in full.
     - `Dockerfile` and `.dockerignore`: one image with the backend, the built page and the runtime of the SDK. The container runs as a user of its own and keeps its data under `/data`.
     - `backend/app/product.py`: the page and the API on one address, for the container. Development still uses the development server of the frontend.
@@ -264,8 +264,10 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
 ## Next step
 
-1. The first deployment on Azure. Its five steps are done, and pull request #26 holds the work. Look first whether it is merged.
-   - The owner reads the change of pull request #26 and asks about anything unclear. The learning note, `docs/learning/第一次部署到 Azure.md`, is the place to start. Then the owner decides on the merge.
+The owner said at the end of the session of 2026-12-06: the next session, a new one, continues the research. The owner did not say which research. Ask first: the choice of a first knowledge source, in point 2, or a new round of research, which point 4 names and which needs a plan that the owner approves.
+
+1. The first deployment on Azure. Its five steps are done. Pull request #26 was merged on 2026-12-06, and so was pull request #25 with the research on knowledge sources.
+   - The owner agreed to both merges before reading the changes. The owner has not read the final learning note, `docs/learning/第一次部署到 Azure.md`. It is the place to start, and the owner may ask about anything in it at any time. A milestone is done only when the owner has read its changes.
    - The second task of step 5: a copy of the messages in a third table. The owner chose on 2026-12-06 to do it as a second task. Write its acceptance criteria for the owner to approve before it starts.
    - The choices that are still open are in "Open items".
    - Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
@@ -298,7 +300,7 @@ What a session on the owner's own computer must know. The trial of 2026-12-01 ra
 - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
 - On Windows the scripts need a Linux layer such as WSL. Not tried.
 
-At the start of a session, look at the open pull requests on GitHub before the work. `main` may lack the work of the session before. On 2026-11-30 the pull request of task 8 was still open when the session for task 9 began. The main agent said in Chinese what it changes, the owner agreed, and the main agent merged it before the work.
+At the end of the session of 2026-12-06 no pull request was open: #25 and #26 were merged. The merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work. `main` may lack the work of the session before. On 2026-11-30 the pull request of task 8 was still open when the session for task 9 began. The main agent said in Chinese what it changes, the owner agreed, and the main agent merged it before the work.
 
 How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for every cloud session.
 
@@ -409,7 +411,8 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
   - Choices of the owner that are not made: the free offer of Azure SQL Database or a paid size, and with it whether the pool of connections stays off, which costs about 0.2 seconds in each request; a public network or a private one, which cannot be changed after the environment is made; the secrets in the application's own list or in Key Vault; whether the page of the generated API documentation at `/api/docs` stays. The page is open with no sign-in, behind the rule on the entrance, and its "Authorize" button was not tried behind the prefix `/api`.
   - The license of the Microsoft ODBC driver, which the image holds. Its text allows installing and using copies "to develop and test your applications", and lists what an application may pass on. Whether that covers a production use was not judged. `docs/sources.md` has the row.
   - The job `storage-on-sql-server` needs `ACCEPT_EULA=Y` for the SQL Server image. The owner agreed on 2026-12-06. It runs the Developer edition, which is for development and test only.
-  - `AGENTS.md` says under "Check commands" that the same command runs on every pull request. The second job is not named there. A change to that file needs the owner's approval.
+  - `AGENTS.md` says under "Check commands" that the same command runs on every pull request. The second job is not named there. A change to that file needs the owner's approval. The owner was told on 2026-12-06 and has not answered.
+  - `README.md` lists the deployment and the knowledge sources under "Later" in its scope. A first deployment exists now, as a trial. A change to the scope is the owner's.
   - Noted by `reviewer` and left as they are: a streamed answer keeps its connection to the database open until the stream ends; the start of the backend waits up to 90 seconds for a paused database, which was not tried on Azure; a wrong server name is tried again for 90 seconds before the error rises; three numbers in `backend/app/database.py` are constants and not settings.
   - The main agent cannot run a check that signs in on Azure: it types no password, and it does not sign in with a password on the public address of the product. Such a check needs the owner. A copy of the product whose name marks it as a test environment, with test users and made-up data only, would let the main agent run it alone. There is none, and the owner has not asked for one.
   - Two replicas run together for some seconds when a revision restarts or a new version is released. The product keeps in memory which conversation is answering, so in those seconds two replicas could answer in the same conversation. Not seen.
