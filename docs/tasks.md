@@ -631,7 +631,11 @@ Small choices of the main agent:
 - [ ] Step 4: the session files on an Azure Files share.
   - Acceptance criteria: a storage account and a share, mounted into the container; the session files of a new conversation are on the share; a second message in the same conversation is answered, which means that the SDK resumed the session from the share; the times are compared with step 3; every error is written down.
   - The two tables are still on the container's own disk in this step. So a restart still loses the users. Whether a conversation outlives a restart is shown in step 5.
+  - Progress on 2026-12-06. The owner agreed to the storage account and to four short messages to the real model, which time the product before and after the mount.
+    - The storage account `agentplatformtrial`, of the kind StorageV2 with locally redundant storage, in Central US. Azure made it in 24 seconds. In it, the file share `sessions` with a limit of 1 GB.
+    - The environment knows the share under the name `sessions`, for reading and writing. It reaches the share with the key of the storage account. The main agent passed the key from one command of Azure to the next and did not show it. This did not restart the application.
 - [ ] Step 5: the two tables in Azure SQL Database. It changes code. Its tasks and acceptance criteria are written before it starts, when the research on knowledge sources is done, and the owner approves them.
+  - The owner asked on 2026-12-06, during step 4: should the conversations also be stored in the database, as a trial? Today the database holds the users and one row for each conversation, and the text of the messages is only in the session files of the SDK. The main agent advised to make it an option in the plan of this step, with its cost, and not to mix it into step 4. What is known is in "Later", in the paragraph about a copy of the messages. Whether the SDK can keep a session in another place than files is still not looked up.
 - [ ] A learning note in Chinese for the owner, in `docs/learning/`: for each step, what was done, why, and what it needs to be requested in an organization. At the end: the first plan of the design and the list of what to request.
 
 ## Research on knowledge sources
