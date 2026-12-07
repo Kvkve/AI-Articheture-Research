@@ -876,7 +876,13 @@ Round 3, safety, access and quality. The notes are in `docs/research/research_no
   - Assigning a group to the application needs a paid tier of Microsoft Entra ID and does not reach nested groups. The report on the deployment does not list this licence.
   - Every open-source chat platform that was checked has had a fault where a path other than the main screen skipped the access check. The answer is one function that every tool and query calls, and a test with a second user and a second team.
   - Passing the user's identity on to another service works only for a signed-in user, and a rule that asks for a second factor can break it in the middle of an answer. No published design for that case in a streamed chat was found.
-- [ ] Researcher 12, the quality of answers and the running of the product: how answers are measured; traces and logs; use and cost for each user and team; limits on use. Notes: `quality_and_operations.md`
+- [x] Researcher 12, the quality of answers and the running of the product: how answers are measured; traces and logs; use and cost for each user and team; limits on use. Notes: `quality_and_operations.md`
+  - The main agent read the notes in full on 2026-12-07. It read the telemetry options in the installed SDK and three pages of the SDK's main branch. It opened four pages of the model provider and one page of Microsoft, queried the public price interface of Azure, and read the licences and latest releases of seven tools through GitHub's public interface. The figures hold.
+  - One correction, about counting cost. The provider counts input tokens without the tokens read from its cache. The newer documentation of the SDK says that the SDK's own count includes them. The pinned version does not say which it does. One real call settles it, and the cost code waits for that.
+  - Three points settled. The core of LiteLLM is under the MIT licence. The share of the product uses the SMB protocol, so Azure Backup can manage its snapshots. The SDK's OpenTelemetry output and the flag that the mode "empty" turns off are two separate switches.
+  - Start measuring quality with 20 to 50 real questions, checked by code where possible, and a person who reads the failures. With 30 questions, a change of 3 answers is inside the noise.
+  - The product must work out cost itself, with two sets of prices because of the step at 100,000 tokens. A budget of Azure only warns. What stops spending is the provider's own spend limit and the product's own check.
+  - The least set for running the product: one Application Insights resource on the Log Analytics workspace, three alert rules, one budget, a health endpoint, a switch that turns a feature off, the daily backups of the database, snapshots of the share, and a written rule on who may read stored conversations.
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/护栏权限与质量调研.md`
 
 The end:
