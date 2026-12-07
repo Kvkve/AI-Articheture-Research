@@ -264,6 +264,8 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
 ## Next step
 
+**Research of 2026-12-07, stopped early because the usage limit was reached.** The owner asked for a new round of research on knowledge, on features of the platform, and on what to request. Twelve researchers wrote notes in three rounds. All twelve notes are accepted. They are in `docs/research/research_notes/`. Three reports in Chinese are in `docs/research/reports/`. `知识库第二轮调研.md` and `平台功能调研.md` are accepted. `护栏权限与质量调研.md` is written, but the main agent read it only up to section 12 and has not verified it. Its reading note says so. The combined list `要申请的资源汇总.md` is not written. What is left is in `docs/tasks.md`. Draft pull request 27 holds this work. Do not merge it without the owner's agreement. Next: finish reading and verifying the third report, write the combined list, then rewrite this file in full.
+
 The owner said at the end of the session of 2026-12-06: the next session, a new one, continues the research. The owner did not say which research. Ask first: the choice of a first knowledge source, in point 2, or a new round of research, which point 4 names and which needs a plan that the owner approves.
 
 1. The first deployment on Azure. Its five steps are done. Pull request #26 was merged on 2026-12-06, and so was pull request #25 with the research on knowledge sources.

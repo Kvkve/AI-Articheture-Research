@@ -892,10 +892,12 @@ Round 3, safety, access and quality. The notes are in `docs/research/research_no
   - The product must work out cost itself, with two sets of prices because of the step at 100,000 tokens. A budget of Azure only warns. What stops spending is the provider's own spend limit and the product's own check.
   - The least set for running the product: one Application Insights resource on the Log Analytics workspace, three alert rules, one budget, a health endpoint, a switch that turns a feature off, the daily backups of the database, snapshots of the share, and a written rule on who may read stored conversations.
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/护栏权限与质量调研.md`
+  - Written on 2026-12-07 by a researcher on Opus: 547 lines, 19 sections, 14 design choices. The main agent read sections 1 to 12 and stopped, because the usage limit was reached. Not verified. Not accepted. Left to do: read sections 13 to 19; check links, figures and pointers against the three notes; fix the unclear pointers "（第 8 节）" in section 1 point 4 and in section 18.
 
 The end:
 
 - [ ] One report in Chinese that joins the lists of what to request: `docs/research/reports/要申请的资源汇总.md`
+  - Not started. Points for joining the five reports: follow `护栏权限与质量调研.md` on teams (single sign-on first; Entra groups and Microsoft Entra ID P1 only with the option of one group for each team); one row for Azure API Management as a gateway and one row for what a cache adds; one row for the private Blob container, at the earlier time; one row for each written agreement; the Directory Readers role only when an application creates the database users; Microsoft Entra ID P1 is $7.00 and P2 is $10.00 for a user for a month, paid yearly; the price of the model has a step at 100,000 tokens; the address of the model is already a setting of the product.
 - [ ] The owner reads the reports. The reports recommend and do not decide.
 
 ## Later
