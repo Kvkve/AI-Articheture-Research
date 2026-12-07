@@ -863,7 +863,12 @@ Round 2, features of the platform. The notes are in `docs/research/research_note
 
 Round 3, safety, access and quality. The notes are in `docs/research/research_notes/护栏权限与质量调研/`.
 
-- [ ] Researcher 10, guardrails: text that steers the model, filters on input and output, the leak of data through an answer, the rights of tools; what Azure offers and what others do. Notes: `guardrails.md`
+- [x] Researcher 10, guardrails: text that steers the model, filters on input and output, the leak of data through an answer, the rights of tools; what Azure offers and what others do. Notes: `guardrails.md`
+  - The main agent read the notes in full on 2026-12-07. It checked the facts about this repository, opened the abstract of one paper and the full text of another, opened one vendor post, queried the public price interface of Azure, and read the state of nine open-source tools through GitHub's public interface. All hold.
+  - One correction, about the SDK. The pinned version holds an experimental cap on the use of one session, counted in the vendor's own credits. The main branch holds a cap on the model turns of one request. The notes had found neither. For the pinned version the conclusion stays: the backend must count and stop.
+  - No filter stops text that steers the model. In one study 12 published defenses were bypassed, most of them in over 90% of attempts. The detector of Azure was evaded in 60% to 72% of cases by character tricks. The limits that hold are limits on what the agent may do.
+  - This product has one way out for data today: an image in an answer loads from any address. The fix is small: draw no images from answers, and send a header that tells the browser where it may load things from. It should come before the first tool or knowledge source.
+  - The requests for guardrails are small on Azure: one resource of Azure AI Content Safety and one role. The slow items are not Azure resources: a security review, perhaps a test by people who attack the product on purpose, the approval to send user text to one more service, and the approval of the owner of any system that a tool writes to.
 - [ ] Researcher 11, identity and access across teams: groups and roles from single sign-on; who may see which knowledge and which data; the identity of the user passed on to other services; audit. Notes: `identity_and_access_across_teams.md`
 - [ ] Researcher 12, the quality of answers and the running of the product: how answers are measured; traces and logs; use and cost for each user and team; limits on use. Notes: `quality_and_operations.md`
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/护栏权限与质量调研.md`
