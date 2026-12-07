@@ -31,3 +31,90 @@ jobs:
 
       # The same one command that people and the stop hook run.
       - run: ./scripts/check.sh
+
+  # Why this job exists: the backend keeps its two tables either in a SQLite
+  # file or in SQL Server, with a set of hand-written SQL for each. The
+  # command above runs the storage tests against SQLite only, because it
+  # needs no server. This job runs the same tests against a SQL Server in a
+  # container, so the T-SQL set and backend/sql/azure_sql_tables.sql are
+  # tested on every pull request too.
+  storage-on-sql-server:
+    runs-on: ubuntu-latest
+    # Without a limit, a server that never starts or a test that hangs would
+    # hold the runner for the default of six hours. A good run takes a few
+    # minutes; the rest is room for a slow start of the server.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      # A password made for this run only. It is never written in this file
+      # and is masked in the log.
+      - name: Make a password for the database
+        run: |
+          password="Aa1-$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "DATABASE_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      # ACCEPT_EULA=Y accepts Microsoft's license of SQL Server, which the
+      # image needs to start. MSSQL_PID=Developer chooses the Developer
+      # edition, which is licensed for development and test only, which is
+      # all this job does. Microsoft's page on the variables of the container
+      # does not say which edition runs without it:
+      # https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-configure-environment-variables
+      # (read on 2026-12-06).
+      - name: Start SQL Server in a container
+        run: |
+          docker run --detach --name sql-server \
+            --env ACCEPT_EULA=Y \
+            --env MSSQL_PID=Developer \
+            --env MSSQL_SA_PASSWORD="$DATABASE_PASSWORD" \
+            --publish 1433:1433 \
+            mcr.microsoft.com/mssql/server:2022-latest
+
+      # The system libraries that the ODBC driver inside mssql-python needs.
+      # The Dockerfile installs the same three packages.
+      - name: Install the system libraries of the database driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libltdl7 libkrb5-3 libgssapi-krb5-2
+
+      - name: Install the backend and the runtime of the Copilot SDK
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --no-sync python -m copilot download-runtime --in-process
+
+      # The server takes some seconds to start. sqlcmd is in the image. The
+      # name of the database holds "test": the tests refuse any other.
+      - name: Wait for the server and make the test database
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker exec sql-server /opt/mssql-tools18/bin/sqlcmd \
+                -S localhost -U sa -P "$DATABASE_PASSWORD" -C \
+                -Q "SELECT 1" > /dev/null 2>&1; then
+              break
+            fi
+            if [ "$attempt" = 60 ]; then
+              echo "SQL Server did not start." >&2
+              docker logs sql-server >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          docker exec sql-server /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$DATABASE_PASSWORD" -C \
+            -Q "CREATE DATABASE [storage-test]"
+
+      - name: Run the storage tests against SQL Server
+        working-directory: backend
+        env:
+          POC_TEST_DATABASE_SERVER: localhost
+          POC_TEST_DATABASE_NAME: storage-test
+          POC_TEST_DATABASE_SIGN_IN: password
+          POC_TEST_DATABASE_USER: sa
+          POC_TEST_DATABASE_TRUST_SERVER_CERTIFICATE: "true"
+        run: |
+          POC_TEST_DATABASE_PASSWORD="$DATABASE_PASSWORD" \
+            uv run --no-sync pytest tests/test_storage.py -rs

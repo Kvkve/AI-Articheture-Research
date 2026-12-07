@@ -70,6 +70,16 @@ def fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "POC_ANSWER_WAIT_SECONDS",
         "POC_LONGEST_MESSAGE_CHARACTERS",
         "POC_TITLE_CHARACTERS",
+        "POC_BUILT_PAGE_FOLDER",
+        "POC_DATABASE_SERVER",
+        "POC_DATABASE_NAME",
+        "POC_DATABASE_SIGN_IN",
+        "POC_DATABASE_IDENTITY_CLIENT_ID",
+        "POC_DATABASE_ACCESS_SCOPE",
+        "POC_DATABASE_USER",
+        "POC_DATABASE_PASSWORD",
+        "POC_DATABASE_TRUST_SERVER_CERTIFICATE",
+        "POC_DATABASE_CONNECT_WAIT_SECONDS",
     ):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
