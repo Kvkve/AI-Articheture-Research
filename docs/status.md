@@ -69,7 +69,7 @@ Updated 2026-12-06 (US Eastern Time).
     - One connection for each request. The pool of the driver is turned off. A connection to a database that is not available yet is tried again, for 90 seconds by default.
     - A new rule of the product: a user name may be at most 100 UTF-16 code units long.
     - `backend/tests/test_storage.py` runs each storage test against SQLite, and against a SQL Server when variables name one. `backend/tests/test_database_choice.py` tests the settings and the connecting with no server.
-    - `.github/workflows/checks.yml` has a second job, `storage-on-sql-server`. It starts a SQL Server in a container and runs the storage tests against it. `./scripts/check.sh` did not change and reaches no server.
+    - `.github/workflows/checks.yml` has a second job, `storage-on-sql-server`. It starts a SQL Server in a container and runs the storage tests against it. It passed at its first run, on pull request #26, in 48 seconds. `./scripts/check.sh` did not change and reaches no server.
   - What the deployment showed, of the points that the research had left to a trial:
     - A streamed answer passes the entrance of Container Apps.
     - The session files of the SDK work on an Azure Files share, with the file locks of the runtime. The start of a conversation takes about 0.4 seconds longer there. Long conversations and many users were not measured.
