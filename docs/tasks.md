@@ -827,7 +827,11 @@ Round 1, knowledge in depth. The notes are in `docs/research/research_notes/知�
   - The notes found no measured share of users who rate answers, and no measurement that a loop from use to knowledge improves answers in a running product.
   - Not read by the researcher: how ChatGPT, Claude, LibreChat and the tools for traces collect feedback. Round 2 looks at the feedback buttons of chat products.
 - [~] Researcher 4, Azure for these three topics: the open points of the first report on knowledge sources; read-only access to a database and the identity of the signed-in user; a cache and Azure API Management; one combined table of what to request. Notes: `azure_for_knowledge_data_and_cache.md`
-- [~] Researcher 5, what the pinned SDK 2.0.1 can do, read from its source: tools that the application defines, servers of the Model Context Protocol, permission requests, images and files in a message, agent definitions, built-in tools, the canvas, the folder of a session. Its notes serve round 2 too. Notes: `sdk_2_0_1_from_its_source.md`
+- [x] Researcher 5, what the pinned SDK 2.0.1 can do, read from its source: tools that the application defines, servers of the Model Context Protocol, permission requests, images and files in a message, agent definitions, built-in tools, the canvas, the folder of a session. Its notes serve round 2 too. Notes: `sdk_2_0_1_from_its_source.md`
+  - The main agent read the notes in full on 2026-12-07 and checked about twenty of their claims against the installed source and the product's own code. All hold. It added the list of what it checked to the notes, and one field that the notes had left out. Neither the researcher nor the main agent ran anything: every point is read, not tried.
+  - What matters most for the next build: a tool that the application defines works in the mode "empty" of the pinned version, as far as the source shows. It must be named in two places, and the product's handler for permission requests must allow it by name. The function of the tool learns the id of the conversation, so the application can find the user.
+  - The SDK has nothing for a user's rating of an answer. Feedback lives in the application's own tables.
+  - Citations, memory, the canvas and the store for session files are marked experimental in the pinned version, and the later releases fixed them often.
 - [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库第二轮调研.md`
 
 Round 2, features of the platform. The notes are in `docs/research/research_notes/平台功能调研/`.
