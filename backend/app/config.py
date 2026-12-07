@@ -1,8 +1,9 @@
 import secrets
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The default is worked out from this file's place, not from the current
@@ -37,7 +38,42 @@ class Settings(BaseSettings):
     # hide_input_in_errors keeps a refused secret key out of error messages.
     model_config = SettingsConfigDict(env_prefix="POC_", hide_input_in_errors=True)
 
+    # The SQLite file of the two tables. Used only when no database server
+    # is set below.
     database_file: Path = BACKEND_FOLDER / "data" / "app.db"
+
+    # The server of Azure SQL Database, or of another SQL Server. When it is
+    # not set, the two tables are in the SQLite file above.
+    database_server: str | None = None
+    database_name: str | None = None
+
+    # How the backend signs in to the database server:
+    # - managed_identity: as the managed identity of the application on
+    #   Azure, with no password.
+    # - azure_cli: as the person who is signed in to the Azure command line
+    #   tool, for a run by hand on a developer's computer.
+    # - password: with a user name and a password, for a SQL Server in a
+    #   container, which knows no Microsoft Entra.
+    database_sign_in: Literal["managed_identity", "azure_cli", "password"] | None = None
+    # The client id of a user-assigned managed identity. Not needed for the
+    # identity that Azure assigns to the application itself.
+    database_identity_client_id: str | None = None
+    # The token of Microsoft Entra is asked for this resource: Azure SQL
+    # Database in the public cloud of Azure. Another cloud of Azure, such as
+    # Azure Government, has another address.
+    database_access_scope: str = "https://database.windows.net/.default"
+    database_user: str | None = None
+    database_password: SecretStr | None = None
+
+    # A SQL Server in a container signs its certificate itself, so it can
+    # only be trusted by turning the check off. Azure SQL Database has a
+    # certificate that the check accepts.
+    database_trust_server_certificate: bool = False
+
+    # The free offer of Azure SQL Database pauses when nobody uses it, and
+    # the first connection then fails until it has woken up. The connection
+    # is tried again for this long before the error rises.
+    database_connect_wait_seconds: float = Field(default=90, ge=0)
 
     # The key that signs the tokens. When POC_TOKEN_SECRET_KEY is not set, a
     # new random key is made, so a restart of the backend signs every user
@@ -63,6 +99,12 @@ class Settings(BaseSettings):
     # The folder that holds the SDK's session files: the conversation
     # history, as plain text.
     session_directory: Path = BACKEND_FOLDER / "data" / "sessions"
+
+    # The folder of the built page, which the build command of the frontend
+    # makes. Only the product of backend/app/product.py reads it, so the
+    # backend alone starts without it. The container sets it to the folder
+    # that holds the page in the image.
+    built_page_folder: Path = BACKEND_FOLDER.parent / "frontend" / "dist"
 
     # The system prompt of every conversation. It replaces the runtime's own
     # prompt, which is written for a coding agent.
@@ -91,6 +133,74 @@ class Settings(BaseSettings):
                 f"{SHORTEST_TOKEN_SECRET_KEY} characters."
             )
         return key
+
+    @field_validator("database_server")
+    @classmethod
+    def take_an_empty_server_as_not_set(cls, server: str | None) -> str | None:
+        # A variable that is set to an empty text, for example by a template
+        # of a deployment, means "no server": the backend uses the SQLite file.
+        if server is not None and not server.strip():
+            return None
+        return server
+
+    @model_validator(mode="after")
+    def refuse_database_settings_that_cannot_work(self) -> Self:
+        # A name, a sign-in, a client id, a user or a password that the
+        # chosen way of signing in does not use is refused too, because it is
+        # most likely a mistake that would otherwise be ignored without a
+        # word. Three settings are let through even when nothing uses them:
+        # POC_DATABASE_TRUST_SERVER_CERTIFICATE, POC_DATABASE_ACCESS_SCOPE and
+        # POC_DATABASE_CONNECT_WAIT_SECONDS. They have a default, so the
+        # settings cannot tell a value that was not given from one that was.
+        if self.database_server is None:
+            others = {
+                "POC_DATABASE_NAME": self.database_name,
+                "POC_DATABASE_SIGN_IN": self.database_sign_in,
+                "POC_DATABASE_IDENTITY_CLIENT_ID": self.database_identity_client_id,
+                "POC_DATABASE_USER": self.database_user,
+                "POC_DATABASE_PASSWORD": self.database_password,
+            }
+            given = [name for name, value in others.items() if value is not None]
+            if given:
+                raise ValueError(
+                    f"{', '.join(given)} is set, but POC_DATABASE_SERVER is not. "
+                    "Without a server the backend uses the SQLite file."
+                )
+            return self
+
+        if not self.database_name:
+            raise ValueError(
+                "POC_DATABASE_SERVER is set, so POC_DATABASE_NAME must be."
+            )
+        if self.database_sign_in is None:
+            raise ValueError(
+                "POC_DATABASE_SERVER is set, so POC_DATABASE_SIGN_IN must be one "
+                "of managed_identity, azure_cli or password."
+            )
+        if self.database_sign_in == "password":
+            if (
+                not self.database_user
+                or self.database_password is None
+                or not self.database_password.get_secret_value()
+            ):
+                raise ValueError(
+                    "POC_DATABASE_SIGN_IN is password, so POC_DATABASE_USER and "
+                    "POC_DATABASE_PASSWORD must both be set."
+                )
+        elif self.database_user is not None or self.database_password is not None:
+            raise ValueError(
+                "POC_DATABASE_USER and POC_DATABASE_PASSWORD are only for "
+                "POC_DATABASE_SIGN_IN=password."
+            )
+        if (
+            self.database_identity_client_id is not None
+            and self.database_sign_in != "managed_identity"
+        ):
+            raise ValueError(
+                "POC_DATABASE_IDENTITY_CLIENT_ID is only for "
+                "POC_DATABASE_SIGN_IN=managed_identity."
+            )
+        return self
 
 
 # With a random key, every new Settings object has a different key. So the

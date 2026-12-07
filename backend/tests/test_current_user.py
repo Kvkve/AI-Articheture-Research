@@ -75,7 +75,9 @@ def bad_token_for(case: str, user_id: int) -> str:
         expired = datetime.now(UTC) - timedelta(minutes=1)
         return make_token({"sub": sub, "exp": expired})
     if case == "algorithm none":
-        return jwt.encode({"sub": sub, "exp": in_one_hour()}, None, algorithm="none")
+        # PyJWT takes "" as no key for "none". With the package cryptography
+        # installed, its type hints no longer allow None here.
+        return jwt.encode({"sub": sub, "exp": in_one_hour()}, "", algorithm="none")
     if case == "no exp":
         return make_token({"sub": sub})
     if case == "no sub":

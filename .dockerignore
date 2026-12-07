@@ -1,0 +1,23 @@
+# What the build of the Dockerfile may see. Everything is left out first, and
+# then only what the image needs is let back in. So the data folder of the
+# backend, the environments of Python and Node, the git history and any
+# local file with a key stay out of the image.
+*
+
+# The backend: its lock file and its code. Not its tests.
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!backend/app
+
+# The frontend: its code and its lock file, but not what a computer made
+# from them.
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/.env*
+frontend/*.local
+
+# Files that Python makes next to the code.
+**/__pycache__
+**/*.py[cod]

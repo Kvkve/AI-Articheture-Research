@@ -5,10 +5,11 @@
 # The endpoints that call the agent are "async def", because the actions of
 # the agent are async. Their database calls then run on the event loop and
 # block it for a moment. This is accepted for the first PoC: the calls are
-# short and the database is a local file. An endpoint that does not call the
-# agent is a plain "def", which FastAPI runs in a worker thread.
+# short. With the SQLite file each call reads a local file, and with Azure
+# SQL Database each call is one short trip over the network. An endpoint that
+# does not call the agent is a plain "def", which FastAPI runs in a worker
+# thread.
 import logging
-import sqlite3
 from collections.abc import AsyncIterable, AsyncIterator
 from typing import Annotated, Any, Literal
 
@@ -27,6 +28,7 @@ from app.conversations import (
     make_title,
     record_message,
 )
+from app.database import DATABASE_ERRORS
 from app.dependencies import (
     AgentDependency,
     ConnectionDependency,
@@ -132,7 +134,7 @@ async def start_conversation(
     conversation_id = await agent.start_conversation()
     try:
         return create_conversation(connection, conversation_id, user.id)
-    except sqlite3.Error:
+    except DATABASE_ERRORS:
         # The session stays on disk. No row names it, so no user can reach
         # it, and nothing cleans it up. The log names it for a person.
         logger.exception(

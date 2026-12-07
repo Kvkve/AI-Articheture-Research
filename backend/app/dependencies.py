@@ -4,7 +4,6 @@
 # the endpoint.
 # get_current_user follows backend/app/api/deps.py in the official FastAPI
 # full-stack template (MIT license). See docs/sources.md.
-import sqlite3
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -14,7 +13,7 @@ from pydantic import BaseModel
 
 from app.agent import Agent
 from app.config import Settings, get_settings
-from app.database import connect
+from app.database import DatabaseConnection, open_connection
 from app.security import read_access_token
 from app.users import User, get_user_by_id
 
@@ -26,21 +25,23 @@ class ErrorMessage(BaseModel):
     detail: str
 
 
-def get_connection(settings: SettingsDependency) -> Iterator[sqlite3.Connection]:
+def get_connection(settings: SettingsDependency) -> Iterator[DatabaseConnection]:
     # FastAPI runs this function, the other dependencies and the endpoint in
     # worker threads, and not always in the same one. sqlite3 refuses by
     # default to use a connection in a thread that did not make it.
     # check_same_thread=False turns that off. It is safe here because the
     # connection belongs to one request, and its steps use it one after the
     # other, never at the same time.
-    connection = connect(settings.database_file, check_same_thread=False)
+    # With SQL Server, the connection is also closed when the request ends,
+    # so an idle application holds no connection to the database.
+    connection = open_connection(settings, check_same_thread=False)
     try:
         yield connection
     finally:
         connection.close()
 
 
-ConnectionDependency = Annotated[sqlite3.Connection, Depends(get_connection)]
+ConnectionDependency = Annotated[DatabaseConnection, Depends(get_connection)]
 
 # Reads the header "Authorization: Bearer <token>". With no header, or another
 # scheme than Bearer, it answers 401 by itself. tokenUrl is the sign-in
