@@ -785,6 +785,61 @@ The tasks:
   - The main agent opened the report on GitHub on 2026-12-06, on the work branch. GitHub draws the diagram of section 4.
 - [ ] The owner chooses an approach for a first knowledge source, and the list of what to request is updated
 
+## Research on knowledge in depth, on features of the platform, and on safety and quality
+
+The owner's goal, said on 2026-12-07: understand these topics, and most of all know which resources must be requested in an organization, for example on Azure. Nothing has to be built in the next days. The owner asked these questions:
+
+- Does a knowledge source really not need search by meaning (RAG)? The owner's view: an index with file retrieval may fit knowledge such as the mapping of a team's database, and may not fit business knowledge.
+- How can the agent use a database, and what does that need on Azure?
+- How can the users' conversations be cached and reused in the short term?
+- How can the exchange between the users and the AI, and the work itself, improve the knowledge? How is the users' feedback on answers added? How is knowledge weighted?
+- How do others do it, and which examples can be learned from?
+- Features beyond knowledge: how to set up agent files; how the agent can edit documents for a user and reach local files; how a user can send a photo; and which features of chat platforms such as ChatGPT and Claude are worth learning from.
+
+Plan. The owner asked for the research on 2026-12-07, before a rest, and left the order and the number of rounds to the main agent. The main agent may add a round when a result is not good enough, and may research further topics that it thinks of. The owner did not see this plan before the work began. The main agent told the owner in the conversation how many subagents run, what each does and on which model.
+
+- Three rounds. Each round has `researcher` subagents on Sonnet, at most three at the same time, and then one report in Chinese that a subagent on Opus writes. The main agent reads each set of notes in full and commits it before the report is written.
+- Round 3 is the main agent's addition. Guardrails were in the owner's plan of 2026-12-01. Access across teams, and the quality of answers with the running of the product, are where the main agent expects further requests in an organization. Round 3 comes last and is dropped first if the first two rounds need more work.
+- At the end, one report joins the lists of what to request: from the three rounds and from the two earlier reports.
+- All of it changes documents only. No code changes, no real model is called, and no Azure resource is made.
+
+What the main agent assumed, because the owner could not be asked:
+
+- "Agent file" means the file that defines an agent: its instructions, its tools and its skills. The research also covers how a platform keeps one such definition for each team.
+- "Local files" means files on the user's own computer. The product runs on a server, so the research covers what a web page can reach and what it cannot.
+- The two sizes of the first research on knowledge sources still hold: a first knowledge source for one team, and later several teams with rules about who may see what.
+
+A change from the earlier rounds: one researcher reads the source of the installed SDK, version 2.0.1. Both earlier rounds read only the documentation of the SDK's newest code.
+
+Round 1, knowledge in depth. The notes are in `docs/research/research_notes/知识库第二轮调研/`.
+
+- [~] Researcher 1, whether files with an index are enough for business knowledge, and how knowledge is weighted: the kinds of knowledge in a team; measured comparisons on ordinary documents; what products for knowledge in an organization are built on; the paths between files with an index and a full pipeline of search by meaning; weights. Notes: `retrieval_for_business_knowledge.md`
+- [~] Researcher 2, how an agent can use a database: from SQL that the model writes to fixed queries; how good text-to-SQL is; published accounts of organizations; the knowledge about a database, the "mapping"; safety and whose identity runs a query; a tool of the application against a server of the Model Context Protocol. Notes: `agents_and_databases.md`
+- [~] Researcher 3, the cache, feedback on answers, and learning from use: the kinds of caching; when a cache by meaning is safe; how feedback is collected and stored; how use turns into better knowledge without letting wrong things in; rules on keeping conversations. Notes: `cache_feedback_and_learning.md`
+- [ ] Researcher 4, Azure for these three topics: the open points of the first report on knowledge sources; read-only access to a database and the identity of the signed-in user; a cache and Azure API Management; one combined table of what to request. Notes: `azure_for_knowledge_data_and_cache.md`
+- [ ] Researcher 5, what the pinned SDK 2.0.1 can do, read from its source: tools that the application defines, servers of the Model Context Protocol, permission requests, images and files in a message, agent definitions, built-in tools, the canvas, the folder of a session. Its notes serve round 2 too. Notes: `sdk_2_0_1_from_its_source.md`
+- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库第二轮调研.md`
+
+Round 2, features of the platform. The notes are in `docs/research/research_notes/平台功能调研/`.
+
+- [ ] Researcher 6, agent definitions: the files that define an agent, and how products and platforms let each team have its own agent. Notes: `agent_definitions.md`
+- [ ] Researcher 7, files, images and documents: how a user sends a photo or a file; how an agent writes and edits a document for a user; what a web page can reach on the user's own computer; what each needs on Azure. Notes: `files_images_and_documents.md`
+- [ ] Researcher 8, the features of chat products: ChatGPT, Claude, Microsoft 365 Copilot, Gemini and open-source chat platforms; what each feature does, how it is built as far as public, and what it would need here. Notes: `features_of_chat_products.md`
+- [ ] Researcher 9, internal platforms of organizations: published accounts of organizations that built their own assistant or agent platform; what they built, what went wrong, what they changed. Notes: `internal_platforms_of_organizations.md`
+- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/平台功能调研.md`
+
+Round 3, safety, access and quality. The notes are in `docs/research/research_notes/护栏权限与质量调研/`.
+
+- [ ] Researcher 10, guardrails: text that steers the model, filters on input and output, the leak of data through an answer, the rights of tools; what Azure offers and what others do. Notes: `guardrails.md`
+- [ ] Researcher 11, identity and access across teams: groups and roles from single sign-on; who may see which knowledge and which data; the identity of the user passed on to other services; audit. Notes: `identity_and_access_across_teams.md`
+- [ ] Researcher 12, the quality of answers and the running of the product: how answers are measured; traces and logs; use and cost for each user and team; limits on use. Notes: `quality_and_operations.md`
+- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/护栏权限与质量调研.md`
+
+The end:
+
+- [ ] One report in Chinese that joins the lists of what to request: `docs/research/reports/要申请的资源汇总.md`
+- [ ] The owner reads the reports. The reports recommend and do not decide.
+
 ## Later
 
 Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet. The research for a deployment began on 2026-12-06: see "Research for a deployment on Azure". The deployment itself and the research on knowledge sources began on the same day: see "First deployment on Azure" and "Research on knowledge sources".
