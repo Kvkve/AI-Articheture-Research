@@ -559,6 +559,7 @@ The owner made these on 2026-12-06, after reading the main agent's summary of th
 - A new version is deployed by hand first. Automatic deployment comes after the trial. The reason: the automatic way runs the same steps as a script, and the owner wants to learn each step. The automatic checks on every pull request exist already.
 - The owner creates the Azure account, and said that paying for it is fine. The main agent's advice: begin with the free account, and change it to pay-as-you-go when a step needs that.
 - The region: Central US. Chosen by the owner on 2026-12-06, on the main agent's advice. The reason: the subscription is a free trial, and Azure refuses to create a server of Azure SQL Database for it in most regions. The main agent asked Azure about each region on that day. Restricted: East US, East US 2, North Central US, South Central US, West US, West US 2, West Central US and Canada Central. Open: Central US, West US 3 and Canada East. Container Apps has environments in all of them. The other option was East US 2, the region nearest to the owner, after a change to pay-as-you-go or a support request; whether either lifts the limit was not checked. The cost that was accepted: a little more distance to the owner. A region is not changed later: a move means building everything again.
+- The identity that pulls the image: a user-assigned managed identity. Chosen by the owner on 2026-12-06, on the main agent's advice. The reason: it exists and has its role before the application is made, so the first start of the application can pull the image; and it stays when the application is deleted and made again. The other option was a system-assigned identity, which lives and dies with the application. The cost that was accepted: one more resource to name and to manage. This choice is cheap to change.
 
 The owner approved the order of the steps as a whole. The main agent had put three recommendations into it, and reads the approval as a yes to each:
 
@@ -615,7 +616,10 @@ Small choices of the main agent:
     - The resource group `agent-platform-trial` in Central US. It costs nothing.
     - The registry `agentplatformtrial` of the Basic size, with its admin user off. Azure made it in 9 seconds.
     - The image for `linux/amd64`, built from commit `14dba62` and pushed as `ai-agent-platform:14dba62`. The push took 7 seconds. The registry holds 141 MB for it.
-    - Before that, the main agent read one sentence of the owner as a yes and tried to create the registry. The safety check of Claude Code refused the command, and nothing was created. The main agent asked again and got a clear yes.
+    - The managed identity `agent-platform-identity`, with the role AcrPull on the registry. It costs nothing.
+    - An idle container of the product uses about 250 MB of memory on the owner's computer. So the application gets half a CPU and 1 GB of memory, the smallest size above that.
+    - The Container Apps environment `agent-platform-environment`, with the default network, which is public, and the Consumption plan. Azure made a log workspace with it. The first 5 GB of logs a month cost nothing.
+    - Before the registry was made, the main agent read one sentence of the owner as a yes and tried to create it. The safety check of Claude Code refused the command, and nothing was created. The main agent asked again and got a clear yes.
 - [ ] Step 4: the session files on an Azure Files share.
   - Acceptance criteria: a storage account and a share, mounted into the container; the session files of a new conversation are on the share; a second message in the same conversation is answered, which means that the SDK resumed the session from the share; the times are compared with step 3; every error is written down.
   - The two tables are still on the container's own disk in this step. So a restart still loses the users. Whether a conversation outlives a restart is shown in step 5.
