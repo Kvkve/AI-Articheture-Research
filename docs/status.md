@@ -26,18 +26,56 @@ Updated 2026-12-06 (US Eastern Time).
   - The computer had no `uv`. The owner chose to install it with Homebrew. The owner chose the real model, and typed the key into the terminal at a prompt that does not show it. The key is in no file. "How to run and verify" has the command.
   - What the trial found: the machine's own `python3` there is Python 3.8, and the scripts in `scripts/` need Python 3.9. `./scripts/check.sh` stopped at its first step. The Stop hook stopped with an error before it ran a check. Claude Code does not block on that error, so no check ran at the end of a turn. Pull request #22 fixed both, with the owner's yes: Python now runs through `uv` in both places. Every check then passes on that computer, in about 150 seconds.
 - The research for a deployment on Azure is done: 2026-12-06, pull request #24. It changed documents only. The owner wants to host the frontend and the backend in containers on Azure: first a trial with this repository in a personal subscription, and later the copy in a work setting. The owner wants to know, before asking for anything, what a deployment needs.
-  - The report is `docs/research/reports/Azure 部署调研.md`, in Chinese. The three sets of notes are in `docs/research/research_notes/Azure 部署调研/`. The owner has not read the report yet. It recommends and does not decide: no design choice is made.
+  - The report is `docs/research/reports/Azure 部署调研.md`, in Chinese. The three sets of notes are in `docs/research/research_notes/Azure 部署调研/`. It recommends and does not decide. The owner read the main agent's summary of it in the conversation and then made the choices that `docs/tasks.md` has under "First deployment on Azure".
   - Azure Container Apps fits best, with exactly one replica of the backend, which never scales to zero.
-  - The entrance of Container Apps has a request timeout of 240 seconds. No source says whether it counts the whole request or only quiet time. Only a trial shows whether a long answer passes.
+  - The entrance of Container Apps has a request timeout of 240 seconds. No source says whether it counts the whole request or only quiet time. Only a trial shows whether a long answer passes. The first deployment showed that a short streamed answer passes. An answer longer than 240 seconds was not tried.
   - A release runs the old copy and the new copy together for a while. So a deployment must fix the key that signs the tokens, with `POC_TOKEN_SECRET_KEY`.
-  - A SQLite file on a network file share is not reliable. The two tables go to a database server: Azure Database for PostgreSQL or Azure SQL Database. The report recommends PostgreSQL, because the hand-written SQL changes least. The owner spoke of Azure SQL. Not chosen.
-  - The session files go on an Azure Files share. No source says how the SDK's files behave there. Only a trial shows it.
+  - A SQLite file on a network file share is not reliable. The two tables go to a database server: Azure Database for PostgreSQL or Azure SQL Database. The report recommends PostgreSQL, because the hand-written SQL changes least. The owner chose Azure SQL Database on 2026-12-06, because the owner knows SQL Server best. Both are services of Azure: the owner had first thought that only Azure SQL is.
+  - The session files go on an Azure Files share. No source says how the SDK's files behave there. Only a trial shows it. The first deployment showed that it works for short conversations.
   - An image must be built for `linux/amd64`. The owner's Mac builds for arm64 by default.
   - Claude in Microsoft Foundry refuses free-trial subscriptions. No source shows the SDK's provider type `anthropic` against its address. The report recommends to stay on the Anthropic API first.
   - The network type of a Container Apps environment and the network mode of a PostgreSQL server cannot be changed after they are created.
   - FastAPI 0.165.0 has the method `app.frontend`, so the backend can serve the built page itself, in one container. The main agent checked this in the installed package.
   - The tools could not read the official price pages of Azure. The prices of the file share and of the database are missing. The estimate for hosting, registry and logs is about $15 to $60 a month, and it is rough.
   - Section 6 of the report has the list of what a deployment in an organization usually has to request, in three time frames, and the nine items to ask for early.
+- The research on knowledge sources is done: 2026-12-06, pull request #25. It changed documents only. The owner wants to plan the knowledge sources now, to request in an organization everything they need together with the first deployment. The owner also asked what projects that exist have learned.
+  - The report is `docs/research/reports/知识库调研.md`, in Chinese. The three sets of notes are in `docs/research/research_notes/知识库调研/`. The owner has seen the main agent's summary in the conversation, not the report. No approach is chosen.
+  - A first knowledge source needs no database and no search service, if it uses files with an index: knowledge files in a folder, an index file, and tools with which the agent lists, searches and reads the files. It needs a place for the files only. The report recommends a file share of its own, mounted read-only.
+  - The evidence for files with an index is weak. Several makers of coding tools left a vector index for file tools. One measured that both together are best. Almost all of this is about code. Nobody has measured the approach on ordinary documents, and nobody has measured at how many documents it stops working.
+  - Search by meaning can live in Azure SQL Database, the database that the owner chose: its vector type, its vector functions and its vector index are generally available. It needs an embedding model. Anthropic has none. On Azure that means a Microsoft Foundry resource, a model deployment and quota. The cost is cents. The approvals are the real cost.
+  - Azure AI Search, now named "Foundry IQ (Azure AI Search)", costs about $74 a month in its Basic size. Its free size cannot use a managed identity or a private endpoint.
+  - The free offer of Azure SQL Database pauses the whole database when its monthly allowance is used up. With the knowledge in the same database, the product would stop with it. The owner has not chosen between the free offer and a paid size.
+  - To give the agent knowledge, the product must give it tools: Python functions that the application defines. It has none today. The handler for permission requests in `backend/app/agent.py` refuses everything and would have to change. Every fact about the SDK in the notes comes from the documentation of its newest code. None was tried on the pinned version 2.0.1.
+  - Section 6.4 of the report has the list of what to request now, together with the first deployment, so that no path is closed.
+  - The sizes "first knowledge source" and "later" in the report are the main agent's assumption, not the owner's words.
+- The first deployment on Azure: 2026-12-06, pull request #26. Steps 1 to 4 are done. Step 5, the two tables in Azure SQL Database, is done except for the part that needs the owner: see "Next step". `docs/tasks.md` has every step under "First deployment on Azure", with the owner's choices, what was seen and the times. The owner's note in Chinese is `docs/learning/第一次部署到 Azure.md`: each step, why, what it needs to be requested in an organization, a first plan of the design, and the list of what to request.
+  - What runs on Azure, in the owner's personal subscription. It is a free trial with its spending limit on: when the credit is used up, Azure stops the resources and charges nothing. Everything is in the resource group `agent-platform-trial` in Central US. Most other regions of the United States refuse a server of Azure SQL Database on a free trial.
+    - The registry `agentplatformtrial`, of the Basic size. It holds the image `ai-agent-platform` under two commit ids, `14dba62` and `0fc5dec`.
+    - The managed identity `agent-platform-identity`. It pulls the image, and it is the user of the application in the database. It has no password.
+    - The Container Apps environment `agent-platform-environment`, with the default network, which is public.
+    - The application `agent-platform`: exactly one replica, half a CPU and 1 GB of memory, the image `0fc5dec`, the revision `agent-platform--sql`. One process serves the page at `/` and the API under `/api`.
+    - The entrance lets through only the public address of the owner's network.
+    - The model key and the key that signs the tokens are secrets of the application. The owner typed the model key at a hidden prompt.
+    - The session files are on the file share `sessions` of the storage account `agentplatformtrial`, mounted on `/data/sessions`.
+    - The two tables are in the database `agentplatform` on the server `agentplatformtrial`, under the free offer of Azure SQL Database. The server takes sign-ins of Microsoft Entra only, and the owner is its administrator. The identity of the application may read and write data and cannot make a table. The tables are empty: **this revision has no user yet.**
+    - A second free database, `agentplatform-test`, is for the storage tests only.
+    - A budget, `trial-monthly`, of 20 dollars a month sends email to the owner. It stops nothing. The registry costs about 5 dollars a month and the application a rough 10 to 33. Both are paid from the credit of the free trial.
+  - What the deployment added to the code. `docs/architecture.md` has it in full.
+    - `Dockerfile` and `.dockerignore`: one image with the backend, the built page and the runtime of the SDK. The container runs as a user of its own and keeps its data under `/data`.
+    - `backend/app/product.py`: the page and the API on one address, for the container. Development still uses the development server of the frontend.
+    - `backend/app/database.py`: the two tables are in the SQLite file, or in a SQL Server when `POC_DATABASE_SERVER` is set. Development and every automatic check use the SQLite file. Each statement is written twice, as a pair, in `backend/app/users.py` and `backend/app/conversations.py`.
+    - `backend/sql/azure_sql_tables.sql` makes the tables on a SQL Server. An administrator runs it once. The application only checks at its start that the tables are there.
+    - Three ways to sign in to a SQL Server, chosen by `POC_DATABASE_SIGN_IN`: `managed_identity` on Azure, `azure_cli` for a run by hand, and `password` for a SQL Server in a container.
+    - One connection for each request. The pool of the driver is turned off. A connection to a database that is not available yet is tried again, for 90 seconds by default.
+    - A new rule of the product: a user name may be at most 100 UTF-16 code units long.
+    - `backend/tests/test_storage.py` runs each storage test against SQLite, and against a SQL Server when variables name one. `backend/tests/test_database_choice.py` tests the settings and the connecting with no server.
+    - `.github/workflows/checks.yml` has a second job, `storage-on-sql-server`. It starts a SQL Server in a container and runs the storage tests against it. `./scripts/check.sh` did not change and reaches no server.
+  - What the deployment showed, of the points that the research had left to a trial:
+    - A streamed answer passes the entrance of Container Apps.
+    - The session files of the SDK work on an Azure Files share, with the file locks of the runtime. The start of a conversation takes about 0.4 seconds longer there. Long conversations and many users were not measured.
+    - The application reaches Azure SQL Database as its managed identity, with the driver `mssql-python`. The slim image needs three Debian packages for the driver.
+    - The free database pauses after 60 minutes with no use. A paused database answered after about 40 seconds: seen once, from the owner's computer. An idle application holds no session in the database, so it does not keep the database awake.
+    - SQL Server and SQLite differ in five places that touch this product. Step 5 in `docs/tasks.md` lists them. The storage tests on both databases hold them closed.
 - What is built, file by file, is in `docs/architecture.md`: one diagram and a table of what each component does. `implementer` updates it as part of each task and `reviewer` checks it against the code. The rule is in `CLAUDE.md`. The file states its own rules near its top.
 - What tasks 1 to 3 added, in short:
   - `backend/` is a FastAPI application. Its dependencies are managed with `uv` and locked in `backend/uv.lock`. `frontend/` is a React and TypeScript application made with `create-vite`.
@@ -217,25 +255,41 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner asked on 2026-12-01 whether a new session on Opus is enough for the walk-through. The main agent's answer: yes. The walk-through reads what the repository already holds and explains it.
 - Do not write anything into the repository about what a work setting of the owner has or uses. The repository is public. Write such a point in general words, as `docs/tasks.md` does under "What follows the first PoC".
 - The owner asked on 2026-12-06 to talk through points one at a time. The main agent had answered one question with a long message of many parts. Answer the point that was asked, and keep the other points for the next turns.
-
+- Said on 2026-12-06, about the deployment. For each step, the owner wants to know what is done, why, and what it needs to be requested in an organization. In Chinese, give the English name next to each term.
+- When the owner answers a choice of the question form with a question, the owner wants an explanation before choosing. On 2026-12-06 this happened twice for one choice. Explain in the conversation, and ask again after that.
+- The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
 ## Next step
 
-1. The deployment on Azure. The research is done and the report is written: see "Where the work stands". What comes next, in order:
-   - The owner reads the report, `docs/research/reports/Azure 部署调研.md`, and asks about anything unclear.
-   - The owner and the main agent go through the design choices of section 5 of the report, one at a time. The owner asked on 2026-12-06 to talk through points one at a time. Record each choice and its reason in `docs/tasks.md`.
-   - The main agent proposes a plan with tasks and acceptance criteria, for the owner to approve. Nothing is built before that. It is the last open task under "Research for a deployment on Azure" in `docs/tasks.md`.
-   - A trial on Azure needs a personal Azure subscription. The owner creates the account and signs in. The main agent creates no account and types no payment detail. Ask the owner before any step that costs money.
-   - The owner's computer on 2026-12-06: the command `docker` is installed, and Docker was not running. The Azure command line tool is not installed.
-2. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later, and `docs/tasks.md` has the owner's view so far. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
-3. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
+1. The first deployment on Azure: the rest of step 5. Pull request #26 holds the work. Look first whether it is merged.
+   - With the owner, in this order. The owner types every password. Ask the owner before each run with the real model.
+     - Create a user in the new revision: "How to run and verify" has the way.
+     - The owner signs in on the page and sends a message.
+     - Make a new replica. Then check that the user, the list of conversations and the history are still there, and that a new message in the old conversation is answered. This is what step 4 left open.
+     - Measure the times of step 4 again. The script of step 4 was in the scratch folder of its session, which does not last. It signs in, starts a conversation, sends two short messages, reads the history, and prints the time of each.
+     - Then tick step 5 in `docs/tasks.md`.
+   - The owner reads the change of pull request #26 and asks about anything unclear. The learning note is the place to start.
+   - Task 2 of step 5: a copy of the messages in a third table. The owner chose on 2026-12-06 to do it as a second task. Write its acceptance criteria for the owner to approve before it starts.
+   - The choices that are still open are in "Open items".
+   - Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
+2. The knowledge sources. The owner reads the report, `docs/research/reports/知识库调研.md`, and chooses an approach for a first knowledge source. The owner asked on 2026-12-06 to talk through points one at a time. Then the list of what to request is updated: section 6.2 of `docs/research/reports/Azure 部署调研.md` and section 6.4 of the report on knowledge sources together.
+   - Before anything is built: a trial on the pinned version of the SDK, of a tool that the application defines. The whole way of giving the agent knowledge rests on it, and it was not tried.
+   - Before tools or knowledge sources are added, decide where an image in an answer may load from. `docs/tasks.md` has this under "Later".
+3. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later, and `docs/tasks.md` has the owner's view so far. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+4. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
    - The owner shares the repository with a work setting and builds a copy there, with the AI tools of that setting. The copy runs on one computer first. The change to the sign-in with a Copilot subscription is made there, and the owner asks there for what a deployment needs. The owner may start this at any time.
-   - In this repository, in the meantime: research on how to cache answers, on a process that improves the knowledge sources, and on guardrails. The main agent advised to research first and to build after the copy runs. The owner has not answered that. A research round needs a plan that the owner approves.
+   - In this repository, in the meantime: research on how to cache answers and on guardrails. Neither is started. The research on knowledge sources is done, and it covers the process that keeps the knowledge good. A research round needs a plan that the owner approves.
    - The walk-through of what is built, with a picture, when the owner asks for it. The owner took it out of task 10 on 2026-12-06 and said that it is not urgent. `docs/tasks.md` has what the owner wants from it and the form that the main agent proposed.
    - A command that starts the whole product with the stand-in for the model provider, only if the copy needs it.
 
 What a session on the owner's own computer must know. The trial of 2026-12-01 ran there, in a local session of Claude Code on Opus:
 
 - The computer runs macOS. It has `git`, `npm` and, since the trial, `uv`. The dependencies are installed, and the runtime of the SDK and the browser of the browser test are in their caches. After a change to a lock file, run `./scripts/setup.sh` again.
+- The tools for the deployment, on 2026-12-06:
+  - Docker Desktop is installed and runs containers. Check with `docker info`. It builds for `linux/arm64` by default. Azure needs `linux/amd64`, which it builds under emulation.
+  - The Azure command line tool, version 2.94.0, installed with Homebrew, with its extension for Container Apps. The owner is signed in with `az login`. When the sign-in has ended, the owner signs in again.
+  - The driver for SQL Server needs the OpenSSL library of Homebrew on this computer and does not find it by itself. Put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/openssl@3/lib` in front of a command that connects to a SQL Server. The checks do not need it: they connect to no server.
+  - The computer has two installs of Homebrew. The one under `/opt/homebrew` works, and the command `brew` means that one. An older one under `/usr/local` is broken.
+  - The computer has 16 GB of memory.
 - Do not call `python3` there: it is Python 3.8. Run Python with `uv run` from `backend/`.
 - Start the backend and the development server of the frontend each in a tab of the session's terminal. The owner then sees both and can stop them. The owner types the model key and every password there, and the main agent types neither. "How to run and verify" has the commands.
 - The model key is in no variable of that computer. Never write the key into a file. With the key, each message calls the real model and costs a small part of a cent. With no key, sign-in and the conversations work, and a message is refused with 503.
@@ -287,6 +341,20 @@ How to start a session on the project environment: on the screen for starting a 
   - The option `recordVideo` of the browser context records a video of the page. A screenshot for a person is sharper with `deviceScaleFactor: 2`.
 - Run a trial with the real model again: the scripts of task 8, and the one script of the look at the reasoning block on 2026-11-30, are printed at the end of the trial note. That one script starts both servers, drives the page, reads the page every 0.03 seconds and records a video. One starts the backend and the page on scratch data. One drives the page and measures the times. One tries session options of the SDK, against the stand-in or through a small forwarder that records the real requests and the provider's token counts. One request to Claude Haiku 5.5 costs a small part of a cent. Ask the owner before a new run with the real model.
 - Read what a conversation cost: the file `events.jsonl` in the session folder of the conversation has one event of the type `session.usage_record` for each answered request.
+- Build the image, from the repository root: `docker build --platform linux/amd64 -t ai-agent-platform:<commit id> .` for Azure, or with `linux/arm64` for the owner's computer. Build from a clean working tree and use the commit id as the tag. A build with its layers in the cache takes about 30 seconds.
+- Run the image on the owner's computer: it listens on port 8000 and keeps its data under `/data`, so give it a volume there. The model key and the key for the tokens come as environment variables. Write the prompt that asks for a key and the command that uses it on one line: a key typed in one tab of the terminal is not known in another. Step 1 in `docs/tasks.md` has what was tried.
+- Use a SQL Server in place of the SQLite file: set `POC_DATABASE_SERVER`, `POC_DATABASE_NAME` and `POC_DATABASE_SIGN_IN`. `docs/architecture.md` lists every setting of the database. The tables must be there first: an administrator runs `backend/sql/azure_sql_tables.sql` on the database, for example in the query editor of the Azure portal. The backend stops at its start, with a message, when they are missing.
+- Run the storage tests against a SQL Server, from `backend/`: `POC_TEST_DATABASE_SERVER=agentplatformtrial.database.windows.net POC_TEST_DATABASE_NAME=agentplatform-test POC_TEST_DATABASE_SIGN_IN=azure_cli DYLD_LIBRARY_PATH=/opt/homebrew/opt/openssl@3/lib uv run --no-sync pytest -q tests/test_storage.py -rs`. It needs the owner's sign-in of the Azure command line tool, and the owner's network. 53 tests pass in about 30 seconds. When the database is paused, the first connection takes about 40 seconds more. The tests drop the tables and make them anew, and they refuse a database whose name does not hold the word "test". **Never name the database `agentplatform` there.**
+- Look at the deployment. Each command takes `--name agent-platform --resource-group agent-platform-trial`:
+  - `az containerapp show` with `--query properties.configuration.ingress.fqdn` gives the address of the product.
+  - `az containerapp revision list` with `--output table` shows the revisions and their health.
+  - `az containerapp logs show` with `--tail 50 --format text` shows the log of the product.
+  - `az containerapp exec` with `--command sh` opens a shell in the container, in the folder of the backend. A command that ends at once fails there, so open the shell and type the command in it.
+- Create a user on Azure: in that shell, `python -m app.create_user <user name>`. The owner types the password. The first user of step 3 could never sign in, and the cause was not found; a second user with a password typed by hand worked.
+- Release a new version to Azure: build the image for `linux/amd64` from a clean commit, tag it `agentplatformtrial.azurecr.io/ai-agent-platform:<commit id>`, sign in to the registry with `az acr login --name agentplatformtrial`, push it, and run `az containerapp update` with `--image` and a `--revision-suffix`. The update keeps what it does not name: the secrets, the mount of the share, the rule on the entrance, the other settings. Check that in its output. A new revision is a new replica. Azure stops the old one when the new one is healthy.
+- When the public address of the owner's network changes, nothing from that computer reaches the product or the database. Two rules named `owner-network` hold the address: one on the entrance of the application, and one in the firewall of the database server.
+- Show who the application is to the database: as the administrator, read `sys.dm_exec_sessions` joined to `sys.database_principals` on the security id, while requests run. The sessions of the application show the user `agent-platform-identity` and the program `MSSQL-Python`. Three sessions of Azure's own services are always there.
+- Do not write into the repository: the owner's public address, the ids of the subscription and of the tenant, the client id of the identity, or the owner's email address. A command reads them from Azure when it needs them.
 - Where the rules of the checks are: `backend/pyproject.toml` for Python, `frontend/eslint.config.js` and the `tsconfig` files for TypeScript.
 - A new Python file in `scripts/` must be added to the list `known-first-party` in `backend/pyproject.toml`. Without this, the import-order rule sorts its imports wrongly.
 - Run pytest from `backend/` with no path argument, or with `-k`. A path argument outside `backend/` skips the settings, and the tests in `scripts/tests/` then cannot import their modules.
@@ -327,6 +395,8 @@ How to start a session on the project environment: on the screen for starting a 
   - A change to the contract in two parts, the backend first: when the backend part is committed with the frontend untouched and every check passes, the checks themselves show that an old frontend still works. This worked in task 9.
   - For the second review round, a message to the same `reviewer` with the new commit and what was decided about each suggestion. This worked on 2026-11-30, and again on 2026-12-01 in a local session.
   - A research round in a local session worked on 2026-12-06: three `researcher` subagents in parallel, and then one `researcher` on Opus that wrote the report. Each got the path of one brief file in the scratch folder, and all four could read it. The main agent read each set of notes in full and committed it before it started the report.
+  - Two pieces of work at the same time, each on its own branch, worked on 2026-12-06 with a second working folder of the repository: `git worktree add` with a folder in the scratch folder of the session. The researchers and the writer of the report wrote there, by absolute paths, and the main agent committed there. `implementer` worked in the main folder on the other branch. The second branch started from the first commit of the first, which held the records of `docs/tasks.md` for both, so the two do not conflict in that file. Do not change `docs/status.md` on the second branch before the first is merged.
+  - At most three subagents run at the same time. With three researchers running, `implementer` had to wait for the first to finish.
   - A subagent reads a web page through a small model that sums the page up. A quote in its notes is close and not exact. The tool shows "$-" for every price on the pricing pages of `azure.microsoft.com`. The public Azure Retail Prices API at `prices.azure.com` gave real numbers.
   - On the owner's computer, say in the brief what a subagent must leave alone outside the repository. On 2026-12-01 `reviewer` tried a variable that asks uv for Python 3.8, and uv downloaded one into its own folder on that computer. `reviewer` removed it at once and reported it. The brief had named the running servers and the data folder, and not this.
 
@@ -335,12 +405,28 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
 ## Open items
 
 - Pull request #4 was closed on 2026-12-06 by the owner's choice, and was not merged. Its branch `claude/gallant-brown-mm3dcs` is still on GitHub.
+- What the first deployment on Azure left open. `docs/tasks.md` has each point under "First deployment on Azure".
+  - Choices of the owner that are not made: the free offer of Azure SQL Database or a paid size; a public network or a private one, which cannot be changed after the environment is made; the secrets in the application's own list or in Key Vault; whether the page of the generated API documentation at `/api/docs` stays. The page is open with no sign-in, behind the rule on the entrance, and its "Authorize" button was not tried behind the prefix `/api`.
+  - The license of the Microsoft ODBC driver, which the image holds. Its text allows installing and using copies "to develop and test your applications", and lists what an application may pass on. Whether that covers a production use was not judged. `docs/sources.md` has the row.
+  - The job `storage-on-sql-server` needs `ACCEPT_EULA=Y` for the SQL Server image. The owner agreed on 2026-12-06. It runs the Developer edition, which is for development and test only.
+  - `AGENTS.md` says under "Check commands" that the same command runs on every pull request. The second job is not named there. A change to that file needs the owner's approval.
+  - Noted by `reviewer` and left as they are: a streamed answer keeps its connection to the database open until the stream ends; the start of the backend waits up to 90 seconds for a paused database, which was not tried on Azure; a wrong server name is tried again for 90 seconds before the error rises; three numbers in `backend/app/database.py` are constants and not settings.
+  - Not tried: opening the product from another network; an answer longer than 240 seconds; long conversations and many users on the file share; whether the free database really pauses after 60 minutes with the application running.
+  - The first user of step 3 could never sign in, and the cause was not found. The product has no way to change a password.
+  - The image on Azure is built by hand on the owner's computer. Nothing builds or releases it automatically.
+  - The project has no tool that changes a table. On a SQL Server, a later change to a table needs a script that an administrator runs by hand, and the script of today only makes tables that are missing.
 - What the research for a deployment on Azure left open. The report has it in full: section 9 for what only a trial can show, and section 11 for what was not found.
-  - No design choice of section 5 of the report is made. The main agent advised on 2026-12-06 to run the containers on the owner's computer before Azure. The owner has not answered that.
+  - The owner made the main choices on 2026-12-06: `docs/tasks.md` has them under "First deployment on Azure". The choices that are still open are in the point above.
   - The prices of the file share, the database, a private endpoint and some others were not read.
   - The license of the runtime of the SDK says nothing about running it on a cloud service or inside an organization. The research is not legal advice.
   - The SDK is pinned at 2.0.1, and version 2.0.8 was out on 2026-12-06. Whether to move the pin before a deployment is not chosen.
-  - A copy of the messages in the application's own database, next to the session files: the owner chose on 2026-12-06 to record it and study it later. It is under "Later" in `docs/tasks.md`.
+  - A copy of the messages in the application's own database, next to the session files: the owner chose on 2026-12-06 to build it as the second task of step 5. Not started.
+- What the research on knowledge sources left open. The report has it in full: section 8 for what only a trial can show, and section 9 for what was not found.
+  - No approach is chosen. The owner has not read the report.
+  - Whether the small model of the product finds the right file through an index, and what one question then costs in steps, tokens and seconds. Only a trial with real documents and real questions shows it.
+  - How the SDK behaves on the pinned version 2.0.1: whether a tool that the application defines is seen and called, and which permission request it raises.
+  - What is lost when PDF and Office files are turned into text.
+  - A subagent's notes gave one pair of numbers of a study in two places that disagree. The main agent took one of them out and did not check which is right.
 - The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC".
 - One task under "Set the rules" waits for the owner: protect `main` on GitHub. When `main` is protected, the check named `checks` can be made required for merging. The default branch is already `main`.
 - Found in the trial on the owner's computer and left as they are:
@@ -396,7 +482,7 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
 - The test that every endpoint needs a token uses the function `iter_route_contexts` of FastAPI, which the documentation of FastAPI does not describe. If a later version of FastAPI changes it, the test fails and must be written another way.
 - That test tries the endpoints only. A request that is answered before it reaches an endpoint is not tried. Task 7 added no such part: the owner chose that the development server passes the calls on. If the backend one day allows the address of a page, look at this then.
 - Known limits of the frontend, accepted for the first PoC. `docs/tasks.md` has them under task 7.
-  - The way the page reaches the backend is for development only. A deployment needs another part that passes the calls on.
+  - The development server passes the calls of the page on to the backend. That is for development only. In the container, `backend/app/product.py` serves the page and the API on one address.
   - Any script on the page can read the token.
   - A stopped or failed answer leaves the page: the history holds no part of it.
   - When the history cannot be read again after a stop, an error or a cut, the user must reload the page.
