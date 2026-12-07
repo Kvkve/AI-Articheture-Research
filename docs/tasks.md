@@ -837,7 +837,11 @@ Round 1, knowledge in depth. The notes are in `docs/research/research_notes/知�
   - What matters most for the next build: a tool that the application defines works in the mode "empty" of the pinned version, as far as the source shows. It must be named in two places, and the product's handler for permission requests must allow it by name. The function of the tool learns the id of the conversation, so the application can find the user.
   - The SDK has nothing for a user's rating of an answer. Feedback lives in the application's own tables.
   - Citations, memory, the canvas and the store for session files are marked experimental in the pinned version, and the later releases fixed them often.
-- [ ] One report in Chinese for the owner, with sources: `docs/research/reports/知识库第二轮调研.md`
+- [x] One report in Chinese for the owner, with sources: `docs/research/reports/知识库第二轮调研.md`
+  - Written on 2026-12-07 by a `researcher` subagent on the Opus model, from the five notes. The main agent read it in full. It checked every link against the notes, about 200 figures and names against the notes, the arithmetic of the costs, and each pointer to the two earlier reports.
+  - Three corrections by the main agent, marked in the report. The SDK can be pointed at another address: the setting is in the pinned version, and the product already uses it. The report on the deployment already lists the database user for the managed identity. The Directory Readers role is needed only when an application, and not a signed-in person, creates the database users; the main agent opened Microsoft's page for this.
+  - The main answers of the report. Start the first knowledge source with files and an index, but shape the two tools so that a keyword search can replace the walk through files later. Let the agent query a database through a read-only identity, narrow views and a limited query tool. Do not build a cache of answers yet. Ask first for the written agreement of the owners of the data and of the privacy office.
+  - Twelve design choices wait for the owner. They are in section 11 of the report.
 
 Round 2, features of the platform. The notes are in `docs/research/research_notes/平台功能调研/`.
 
