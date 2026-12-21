@@ -1,6 +1,6 @@
 # Current status
 
-Updated 2026-12-06 (US Eastern Time).
+Updated 2026-12-21 (US Eastern Time).
 
 ## Where the work stands
 
@@ -79,6 +79,12 @@ Updated 2026-12-06 (US Eastern Time).
     - A restart of the revision ran the old and the new replica together for about 7 seconds. The product answered the whole time.
     - The free database pauses after 60 minutes with no use. A paused database answered after about 40 seconds: seen once, from the owner's computer. An idle application holds no session in the database, so it does not keep the database awake.
     - SQL Server and SQLite differ in five places that touch this product. Step 5 in `docs/tasks.md` lists them. The storage tests on both databases hold them closed.
+- The second round of research is done: 2026-12-07 and 2026-12-21, pull request #27. It changed documents only. The owner asked on 2026-12-07 for research on knowledge in depth, on features of the platform, and on what to request in an organization. The main agent added a third round: guardrails, access across teams, and the quality and running of the product. `docs/tasks.md` has it under "Research on knowledge in depth, on features of the platform, and on safety and quality", with what the main agent checked in each piece.
+  - Twelve researchers wrote notes, in `docs/research/research_notes/知识库第二轮调研/`, `平台功能调研/` and `护栏权限与质量调研/`. Four reports in Chinese are in `docs/research/reports/`: `知识库第二轮调研.md`, `平台功能调研.md`, `护栏权限与质量调研.md`, and `要申请的资源汇总.md`. The last one joins the lists of what to request of all five reports and of the owner's note on the first deployment. The main agent accepted all four. The owner has read none of them, only the main agent's short summaries in the conversation.
+  - The main answers. Start the first knowledge source with files and an index, with tools shaped so that a keyword search can replace the walk through files later. Let the agent query a database through a read-only identity, narrow views and a limited query tool. Build no cache of answers yet. Keep each team's agent definition as files in a folder of the repository. Put uploaded photos and files in a private Blob container, and scan them before real users. Close the one way out for data, an image in an answer, before the first tool or knowledge source. No filter stops text that steers the model: the guardrails are limits on what the agent may do. Teams start in the product's own tables, and Microsoft Entra ID says only who may sign in.
+  - What to request first, by the combined list: what cannot be changed later (the network type of the Container Apps environment, and the region), then what takes long (written approvals of data owners, privacy and legal; the organization's yes to the Anthropic API; the settings on the Entra side; the right to assign roles; a database administrator; the rules of the security review). The new Azure resources for the first features are few and cheap.
+  - 39 design choices wait for the owner: 12 in section 11 of `知识库第二轮调研.md`, 13 in section 10 of `平台功能调研.md`, 14 in section 14 of `护栏权限与质量调研.md`.
+  - Every fact about the SDK in this round was read in its source or its documentation, not tried.
 - What is built, file by file, is in `docs/architecture.md`: one diagram and a table of what each component does. `implementer` updates it as part of each task and `reviewer` checks it against the code. The rule is in `CLAUDE.md`. The file states its own rules near its top.
 - What tasks 1 to 3 added, in short:
   - `backend/` is a FastAPI application. Its dependencies are managed with `uv` and locked in `backend/uv.lock`. `frontend/` is a React and TypeScript application made with `create-vite`.
@@ -262,24 +268,26 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - When the owner answers a choice of the question form with a question, the owner wants an explanation before choosing. On 2026-12-06 this happened twice for one choice. Explain in the conversation, and ask again after that.
 - The owner asked on 2026-12-06 whether the main agent could run the last checks alone. Say early which steps need the owner and why, and keep the owner's part as small as the rules allow: for the times of step 5 it was one user name and one password.
 - The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
+- Said on 2026-12-21: this repository does its own research and does not follow what the copy in a work setting does. The owner may mention that copy in the conversation. That does not ask for a record: write nothing about it, not even in general words, unless the owner asks.
 ## Next step
 
-The owner said at the end of the session of 2026-12-06: the next session, a new one, continues the research. The owner did not say which research. Ask first: the choice of a first knowledge source, in point 2, or a new round of research, which point 4 names and which needs a plan that the owner approves.
+**At the start of the next session.** This file is written as it will be once pull request #27 is merged. If #27 is still open, say in Chinese what it changes and ask the owner whether to merge it, before other work.
 
-1. The first deployment on Azure. Its five steps are done. Pull request #26 was merged on 2026-12-06, and so was pull request #25 with the research on knowledge sources.
-   - The owner agreed to both merges before reading the changes. The owner has not read the final learning note, `docs/learning/第一次部署到 Azure.md`. It is the place to start, and the owner may ask about anything in it at any time. A milestone is done only when the owner has read its changes.
-   - The second task of step 5: a copy of the messages in a third table. The owner chose on 2026-12-06 to do it as a second task. Write its acceptance criteria for the owner to approve before it starts.
-   - The choices that are still open are in "Open items".
-   - Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
-2. The knowledge sources. The owner reads the report, `docs/research/reports/知识库调研.md`, and chooses an approach for a first knowledge source. The owner asked on 2026-12-06 to talk through points one at a time. Then the list of what to request is updated: section 6.2 of `docs/research/reports/Azure 部署调研.md` and section 6.4 of the report on knowledge sources together.
-   - Before anything is built: a trial on the pinned version of the SDK, of a tool that the application defines. The whole way of giving the agent knowledge rests on it, and it was not tried.
-   - Before tools or knowledge sources are added, decide where an image in an answer may load from. `docs/tasks.md` has this under "Later".
-3. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later, and `docs/tasks.md` has the owner's view so far. The look back at the SDK has one more question now: which sign-in a copy in a work setting uses, a model key or a Copilot subscription. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
-4. Then what follows the first PoC. It is the owner's plan and not a milestone plan yet. `docs/tasks.md` has it in full under "What follows the first PoC". In short:
-   - The owner shares the repository with a work setting and builds a copy there, with the AI tools of that setting. The copy runs on one computer first. The change to the sign-in with a Copilot subscription is made there, and the owner asks there for what a deployment needs. The owner may start this at any time.
-   - In this repository, in the meantime: research on how to cache answers and on guardrails. Neither is started. The research on knowledge sources is done, and it covers the process that keeps the knowledge good. A research round needs a plan that the owner approves.
-   - The walk-through of what is built, with a picture, when the owner asks for it. The owner took it out of task 10 on 2026-12-06 and said that it is not urgent. `docs/tasks.md` has what the owner wants from it and the form that the main agent proposed.
-   - A command that starts the whole product with the stand-in for the model provider, only if the copy needs it.
+The owner has set no next step. Ask which of these, one at a time. The owner asked on 2026-12-06 to talk through points one at a time.
+
+1. Read the reports of the second round of research. The owner's goal was to know what to request in an organization, so the place to start is `docs/research/reports/要申请的资源汇总.md`: its summary, and section 3, "先申请哪些". Then the three reports it joins, as the owner wants.
+2. Choices that must come before a build. Before the first tool or knowledge source: the rule for images and links in an answer (section 14 of `护栏权限与质量调研.md`). The 39 design choices are in the three reports of the round. None is urgent before a build is planned.
+3. Trials that settle what the research could not. Each needs the owner's yes. Some call the real model, which costs a part of a cent for each request.
+   - A tool that the application defines, on the pinned SDK 2.0.1 in the mode "empty". The whole way of giving the agent knowledge and data rests on it.
+   - Whether an image or a PDF file reaches the model through the pinned SDK.
+   - Whether the input tokens of the event `assistant.usage` include the tokens read from the cache. The code that works out cost waits for this.
+   - Whether a Markdown image in an answer makes the browser send a request.
+   - The full lists: section 17 of `护栏权限与质量调研.md`, section 13 of `平台功能调研.md`, section 14 of `知识库第二轮调研.md`, and section 6 of `要申请的资源汇总.md`.
+4. Work left from before.
+   - The first deployment on Azure. Its five steps are done (pull request #26). The owner has not read the learning note, `docs/learning/第一次部署到 Azure.md`. The second task of step 5, a copy of the messages in a third table, is not started: write its acceptance criteria for the owner to approve before it starts. Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
+   - The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+   - The walk-through of what is built, with a picture, when the owner asks for it. `docs/tasks.md` has what the owner wants from it under "What follows the first PoC".
+   - A command that starts the whole product with the stand-in for the model provider, only if it is needed.
 
 What a session on the owner's own computer must know. The trial of 2026-12-01 ran there, in a local session of Claude Code on Opus:
 
@@ -300,7 +308,7 @@ What a session on the owner's own computer must know. The trial of 2026-12-01 ra
 - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
 - On Windows the scripts need a Linux layer such as WSL. Not tried.
 
-At the end of the session of 2026-12-06 no pull request was open: #25 and #26 were merged. The merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work. `main` may lack the work of the session before. On 2026-11-30 the pull request of task 8 was still open when the session for task 9 began. The main agent said in Chinese what it changes, the owner agreed, and the main agent merged it before the work.
+At the end of the session of 2026-12-21 one pull request was open, #27, with the second round of research, ready for the owner's agreement. Merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work: `main` may lack the work of the session before.
 
 How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for every cloud session.
 
@@ -433,6 +441,11 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
   - How the SDK behaves on the pinned version 2.0.1: whether a tool that the application defines is seen and called, and which permission request it raises.
   - What is lost when PDF and Office files are turned into text.
   - A subagent's notes gave one pair of numbers of a study in two places that disagree. The main agent took one of them out and did not check which is right.
+- What the second round of research left open. Each report lists it: sections 13 and 14 of `知识库第二轮调研.md`, sections 13 and 14 of `平台功能调研.md`, sections 17 and 18 of `护栏权限与质量调研.md`, and section 6 of `要申请的资源汇总.md`.
+  - None of the 39 design choices is made.
+  - The code that works out cost waits for one real call: whether the SDK's count of input tokens includes the tokens read from the cache.
+  - Nobody has measured an index file in the prompt with a small Claude model on ordinary documents.
+  - What an organization asks before a chat with tools goes live was not found in any source.
 - The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC".
 - One task under "Set the rules" waits for the owner: protect `main` on GitHub. When `main` is protected, the check named `checks` can be made required for merging. The default branch is already `main`.
 - Found in the trial on the owner's computer and left as they are:
