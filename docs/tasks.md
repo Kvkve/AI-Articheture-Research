@@ -14,6 +14,7 @@ Marks: `[ ]` not started, `[~]` in progress, `[x]` done.
 - [x] Check that the limits in `.claude/settings.json` are loaded in a new session (both variables are present)
 - [x] Test that the concurrent limit is enforced: on 2026-11-23, with the owner's approval, four trivial subagents were started at once. Three ran at the same time and the fourth was refused with "Concurrent subagent limit reached"
 - [x] Test that nesting is off: on 2026-11-23, with the owner's approval, a `general-purpose` subagent was asked to start another. It reported that its tool list has no tool for starting subagents, so it could not even try. The outcome is "tool absent", not "call refused". The test does not show whether the setting or the tool's default removes it
+- [ ] Check the product for hand-made parts. The owner set the rule "Use mature outside work first" on 2026-12-21: it is in `AGENTS.md`. The product that was built before that day, the first PoC and the first deployment, is not reworked at once. `reuse-checker` reads it once. For each part it says what the part uses or follows, and whether the part is hand-made. Accepted when: every row of the table in `docs/architecture.md` has a mark; `docs/sources.md` holds the record of each part; the owner has read the list of hand-made parts and has chosen which of them are reworked. Nothing is reworked before that.
 
 ## Technical research
 
