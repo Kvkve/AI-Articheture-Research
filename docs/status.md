@@ -269,25 +269,24 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner asked on 2026-12-06 whether the main agent could run the last checks alone. Say early which steps need the owner and why, and keep the owner's part as small as the rules allow: for the times of step 5 it was one user name and one password.
 - The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
 - Said on 2026-12-21: this repository does its own research and does not follow what the copy in a work setting does. The owner may mention that copy in the conversation. That does not ask for a record: write nothing about it, not even in general words, unless the owner asks.
+- The owner's wish of 2026-12-21: one session builds or researches while another teaches the owner the architecture, the ideas behind it, the existing design and the code. The owner agreed to two sessions side by side, with the teaching session read-only. `CLAUDE.md` has the rule for a teaching session. The cost that was accepted: while both run, the usage roughly doubles, and the owner switches attention between them.
+- The owner learns from concrete questions in the conversation: on 2026-12-21 the owner asked what "the agent uses knowledge" means, how an enterprise knowledge base is tested, what RAG, "wiki" and SAG2 are, and what prompt injection through a document looks like. Answer with the project's own reports first, and say where they hold no evidence.
 ## Next step
 
-**At the start of the next session.** This file is written as it will be once pull request #27 is merged. If #27 is still open, say in Chinese what it changes and ask the owner whether to merge it, before other work.
+**At the start of the next session.** This file is written as it will be once the pull request of the session of 2026-12-21 that adds "Second milestone: the agent uses knowledge" is merged. If it is still open, say in Chinese what it changes and ask the owner whether to merge it, before other work.
 
-The owner has set no next step. Ask which of these, one at a time. The owner asked on 2026-12-06 to talk through points one at a time.
+The owner's plan of 2026-12-21: two sessions side by side.
 
-1. Read the reports of the second round of research. The owner's goal was to know what to request in an organization, so the place to start is `docs/research/reports/要申请的资源汇总.md`: its summary, and section 3, "先申请哪些". Then the three reports it joins, as the owner wants.
-2. Choices that must come before a build. Before the first tool or knowledge source: the rule for images and links in an answer (section 14 of `护栏权限与质量调研.md`). The 39 design choices are in the three reports of the round. None is urgent before a build is planned.
-3. Trials that settle what the research could not. Each needs the owner's yes. Some call the real model, which costs a part of a cent for each request.
-   - A tool that the application defines, on the pinned SDK 2.0.1 in the mode "empty". The whole way of giving the agent knowledge and data rests on it.
-   - Whether an image or a PDF file reaches the model through the pinned SDK.
-   - Whether the input tokens of the event `assistant.usage` include the tokens read from the cache. The code that works out cost waits for this.
-   - Whether a Markdown image in an answer makes the browser send a request.
-   - The full lists: section 17 of `护栏权限与质量调研.md`, section 13 of `平台功能调研.md`, section 14 of `知识库第二轮调研.md`, and section 6 of `要申请的资源汇总.md`.
-4. Work left from before.
-   - The first deployment on Azure. Its five steps are done (pull request #26). The owner has not read the learning note, `docs/learning/第一次部署到 Azure.md`. The second task of step 5, a copy of the messages in a third table, is not started: write its acceptance criteria for the owner to approve before it starts. Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
-   - The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
-   - The walk-through of what is built, with a picture, when the owner asks for it. `docs/tasks.md` has what the owner wants from it under "What follows the first PoC".
-   - A command that starts the whole product with the stand-in for the model provider, only if it is needed.
+- **A session that builds.** It starts the second milestone, "Second milestone: the agent uses knowledge" in `docs/tasks.md`. First it writes the tasks and their acceptance criteria for the owner to approve, then it builds them one at a time. The first steps: close the way out for data through an image in an answer, then a trial of one read-only tool on SDK 2.0.1. Each request to the real model needs the owner's yes, and costs a part of a cent. This session rewrites this file at its end, as before.
+- **A teaching session.** It follows the exception in `CLAUDE.md`: it explains what is on `main` and changes no file, except a learning note when the owner asks. Its first piece, the main agent's proposal: the picture that the owner asked for on 2026-12-01, which components there are, which code holds each one, and the path of one message. Then the reports and the designs, as the owner asks, one point at a time. It may run on Sonnet to save usage, and on Opus when an explanation needs more.
+
+Work that waits, for either session when the owner asks:
+
+1. The owner reads the reports of the second round of research. The place to start is `docs/research/reports/要申请的资源汇总.md`: its summary, and section 3, "先申请哪些". The 39 design choices are in the three reports of the round. None is urgent before a build needs it. The rule for images in an answer is step 1 of the second milestone.
+2. Trials that settle what the research could not, besides the two in the second milestone: whether an image or a PDF file reaches the model through the pinned SDK; whether the input tokens of the event `assistant.usage` include the tokens read from the cache. The full lists: section 17 of `护栏权限与质量调研.md`, section 13 of `平台功能调研.md`, section 14 of `知识库第二轮调研.md`, and section 6 of `要申请的资源汇总.md`.
+3. The first deployment on Azure. Its five steps are done (pull request #26). The owner has not read the learning note, `docs/learning/第一次部署到 Azure.md`. The second task of step 5, a copy of the messages in a third table, is not started; it is now part of the milestone after the second. Each command that makes an Azure resource that costs money needs a clear yes of the owner first. The main agent creates no account and types no payment detail and no password.
+4. The two tasks at the end of the first PoC, in `docs/tasks.md`: look back at the choice of the Copilot SDK, and look back at the working rules and prune `AGENTS.md` and `CLAUDE.md`. The owner chose on 2026-12-06 to do the look back at the SDK later. A milestone also ends with a review of all accepted decisions. There is none: no decision record was written, and the next number is 0007.
+5. A command that starts the whole product with the stand-in for the model provider, only if it is needed.
 
 What a session on the owner's own computer must know. The trial of 2026-12-01 ran there, in a local session of Claude Code on Opus:
 
@@ -308,7 +307,7 @@ What a session on the owner's own computer must know. The trial of 2026-12-01 ra
 - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
 - On Windows the scripts need a Linux layer such as WSL. Not tried.
 
-At the end of the session of 2026-12-21 one pull request was open, #27, with the second round of research, ready for the owner's agreement. Merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work: `main` may lack the work of the session before.
+At the end of the session of 2026-12-21, pull request #27 was merged, and one more pull request was open, with the direction of the second milestone and the rule for a teaching session, ready for the owner's agreement. Merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work: `main` may lack the work of the session before.
 
 How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for every cloud session.
 
