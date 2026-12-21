@@ -907,6 +907,30 @@ The end:
   - Points for joining the five reports, as given before the work: follow `护栏权限与质量调研.md` on teams (single sign-on first; Entra groups and Microsoft Entra ID P1 only with the option of one group for each team); one row for Azure API Management as a gateway and one row for what a cache adds; one row for the private Blob container, at the earlier time; one row for each written agreement; the Directory Readers role only when an application creates the database users; Microsoft Entra ID P1 is $7.00 and P2 is $10.00 for a user for a month, paid yearly; the price of the model has a step at 100,000 tokens; the address of the model is already a setting of the product.
 - [ ] The owner reads the reports. The reports recommend and do not decide.
 
+## Second milestone: the agent uses knowledge
+
+The main agent proposed this direction on 2026-12-21, after the owner's questions in the conversation. The owner agrees to it by merging the pull request that adds this section. It is a direction, not yet a plan: the session that builds it first writes the tasks and their acceptance criteria, and the owner approves them before the work starts.
+
+Why this direction. The target architecture in `README.md` has tools and knowledge sources, and the product has neither. The research of 2026-12-07 recommends tools first, then knowledge, and no cache of answers yet. The largest open question, whether a tool that the application defines works on the pinned SDK 2.0.1, is answered by a small first step. The other directions that the main agent offered: the base of the platform (the conversation text in the database, feedback, one prompt for each team, single sign-on), or a comparison of the Copilot SDK with other agent SDKs first.
+
+The steps, in order:
+
+1. Close the one way out for data. The page draws no external image from an answer, and the product sends a Content-Security-Policy header. This comes before the first tool. Section 5 of `docs/research/reports/护栏权限与质量调研.md`.
+2. A trial of one read-only tool that the application defines, on SDK 2.0.1 in the mode "empty". Section 9 of `docs/research/reports/知识库第二轮调研.md` and the notes `docs/research/research_notes/知识库第二轮调研/sdk_2_0_1_from_its_source.md` say what must change. It calls the real model for a few requests.
+3. The test, before the build. A set of public documents; 30 to 50 questions, each with a checked answer and the documents that the answer needs; and a script that runs the questions and records the documents read, the answer, the tokens and the time. Code checks whether the right documents were read. A person reads the answers that code cannot check.
+4. The first knowledge source: files with an index, and two read-only tools, `search` and `read_document`. From the first day the results of `search` carry the fields that a later way of searching needs (section 3.4 of `知识库第二轮调研.md`). Measure it with the test.
+5. `search` backed by a keyword search (BM25). Measure again, at more than one size of the document set.
+
+The owner's points, said on 2026-12-21:
+
+- The test documents should be like those of an organization, and new documents should be added later, the way new knowledge is added in an organization. This also tests whether new knowledge is found, and whether an old version of a document gives an outdated answer.
+- The owner prefers EnterpriseRAG-Bench of Onyx: the documents of a fictional company, of many kinds, with 500 questions and answers (https://onyx.app/enterpriserag-bench and arXiv 2605.05253, search summaries read on 2026-12-21). Part of the documents is held back and added later, and a few new versions of documents are written by hand.
+- Its license. The owner asked whether a personal, non-commercial use makes the license matter less. The main agent's answer: no, the terms decide, and a copy in this public repository would be a redistribution. By search summaries the data and the code are under the MIT license, which `AGENTS.md` allows. Not verified: the building session reads the license file before any download and records the source in `docs/sources.md`. If the license does not allow the use, take the documentation of an open-source project instead, added version by version from its history.
+- The data is not committed. It is large, about 600 million tokens in full. A script downloads the chosen part into a folder that git ignores.
+- SAG2 (arXiv 2610.22588, October 2026, search summary read on 2026-12-21; the owner found it): retrieval with no embeddings, from a BM25 index in SQLite and a small model that decides which passages connect. It is one more candidate behind `search`, to compare with the test after step 5. Its figures are its authors' own, on question sets built from Wikipedia, and what its model needs to run is not known. Unverified.
+
+After this milestone: the base for improving the knowledge from use. The conversation text in the database (the second task of step 5 of the first deployment), the documents that each answer read, and a feedback button. A person reviews feedback and changes the knowledge by hand first (section 8 of `知识库第二轮调研.md`).
+
 ## Later
 
 Response cache, knowledge sources, connections to databases and other APIs, deployment. Not scheduled yet. The research for a deployment began on 2026-12-06: see "Research for a deployment on Azure". The deployment itself and the research on knowledge sources began on the same day: see "First deployment on Azure" and "Research on knowledge sources".

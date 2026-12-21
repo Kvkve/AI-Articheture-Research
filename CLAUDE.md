@@ -40,3 +40,4 @@ A brief states: the goal; which documents to read first; the acceptance criteria
 
 - Start: read `docs/status.md` and `docs/tasks.md`.
 - End: rewrite `docs/status.md`, commit, and push. Write the status as it will be once the session's pull request is merged, because the next session reads it from `main`.
+- A teaching session is the one exception. It runs next to a session that builds or researches, and only explains to the owner what is on `main`: the design, the code, the reports and the ideas behind them. It changes no file, except a learning note in `docs/learning/` when the owner asks for one, on a branch and pull request of its own. It does not rewrite `docs/status.md`. It may read another session's open pull request with the owner, and does not change it.
