@@ -2,6 +2,8 @@
 
 This file records outside code and outside data that the project borrows, where it is used, and its license. Data is recorded when its license is checked, before its first use.
 
+It also records, for each part of the product, the framework or project that the part uses or follows. This is the rule "Use mature outside work first" in `AGENTS.md`. The parts built before 2026-12-21 get their records in the task "Check the product for hand-made parts" in `docs/tasks.md`.
+
 | What was borrowed | Where it is used | Source | Version | License | Date read |
 |---|---|---|---|---|---|
 | The `react-ts` template of `create-vite`, made with the `--eslint` option. The demo page, its logos and its styles were removed. | `frontend/` | https://github.com/vitejs/vite/tree/main/packages/create-vite | `create-vite` 9.3.4 | MIT (https://github.com/vitejs/vite/blob/main/LICENSE) | 2026-11-23 |
