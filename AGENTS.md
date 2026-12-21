@@ -8,6 +8,13 @@ These rules apply to every AI tool. The project's purpose, target architecture a
 
 - **No company content.** No real company names, internal system names, repository names, data or screenshots.
 - **Cite sources.** Give the link and access date for anything quoted. Mark unverified claims "unverified". Check the license before borrowing code or using outside data, such as a set of documents for tests: MIT, Apache-2.0 and BSD are fine; ask the owner about any other. Do not use anything that has no license. Check the license during the research, before the first use. Record borrowed code and outside data in `docs/sources.md`, with the source, the version, the license and the date it was checked.
+- **Use mature outside work first.** The project finds mature outside work, records it and uses it. It does not build a part from nothing when a mature option exists. This holds for code and for ways of working. "Mature" means: a license that this file accepts, upkeep that is still active, use by others that can be shown, and documentation.
+  - Before a part is designed, research what exists for it: frameworks, libraries, open-source projects and published methods. Start with what the tools already chosen offer for it.
+  - Compare three candidates or more where they exist. Do not take the first one that fits. For each, note the license, who maintains it and the date of its latest release, how widely it is used, how well it fits, what data leaves the machine, and the cost. Look for criticism too. The comparison goes into the research notes.
+  - Record the choice in `docs/sources.md`: for each part of the product, the framework or project that it uses or follows, with the version, the license, the link and the date.
+  - The project's own code is allowed in two cases. One is code that only connects outside parts to each other. The other is a part for which the research found no mature option that fits, when the record names what was read and why each candidate did not fit. Any other hand-made part is reworked.
+  - A party that did not design or write the part checks it for hand-made parts, two times: in the plan of a task before the build starts, and in the change before it is merged.
+  - Parts built before 2026-12-21 are checked once. The owner chooses which of them are reworked.
 - **One writer at a time.** Only one party changes code at any moment: the owner, the main agent, or one subagent.
 - **Do not change the checks to pass the checks.** Do not edit or delete tests, check configuration or acceptance criteria to get a pass. If you cannot pass honestly, stop and explain.
 - **No new documents outside the document map.** Ask the owner before adding a new kind of document.
@@ -51,7 +58,7 @@ Files in this repository are in English. Two kinds are in Chinese: the owner's l
 | You need to know what is built now and where its code is | `docs/architecture.md` | One diagram of every component that is built and how they connect; a table of where the code of each component is |
 | Making or changing a design choice | `docs/decisions/README.md` | Index of decisions; each decision is a file in the same folder |
 | You need evidence or want to cite something | `docs/research/reports/` | Research reports; raw notes are in `docs/research/research_notes/` |
-| Borrowing outside code | `docs/sources.md` | Third-party sources and licenses |
+| Choosing or borrowing outside work, or checking what a part is built on | `docs/sources.md` | What each part of the product uses or follows; third-party sources and licenses |
 | Explaining to the owner or reviewing a lesson | `docs/learning/` | The owner's learning notes (created at first use) |
 
 ## Keeping documents in order
@@ -85,6 +92,6 @@ The rules for each language are in the tool settings: `backend/pyproject.toml` f
 
 ## Definition of done
 
-A task is done when all three hold: it meets the acceptance criteria written for it in `docs/tasks.md`; all automatic checks pass; a party that did not write it has reviewed it.
+A task is done when all four hold: it meets the acceptance criteria written for it in `docs/tasks.md`; all automatic checks pass; a party that did not write it has reviewed it; the check for hand-made parts found none, or each one it found was reworked.
 
 A milestone is done when, in addition, the owner has read its changes and every question the owner asked about them has been answered.
