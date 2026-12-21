@@ -270,15 +270,17 @@ These points come from the owner. The rules themselves are in `AGENTS.md` and `C
 - The owner let the main agent work on through a night once, on 2026-12-06, inside an approved plan. This is not a standing permission. The computer must then stay on with its lid open, and the Claude application and Docker Desktop must keep running.
 - Said on 2026-12-21: this repository does its own research and does not follow what the copy in a work setting does. The owner may mention that copy in the conversation. That does not ask for a record: write nothing about it, not even in general words, unless the owner asks.
 - The owner's wish of 2026-12-21: one session builds or researches while another teaches the owner the architecture, the ideas behind it, the existing design and the code. The owner agreed to two sessions side by side, with the teaching session read-only. `CLAUDE.md` has the rule for a teaching session. The cost that was accepted: while both run, the usage roughly doubles, and the owner switches attention between them.
+- The owner's rule of 2026-12-21 on outside data, now in `AGENTS.md`: use nothing that has no license, check the license during the research before the first use, and keep the source and the license in `docs/sources.md`. The test documents of the second milestone, EnterpriseRAG-Bench, are checked: MIT.
 - The owner learns from concrete questions in the conversation: on 2026-12-21 the owner asked what "the agent uses knowledge" means, how an enterprise knowledge base is tested, what RAG, "wiki" and SAG2 are, and what prompt injection through a document looks like. Answer with the project's own reports first, and say where they hold no evidence.
+
 ## Next step
 
-**At the start of the next session.** This file is written as it will be once the pull request of the session of 2026-12-21 that adds "Second milestone: the agent uses knowledge" is merged. If it is still open, say in Chinese what it changes and ask the owner whether to merge it, before other work.
+**At the start of the next session.** This file is written as it will be once pull request #29, on the licenses of outside data, is merged. The owner agreed on 2026-12-21 to merge it. If it is still open, ask the owner about it before other work.
 
-The owner's plan of 2026-12-21: two sessions side by side.
+The owner's plan of 2026-12-21: two sessions side by side. The session that builds is the main one. Its main agent runs on Fable. Its subagents run on the models in their definitions: `implementer` and `reviewer` on Opus, `researcher` on Sonnet, or on Opus when it writes a whole report. The teaching session runs on Opus, because the owner's understanding is a goal equal to working features. The cost: by the price list of the model provider, Fable costs twice as much per token as Opus, and two sessions at once use more of the usage limit. How the limit of a subscription counts each model was not checked. When the usage runs short, stop the teaching session first: it holds no unsaved work.
 
 - **A session that builds.** It starts the second milestone, "Second milestone: the agent uses knowledge" in `docs/tasks.md`. First it writes the tasks and their acceptance criteria for the owner to approve, then it builds them one at a time. The first steps: close the way out for data through an image in an answer, then a trial of one read-only tool on SDK 2.0.1. Each request to the real model needs the owner's yes, and costs a part of a cent. This session rewrites this file at its end, as before.
-- **A teaching session.** It follows the exception in `CLAUDE.md`: it explains what is on `main` and changes no file, except a learning note when the owner asks. Its first piece, the main agent's proposal: the picture that the owner asked for on 2026-12-01, which components there are, which code holds each one, and the path of one message. Then the reports and the designs, as the owner asks, one point at a time. It may run on Sonnet to save usage, and on Opus when an explanation needs more.
+- **A teaching session.** It follows the exception in `CLAUDE.md`: it explains what is on `main` and changes no file, except a learning note when the owner asks. Its first piece, the main agent's proposal: the picture that the owner asked for on 2026-12-01, which components there are, which code holds each one, and the path of one message. Then the reports and the designs, as the owner asks, one point at a time.
 
 Work that waits, for either session when the owner asks:
 
@@ -307,7 +309,7 @@ What a session on the owner's own computer must know. The trial of 2026-12-01 ra
 - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
 - On Windows the scripts need a Linux layer such as WSL. Not tried.
 
-At the end of the session of 2026-12-21, pull request #27 was merged, and one more pull request was open, with the direction of the second milestone and the rule for a teaching session, ready for the owner's agreement. Merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work: `main` may lack the work of the session before.
+At the end of the session of 2026-12-21, pull requests #27, #28 and #29 were merged. After the last merge the main agent was to start the two sessions of the plan above. Merged branches are still on GitHub. At the start of a session, look at the open pull requests on GitHub before the work: `main` may lack the work of the session before.
 
 How to start a session on the project environment: on the screen for starting a new session, the environment selector is the first control in the row under the message box. It is shown only until the first message is sent. The setup script of that environment installs the dependencies, so use it for every cloud session.
 
@@ -445,7 +447,7 @@ The trial scripts for the SDK, and those of task 8 for the product, are printed 
   - The code that works out cost waits for one real call: whether the SDK's count of input tokens includes the tokens read from the cache.
   - Nobody has measured an index file in the prompt with a small Claude model on ordinary documents.
   - What an organization asks before a chat with tools goes live was not found in any source.
-- The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC".
+- The repository is public and has no license file. The owner chose on 2026-12-01 to add none. Whether the repository becomes private is not decided. `docs/tasks.md` has both under "What follows the first PoC". The owner said on 2026-12-21 that it can be made private if a need comes up.
 - One task under "Set the rules" waits for the owner: protect `main` on GitHub. When `main` is protected, the check named `checks` can be made required for merging. The default branch is already `main`.
 - Found in the trial on the owner's computer and left as they are:
   - `npm audit` reports one advisory of the level "critical" in the packages of the frontend: `cross-spawn` 7.0.6, which `eslint` brings in. By the title that `npm audit` gave on 2026-12-01, it is about starting batch files on Windows (https://github.com/advisories/GHSA-ghv9-86vm-4v8m). The advisory page was not read: unverified. The package is a tool of the checks and is not part of the page. `npm audit fix` would change the lock file. The owner was told on 2026-12-01 and has not chosen.

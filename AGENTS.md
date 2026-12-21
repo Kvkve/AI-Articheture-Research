@@ -7,7 +7,7 @@ These rules apply to every AI tool. The project's purpose, target architecture a
 ## Hard limits
 
 - **No company content.** No real company names, internal system names, repository names, data or screenshots.
-- **Cite sources.** Give the link and access date for anything quoted. Mark unverified claims "unverified". Check the license before borrowing code: MIT, Apache-2.0 and BSD are fine; ask the owner about any other. Record borrowed code in `docs/sources.md`.
+- **Cite sources.** Give the link and access date for anything quoted. Mark unverified claims "unverified". Check the license before borrowing code or using outside data, such as a set of documents for tests: MIT, Apache-2.0 and BSD are fine; ask the owner about any other. Do not use anything that has no license. Check the license during the research, before the first use. Record borrowed code and outside data in `docs/sources.md`, with the source, the version, the license and the date it was checked.
 - **One writer at a time.** Only one party changes code at any moment: the owner, the main agent, or one subagent.
 - **Do not change the checks to pass the checks.** Do not edit or delete tests, check configuration or acceptance criteria to get a pass. If you cannot pass honestly, stop and explain.
 - **No new documents outside the document map.** Ask the owner before adding a new kind of document.
