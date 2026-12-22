@@ -56,9 +56,12 @@ def test_the_container_starts_uvicorn_without_its_server_header() -> None:
     # The browser test of the product starts uvicorn with this flag, and shows
     # that the page then carries one Server header, the empty one of the
     # product. This keeps the container the same as that test.
-    command = re.search(r"^CMD\s+(.+)$", DOCKERFILE.read_text(), flags=re.MULTILINE)
-    if command is None:
-        pytest.fail(f"Found no CMD line in {DOCKERFILE}.")
+    #
+    # Docker runs the last CMD of a file. With exactly one CMD line, the line
+    # that this test reads is the line that starts the container.
+    commands = re.findall(r"^CMD\s+(.+)$", DOCKERFILE.read_text(), flags=re.MULTILINE)
+    if len(commands) != 1:
+        pytest.fail(f"Found {len(commands)} CMD lines in {DOCKERFILE}, not one.")
 
-    assert "app.product:create_product" in command.group(1)
-    assert '"--no-server-header"' in command.group(1)
+    assert "app.product:create_product" in commands[0]
+    assert '"--no-server-header"' in commands[0]
