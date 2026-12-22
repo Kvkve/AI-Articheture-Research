@@ -1,8 +1,9 @@
 # Tests of the product of backend/app/product.py: the one object that the
 # container starts. It serves the built page at / and passes every call under
-# /api on to the API of backend/app/main.py, with /api taken off. Only one
-# test starts the product, because each start stops the runtime of the SDK at
-# its end, which takes one second.
+# /api on to the API of backend/app/main.py, with /api taken off, and adds
+# the security headers to every response. Only two tests start the product,
+# because each start stops the runtime of the SDK at its end, which takes one
+# second.
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -10,11 +11,16 @@ from typing import Any
 
 import pytest
 from conftest import SavedUser, bearer
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from model_stand_in import ModelStandIn
+from secure.middleware import SecureASGIMiddleware
+from starlette.applications import Starlette
 from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
+from starlette.types import Scope
 
+from app.dependencies import get_current_user
 from app.main import app as api
 from app.product import create_product
 
@@ -80,24 +86,29 @@ def test_a_call_under_api_reaches_the_api_and_keeps_its_rule_about_tokens() -> N
     assert client.get("/api/conversations").status_code == 401
     assert client.post("/api/conversations").status_code == 401
     assert client.get("/api/conversations/abc/messages").status_code == 401
-    # The generated API documentation opens under /api and names the address
-    # of its description with the prefix, so the page can load it.
-    docs = client.get("/api/docs")
-    assert docs.status_code == 200
-    assert "/api/openapi.json" in docs.text
-    assert client.get("/api/openapi.json").status_code == 200
+    # The product has no pages of the generated API documentation, also not
+    # under /api.
+    assert client.get("/api/docs").status_code == 404
+    assert client.get("/api/openapi.json").status_code == 404
 
 
 @pytest.mark.usefixtures("page_folder")
 def test_the_product_has_no_open_part_but_the_page_and_the_api() -> None:
     product = create_product()
 
-    # Exactly two parts: the API under /api, and the files of the page.
-    assert len(product.routes) == 2
-    api_part, page_part = product.routes
+    # Exactly two parts: the API under /api, and the files of the page. They
+    # sit inside the part that adds the security headers. The API is a copy
+    # of the one that runs alone, without the documentation pages.
+    assert isinstance(product, SecureASGIMiddleware)
+    routes = product.app
+    assert isinstance(routes, Starlette)
+    assert len(routes.routes) == 2
+    api_part, page_part = routes.routes
     assert isinstance(api_part, Mount)
     assert api_part.path == "/api"
-    assert api_part.app is api
+    assert isinstance(api_part.app, FastAPI)
+    assert api_part.app is not api
+    assert api_part.app.openapi_url is None
     assert isinstance(page_part, Mount)
     assert page_part.path == ""
     assert isinstance(page_part.app, StaticFiles)
@@ -152,5 +163,167 @@ def test_the_product_starts_the_api_and_an_answer_streams_through_it(
             held.let_go()
             assert read_messages(lines) == [
                 {"type": "text", "text": "three"},
+                {"type": "end"},
+            ]
+
+
+# The headers that every response of the product carries. The policy is
+# written out here, and not read from backend/app/product.py, so that a change
+# to the policy fails this test.
+SECURITY_HEADERS = {
+    "content-security-policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
+        "img-src 'self'; font-src 'self'; connect-src 'self'; "
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+        "form-action 'self'"
+    ),
+    "referrer-policy": "no-referrer",
+    # The others that stay from the strict set of the package secure.
+    "cross-origin-opener-policy": "same-origin",
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "permissions-policy": "geolocation=(), microphone=(), camera=()",
+    "server": "",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+}
+
+
+def assert_security_headers(response: Any) -> None:
+    for name, value in SECURITY_HEADERS.items():
+        assert response.headers.get_list(name) == [value], name
+    # Taken out of the strict set, because the plan does not ask for them.
+    # The set would send "Cache-Control: no-store, max-age=0". A streamed
+    # answer keeps the "no-cache" of its own.
+    assert "cross-origin-embedder-policy" not in response.headers
+    assert "no-store" not in response.headers.get("cache-control", "")
+
+
+class FailureOfTheTest(Exception):
+    pass
+
+
+def fail_inside_the_server() -> None:
+    raise FailureOfTheTest
+
+
+async def fail_to_read_a_file(self: StaticFiles, path: str, scope: Scope) -> None:
+    raise FailureOfTheTest
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_the_page_its_files_and_the_answers_of_the_api_carry_the_headers() -> None:
+    client = TestClient(create_product())
+
+    answers = {
+        "the page": client.get("/"),
+        "a file of the page": client.get("/assets/app.js"),
+        "a missing file": client.get("/assets/missing.js"),
+        "an answer of the API": client.get("/api/health"),
+        "an error answer of the API": client.get("/api/users/me"),
+        "an address the API does not know": client.get("/api/nothing"),
+    }
+
+    assert [answer.status_code for answer in answers.values()] == [
+        200,
+        200,
+        404,
+        200,
+        401,
+        404,
+    ]
+    for name, answer in answers.items():
+        print(f"Checking {name}")
+        assert_security_headers(answer)
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_the_product_has_no_documentation_pages_and_the_answer_carries_the_headers() -> (
+    None
+):
+    client = TestClient(create_product())
+
+    for address in ("/api/docs", "/api/redoc", "/api/openapi.json"):
+        answer = client.get(address)
+        assert answer.status_code == 404, address
+        assert answer.json() == {"detail": "Not Found"}, address
+        assert_security_headers(answer)
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_a_request_that_fails_inside_the_api_carries_the_headers() -> None:
+    product = create_product()
+    assert isinstance(product, SecureASGIMiddleware)
+    routes = product.app
+    assert isinstance(routes, Starlette)
+    api_part = routes.routes[0]
+    assert isinstance(api_part, Mount)
+    assert isinstance(api_part.app, FastAPI)
+    # Makes the next request that needs a signed-in user fail with an error
+    # that nothing handles.
+    api_part.app.dependency_overrides[get_current_user] = fail_inside_the_server
+    # The test client then answers as the server does: with a 500.
+    client = TestClient(product, raise_server_exceptions=False)
+
+    answer = client.get("/api/users/me")
+
+    assert answer.status_code == 500
+    assert_security_headers(answer)
+
+
+@pytest.mark.usefixtures("page_folder")
+def test_a_request_that_fails_outside_the_api_carries_the_headers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A failure in the part that serves the page is answered by Starlette's
+    # own part for errors, which is outside the API. With the headers added
+    # through the list of middleware of Starlette, this answer has none. So
+    # this test is why the product wraps the whole Starlette object.
+    monkeypatch.setattr(StaticFiles, "get_response", fail_to_read_a_file)
+    client = TestClient(create_product(), raise_server_exceptions=False)
+
+    answer = client.get("/")
+
+    assert answer.status_code == 500
+    assert_security_headers(answer)
+
+
+@pytest.mark.usefixtures("page_folder", "model_key")
+def test_a_streamed_answer_carries_the_headers_and_is_not_held_back(
+    stand_in: ModelStandIn, add_user: Callable[[str], SavedUser]
+) -> None:
+    held = stand_in.answer_and_hold("one ", "two", hold_after=1)
+    user = add_user("alice")
+
+    with TestClient(create_product()) as client:
+        signed_in = client.post(
+            "/api/login/access-token",
+            data={"username": user.username, "password": user.password},
+        )
+        assert signed_in.status_code == 200, signed_in.text
+        assert_security_headers(signed_in)
+        token = signed_in.json()["access_token"]
+        started = client.post("/api/conversations", headers=bearer(token))
+        assert started.status_code == 201, started.text
+        conversation_id = started.json()["id"]
+
+        with client.stream(
+            "POST",
+            f"/api/conversations/{conversation_id}/messages",
+            json={"text": "Count to two."},
+            headers=bearer(token),
+        ) as response:
+            assert response.status_code == 200
+            assert_security_headers(response)
+            lines = response.iter_lines()
+            first: list[dict[str, Any]] = []
+            while not first:
+                first = read_messages([next(lines)])
+            # The first piece came through while the stand-in still holds the
+            # rest, so the headers did not hold the answer back.
+            assert first == [{"type": "text", "text": "one "}]
+            assert not held.finished.is_set()
+            held.let_go()
+            assert read_messages(lines) == [
+                {"type": "text", "text": "two"},
                 {"type": "end"},
             ]

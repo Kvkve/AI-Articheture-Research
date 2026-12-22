@@ -64,9 +64,16 @@ npm run --silent typecheck
 step "Frontend: Vitest"
 npm run --silent test
 
-# Last, because it runs the whole product: the backend, the development
-# server of the frontend and a browser. A "-m" given here replaces the one
-# in addopts of backend/pyproject.toml, so only the browser test runs.
+# The browser test of the product as the container serves it reads the page
+# from frontend/dist, as the container does, so the page is built first.
+step "Frontend: build the page"
+npm run --silent build
+
+# Last, because it runs the whole product and a browser: once as in
+# development, with the backend and the development server of the frontend,
+# and once as the container serves it, with the built page. A "-m" given
+# here replaces the one in addopts of backend/pyproject.toml, so only the
+# browser tests run.
 step "Browser test of the whole product"
 (cd "$backend" && uv run --no-sync pytest -m browser)
 
