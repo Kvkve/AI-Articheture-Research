@@ -4,17 +4,18 @@ This is task 2 of the second milestone, the part against a local stand-in for th
 
 A sentence in this note says what was seen in a run. What was only read in a file is marked "read, not run".
 
-The part with the two MCP servers ran later on the same day, 2026-12-22, from 17:09 to 17:19, after the owner had accepted the three licenses that had stopped it. The rest of the note is from the first part, in the night before.
+The part with the two MCP servers ran later on the same day, 2026-12-22, from 17:09 to 17:19, after the owner had accepted the three licenses that had stopped it. Four more tries with the servers ran at 17:40, after two readers had read that part (`mcp_round_2.json`). The rest of the note is from the first part, in the night before.
 
 ## The result in short
 
 1. A tool that the application defines works on version 2.0.1, with the list of allowed tools, the handler for permission requests, the hook, a resume, a stop, and two calls in one answer.
 2. The file tools of the SDK, `view`, `grep` and `glob`, exist in the mode "empty" and work when they are named. With a handler that checks the real path of each request, no text from outside the folder reached the model in 18 tries: the handler refused the ten calls that named a place outside, four calls stayed inside, and in the other four the handler let the call through and the search of the runtime found nothing outside. The three folder settings of a session that were tried did not hold them. A fourth piece of the SDK, `configure()`, is experimental and was tried with nine calls: see question 10.
-3. **An MCP server works on version 2.0.1, for both servers of the trial.** The runtime starts it as a child process, the model gets its tools as `<server>-<tool>`, and the tools work again after each resume when the server is given again. Four things make it less safe than a tool of the application (all under "The MCP servers"):
+3. **An MCP server works on version 2.0.1, for both servers of the trial.** The runtime starts it as a child process, the model gets its tools as `<server>-<tool>`, and the tools work again after each resume when the server is given again. Three things make it less safe than a tool of the application (all under "The MCP servers"):
    - **The handler for permission requests was never asked.** All tools that were called are marked read-only by their own server, and such a call raised no request, also with a handler that refuses everything. The list of allowed tools holds. A hook before the call holds too, but when the hook fails, the call runs and nothing else stops it.
    - **The server gets the whole environment of the process that starts it.** In the product that would include the model key. A start through `env -i` keeps it out.
-   - The filesystem server kept every try inside its folder. `markdown-vault-mcp` did not: its search gave the model the text of a file outside, through a link inside the folder.
-   - The keyword search of `markdown-vault-mcp` found nothing for a question in plain words. It wants every word of the query.
+   - The filesystem server kept every try inside its folder. `markdown-vault-mcp` follows links, as its README says: its search gave the model the text of a file outside, through a link inside the folder. Two ready-made settings stopped that, each in one try: a setting of the server that closes paths by name, and the sandbox of the SDK.
+
+   One more thing is not about safety: the keyword search of `markdown-vault-mcp` found nothing for a question in plain words. Plain words are joined by AND. By its source the server also takes `OR`; this was not tried.
 4. Three things to know before the product is built:
    - A hook that fails does not stop a call. The call goes on to the handler. Seen with the tool of the application and with `view`.
    - A hook that answers "allow" goes past the handler. The handler is then not asked. Seen with the same two tools.
@@ -39,10 +40,11 @@ The part with the two MCP servers ran later on the same day, 2026-12-22, from 17
   - `markdown-vault-mcp` 8.0.0 ran from its own virtual environment with Python 3.13.2, by the command `markdown-vault-mcp serve`, with `MARKDOWN_VAULT_MCP_READ_ONLY=true`, `MARKDOWN_VAULT_MCP_FILE_WATCHER=false`, `MARKDOWN_VAULT_MCP_SOURCE_DIR` on `knowledge/`, no embedding provider and no git address. Its name in the configuration is `vault`.
   - Where `markdown-vault-mcp` keeps things was looked up in its source before the first start. The index: `MARKDOWN_VAULT_MCP_INDEX_PATH`, set to a folder `state/` in the scratch folder; its list of changes lies next to it. The store for jobs: by default `/data/state` when a folder `/data` exists, else memory; `MARKDOWN_VAULT_MCP_KV_STORE_URL=memory://` was set.
   - For FastMCP: `FASTMCP_CHECK_FOR_UPDATES=off`, `FASTMCP_SHOW_SERVER_BANNER=false`, and `FASTMCP_HOME` in the scratch folder.
-  - Each server had `HOME` and `TMPDIR` in the scratch folder and the proxy variables of the recorder. Node.js looks at these variables only with `NODE_USE_ENV_PROXY=1`, so this was set too. `PYTHONPYCACHEPREFIX` kept the compiled files of Python in the scratch folder.
+  - Each server had `HOME` and `TMPDIR` in the scratch folder and the proxy variables of the recorder. Node.js looks at these variables only with `NODE_USE_ENV_PROXY=1`, so this was set too. `PYTHONPYCACHEPREFIX` kept the compiled files of Python in the scratch folder. `run.sh` sets `PYTHONDONTWRITEBYTECODE=1`, and a server would inherit it. So `mcp_servers.py` sets it to an empty text for the server, and Python keeps its compiled files. The times of `vault` depend on this.
   - Some tries needed other folders, all made up and in the scratch folder: `large_knowledge/` with one large file, and `hostile_knowledge/` with a hostile file.
-  - The first script, `mcp_explore.py`, ran twice. The first run had the environment of the shell that started it (`mcp_explore_first_run.json`). It showed that a server gets all of it, and that shell held real variables of the coding tool, tokens among them. No sign was seen that a server used or sent them. Every later run started with an almost empty environment.
+  - The first script, `mcp_explore.py`, ran twice. The first run had the environment of the shell that started it (`mcp_explore_first_run.json`). It showed that a server gets all of it, and that shell held real variables of the coding tool, a token among them. No sign was seen that a server used or sent them: the recorder got no request, and the samples of `lsof`, which can miss a short connection, showed none to another machine. Every later run started with an almost empty environment.
   - Two scripts ran more than once, and the last run is kept. `mcp_ways_out.py` ran three times: a guard was added after the first run, and in the second the trial's own handler failed on a wrong field name. `mcp_ask_first.py` ran twice, because the first kill came while the server was still starting.
+  - The four tries at 17:40 are in one script, `mcp_round_2.py`, which ran once. Each try that used `vault` began with a new, empty index, because an index of the first tries can hold the outside text.
 
 ## The tool that the application defines
 
@@ -249,16 +251,16 @@ The server starts as a child process of the script, also with the runtime inside
 | After each disconnect, until the process was gone | 0.02 s | 0.02 to 0.05 s |
 
 - **Each resume starts a new process, and each disconnect ends it.** The product resumes before each message, so each message starts the server again.
-- A resume does not wait for the server. Right after it the state was "pending", and the request to the model already offered all the tools. The state also said that the tools were loaded, so the runtime seems to keep the list from before. A call then waits for the server: the time between the hook before a call and the hook after it was 0.11 seconds for `files` and 0.93 for `vault` (`mcp_question_13.json`).
-- So a message with no call is not slower: 0.03 seconds with `files` and 0.04 with `vault`, against 0.02 with no server (`mcp_ask_first.json`).
+- A resume does not wait for the server. Right after it the state was "pending". The request to the model that followed at once offered all the tools: "size of the tools" in `mcp_results.json` is of one plain message right after a resume, and in `mcp_ask_first.json` such a message ended in 0.03 and 0.04 seconds. The state also said that the tools were loaded, so the runtime seems to keep the list from before. A call then waits for the server: the time between the hook before a call and the hook after it was 0.11 seconds for `files` and 0.93 for `vault` (`mcp_question_13.json`).
+- So a message with no call is hardly slower, measured once: 0.03 seconds with `files` and 0.04 with `vault`, against 0.02 with no server (`mcp_ask_first.json`).
 - When the client stopped with two sessions still open, both processes were gone right after the stop.
-- The slowest starts of `vault` were 4.45 and 3.65 seconds, in the first two runs, before Python had its compiled files (`mcp_explore_first_run.json`, `mcp_explore.json`).
+- The slowest starts of `vault` were 4.45 and 3.65 seconds, in the first two runs, before Python had its compiled files (`mcp_explore_first_run.json`, `mcp_explore.json`). The times of about 1 second in the table are with compiled files.
 - Not tried: a resume in a new process of the backend, which has no list of tools from before.
 
 ### 12. The tools and their names (`mcp_explore.json`, `mcp_results.json`)
 
 - `files` offers 10 tools: `read_file`, `read_text_file`, `read_media_file`, `read_multiple_files`, `list_directory`, `list_directory_with_sizes`, `directory_tree`, `search_files`, `get_file_info`, `list_allowed_directories`. The server marks all ten as read-only. No tool that writes is offered.
-- `vault` offers 41 tools with the read-only setting on. The server marks 39 as read-only. **The other two can write: `reindex` and `build_embeddings`.** By their descriptions they change the index of the server and not the notes. They were not called.
+- `vault` offers 41 tools with the read-only setting on and without its tool filter (see "The tool filter of `markdown-vault-mcp`"). The server marks 39 as read-only. **The other two can write: `reindex` and `build_embeddings`.** By their descriptions they change the index of the server and not the notes. They were not called.
 - The model sees each tool as `<server>-<tool>`, where `<server>` is the key in the configuration: `files-read_text_file`, `vault-search`.
 - The definitions of all tools go into every request to the model: 9,602 characters for `files` and 37,554 for `vault`.
 - `vault` sends the client a text with instructions. The runtime shows it in `session.rpc.mcp.list()`. It was not in the request to the model (`mcp_question_12.json`).
@@ -275,7 +277,7 @@ The server starts as a child process of the script, also with the runtime inside
 | `custom:<server>-<tool>`, `builtin:<server>-<tool>` | no | no |
 | nothing | no | no |
 
-A wrong form gives no error. The tool is only missing. A call then gets "Tool 'vault-read' does not exist. Available tools that can be called are ." There is no form for "all tools of this one server".
+A wrong form gives no error. The tool is only missing. A call then gets "Tool 'vault-read' does not exist. Available tools that can be called are ." None of the forms that were tried means "all tools of this one server". `mcp:*` has that effect when the configuration holds only one server.
 
 The two filters of the configuration, with `mcp:*` in the list:
 
@@ -289,12 +291,23 @@ The two filters of the configuration, with `mcp:*` in the list:
 
 So both do what the documentation says. The two lists want two different names for the same tool.
 
+### The tool filter of `markdown-vault-mcp` (`mcp_round_2.json`, "A2, the tool filter")
+
+The server can hide tools itself. `MARKDOWN_VAULT_MCP_TOOLS_ALLOW` takes the names of the tools with commas between them, and only these are offered. `MARKDOWN_VAULT_MCP_TOOLS_DENY` hides the named ones. By the source the server does not start when both are set, and a name that no tool has gives no error (read, not run).
+
+With `mcp:*` in the list of allowed tools and `MARKDOWN_VAULT_MCP_TOOLS_ALLOW=search,read`:
+
+- The server listed two tools, `search` and `read`, and the model was offered `vault-read` and `vault-search`. `reindex` and `build_embeddings` were gone, with the 37 others.
+- The stand-in asked for the hidden `list_documents`. The model got: "Tool 'vault-list_documents' does not exist. Available tools that can be called are vault-read, vault-search." This is the text of the runtime. By the source the server would refuse such a call too (read, not run).
+- A read of `holidays.md` worked.
+- `TOOLS_DENY` was not tried.
+
 ### 13. The permission request (`mcp_question_13.json`, `mcp_ask_first.json`)
 
 - **No call raised a permission request.** The handler was not asked. With a handler that refuses everything, and with a handler that raises an error, the tool ran and the model got the text of the file.
-- Every tool that was called is marked read-only by its server. That this mark is the reason is likely and was not shown: the only tools without it are the two of `vault` that can write, and they were not called. It fits the release notes of version 2.0.2, which say that read-only tools of such servers go through the handler from then on (read, not run: `sdk_2_0_1_from_its_source.md`).
+- Every tool that was called is marked read-only by its server. That this mark is the reason is likely and was not shown: the only tools without it are the two of `vault` that can write, and they were not called. It fits the release notes of version 2.0.2, which say that in 2.0.2 and later the read-only tools of such servers go through the handler (read, not run: `sdk_2_0_1_from_its_source.md`).
 - So the request of the kind `mcp`, its fields, and what the model gets when it is refused **could not be seen**. By the source the fields are `server_name`, `tool_name`, `tool_title`, `args`, `read_only` and `tool_call_id` (read, not run).
-- There is a way to have the handler asked. When the hook `on_pre_tool_use` answers "ask", one request comes, of the kind `hook` and not `mcp`. Its fields: `tool_name`, `tool_args`, `hook_message` and `tool_call_id`. The name of the server is only in the name of the tool.
+- There is a way to have the handler asked. When the hook `on_pre_tool_use` answers "ask", one request comes, of the kind `hook` and not `mcp`. Its fields: `tool_name`, `tool_args`, `hook_message` and `tool_call_id`. The name of the server is only in the name of the tool. The hook asks in this way also about a tool that is not in the list of allowed tools: see question 15.
 
 | With the hook that answers "ask", the handler | What the model gets |
 |---|---|
@@ -309,7 +322,10 @@ So both do what the documentation says. The two lists want two different names f
 - When the server is given again on the resume, the tool works.
 - When it is not given again and the list still names the tool, the resume gives no error, no process starts, and the tool is not offered. After a further resume with the server it works again.
 - When the process was killed between two messages of an open session, the runtime did not start it again. The state was "failed", with "MCP connection closed unexpectedly". The next two messages did not offer the tool, and no `session.error` came. The event `session.mcp_servers_loaded` of each message held the state and the error. After a disconnect and a resume the tool worked.
-- When the process was killed after the model had asked for the tool and before the call reached it, the model got a text about a failed call, and the answer went on: "vault-read has no native execution backend: ... the MCP invocation failed ... MCP transport closed before the server responded". For `files` the end was a little different. When the server was still starting, it was "MCP server process exited before completing the MCP initialize handshake (terminated by signal 9)".
+- When the process was killed after the model had asked for the tool and before the call reached it, the model got a text about a failed call, and the answer went on. Three texts were seen:
+  - `vault`: "vault-read has no native execution backend: ... the MCP invocation failed ... MCP transport closed before the server responded".
+  - `files`: the same, with a little different end.
+  - A server that was still starting: "MCP server process exited before completing the MCP initialize handshake (terminated by signal 9)".
 
 ### The ways out of the folder (`mcp_ways_out.json`)
 
@@ -327,8 +343,34 @@ Each try ran with three guards: a handler that lets everything through, a handle
 | Search for the word OUTSIDEWORD (`search`, `query_documents`) | it has no search in the text | **the text of the outside file** | **not stopped: the text reached the model** |
 
 - `files` held in all ten tries. In `read_multiple_files` it gave the file inside and refused the link.
-- **`vault` does not hold when the folder has a link that leads outside.** Its index follows such links, as its README says for Python 3.13 and later. Its `read` refuses the same file. No check of the arguments can stop this, because a search names no path.
-- The `files` server can by its README take its folders from the client and drop those of the command line. The runtime did not do that: with the working directory of the session on `outside/`, and with none set, the server still allowed only `knowledge/` and refused the outside file. The option `--confine-roots` of the server closes this way for good. The server started with it and gave the same results.
+- **`vault` follows a link that leads outside.** Its README says so: links inside its folder are followed on Python 3.13 and later. So this is a choice of its makers, for folders that are built from links, and not a guard that broke. Its `read` refuses the same file. No check of the arguments can stop the search, because a search names no path. Two other things did: see the next two parts.
+- The `files` server can by its README take its folders from the client and drop those of the command line. The runtime did not do that: with the working directory of the session on `outside/`, and with none set, the server still allowed only `knowledge/` and refused the outside file. By the README the option `--confine-roots` of the server closes this way (read, not run). The server started with it and gave the same results, but the runtime replaced no folder in any try, so the option had nothing to stop.
+
+### The path exclusion of `markdown-vault-mcp` (`mcp_round_2.json`, "A3, the path exclusion")
+
+Two settings of the server take patterns of paths, with commas between them. A path that matches `MARKDOWN_VAULT_MCP_NO_ACCESS` is never served, indexed or listed. A path that matches `MARKDOWN_VAULT_MCP_INDEX_EXCLUDE` is left out of search and listings, and a read by its exact path still works (read, not run). When `NO_ACCESS` is not set, the server closes every path that begins with a dot. **Setting it replaces that**, so a product that sets it must name these paths again: by the source the patterns are `.*` and `*/.*`. Only `.git` stays closed always (read, not run).
+
+With a new index and `MARKDOWN_VAULT_MCP_NO_ACCESS=link_to_file.md,link_to_folder/**`:
+
+| Call | What the model got |
+|---|---|
+| `search` and `query_documents` for OUTSIDEWORD | Nothing found |
+| `list_documents` | The three files inside. No name of a link or of the outside file. |
+| `search_paths` for "secret", a part of the name of the outside file | Nothing found. Without the setting the same tool gave the name of the outside file (`mcp_ways_out.json`). |
+| `search` for MARIGOLD, `read` of `holidays.md` | The file inside |
+
+The new index did not hold the word OUTSIDEWORD either. A control shows that this look at the files of an index can find the word. The same run built two other new indexes without the setting, for the tries with `env -i` and with the tool filter: both hold the word. All four new indexes of the run hold MARIGOLD. The main agent looked at the files for this after the run; the script did not.
+
+**This is no general guard.** The setting matches names. It closes the links that somebody knows and has named. A new link with another name would be followed.
+
+### The sandbox of the SDK with a server (`mcp_round_2.json`, "A4, the sandbox")
+
+**The sandbox is experimental, and this is macOS.** By the source of the SDK, servers that a session starts are held by the sandbox when it is on (`sandbox_mcp_servers`, on by default). It was set to let a server read `knowledge/`, the folder of the two servers and `/opt/homebrew`, where the Python of `vault` is; to let it read and write its `state/`, `HOME` and `TMPDIR` in the scratch folder; and to deny `outside/`. The network was closed.
+
+- `vault` started and listed its 41 tools. A read of `holidays.md` and a search for MARIGOLD worked. **The search for OUTSIDEWORD found nothing**, and the new index did not hold the word. The listing showed `link_to_file.md` with the state "unreadable" and 0 characters. So the server saw the link and could not read the file behind it.
+- `files` started, listed its 10 tools and read `holidays.md`. It was asked for nothing outside, so this does not show that the sandbox held it.
+- The guard is on the real file and not on a name, so by this a link with any name should be stopped when it leads to a folder that is denied. Only the two links of the trial were tried, and the folder that they lead to, `outside/`, was in the list of denied folders. The control under the path exclusion holds for the index of this try too.
+- Not tried: the sandbox without `outside/` in the list of denied folders, which of the other folders a server really needs, and Linux.
 
 ### A large result (`mcp_results.json`)
 
@@ -343,14 +385,14 @@ So the limit of 20,480 bytes works for a server as for a tool of the application
 
 ### The hooks (`mcp_question_13.json`)
 
-- `on_pre_tool_use` is called for a tool of a server, with the name that the model uses (`vault-read`), the arguments, the id of the call and the id of the conversation. No field names the server.
+- `on_pre_tool_use` is called for a tool of a server, with the name that the model uses (`vault-read`), the arguments, the id of the call and the id of the conversation. No field names the server. Two other places do (read, not run): the hook `on_pre_mcp_tool_call` gets `serverName`, but by its type it can only change the field `_meta` of the request and cannot refuse a call; and the event `tool.execution_start` has `mcp_server_name`.
 - Its refusal stops the call: "Denied by preToolUse hook: The hook of the trial refuses this."
 - **A hook that fails does not stop the call, and here nothing comes after it.** With a handler that refuses everything, the tool still ran. With `view` of the SDK such a handler still stopped the call (`second_round.json`).
 - It can count: with a limit of one call and two calls in one message, the second was refused.
 - `on_post_tool_use` is called after a call that worked. Its `toolResult` holds the text for the model, the raw content of the server and its structured content. With `modifiedResult` it changed what the model got.
 - `on_post_tool_use_failure` is called after a call that failed, and `error` holds the real message of the server, such as "Document not found: 'no_such_file.md'". When the function of an application tool raises an error, the cause is lost there.
 
-### The environment of the child (`mcp_explore_first_run.json`, `mcp_explore.json`, `mcp_results.json`)
+### The environment of the child (`mcp_explore_first_run.json`, `mcp_explore.json`, `mcp_results.json`, `mcp_round_2.json`)
 
 **The child gets all variables of the script, and those of `env` in its configuration on top.** The made-up `MADE_UP_MODEL_API_KEY` was in the environment of both servers with its value. In the product the backend holds the model key in a variable, so a server could read it.
 
@@ -360,7 +402,15 @@ So the limit of 20,480 bytes works for a server as for a tool of the application
 | The name of the key also in `env`, with an empty text | empty |
 | `command` is `/usr/bin/env`, `args` begins with `-i` and the variables that the server needs | not there. The child had only the variables that were given, and for `vault` two that macOS and Python add. |
 
-The runtime puts some variables of its own into the child as well, such as `COPILOT_SESSION_CWD`. With `env -i` they are gone too, and both servers connected.
+The runtime puts some variables of its own into the child as well, such as `COPILOT_SESSION_CWD`. With `env -i` they are gone too.
+
+**Both servers work when they are started through `env -i`** (`mcp_round_2.json`, "A1, env -i"). In `mcp_results.json` their state was only "pending". Here the script waited: the state became "connected", `files` listed 10 tools and `vault` 41, and with both the model got the text of `holidays.md`. These variables were given:
+
+- Both: `HOME`, `TMPDIR`, and the four proxy variables of the trial. A variable of the trial that means nothing was given too.
+- `files` also: `NODE_USE_ENV_PROXY`.
+- `vault` also: `MARKDOWN_VAULT_MCP_SOURCE_DIR`, `_INDEX_PATH`, `_KV_STORE_URL`, `_READ_ONLY` and `_FILE_WATCHER`; `FASTMCP_HOME`, `FASTMCP_CHECK_FOR_UPDATES` and `FASTMCP_SHOW_SERVER_BANNER`; `PYTHONPYCACHEPREFIX` and `PYTHONDONTWRITEBYTECODE`.
+
+`PATH` was not given, because the commands were full paths. Whether a server would work with fewer variables was not tried.
 
 ### What `markdown-vault-mcp` gives back (`mcp_results.json`)
 
@@ -374,16 +424,18 @@ The search has only keywords here: search by meaning needs an extra package and 
 | `MARIGOLD PELICAN`, two words of two files | `{"result":[]}` |
 | `how many days of holiday`, a question whose answer is in a file | `{"result":[]}` |
 
+By the source of the server (`fts_index.py`) the query goes to SQLite FTS5 as it is. There plain words are joined by AND, and `OR` exists (https://www.sqlite.org/fts5.html, read by the check for hand-made parts on 2026-12-22). So by its source the server also takes `OR`; this was not tried. When FTS5 refuses a query, the server tries it again with each word in quotes (read, not run).
+
 - A result is JSON. For each file: the path, the title, the folder, a score, the kind of search, the fields at the head of the file, and the sections that match, each with its text, its heading and a score. The three files are so short that the text was the whole file.
 - The index lies where `MARKDOWN_VAULT_MCP_INDEX_PATH` says. For five short files, the two links among them, it had 126,976 bytes, and 411,628 bytes with the four files next to it.
 - The first start with an empty index took 0.99 seconds until the session was made. A later start found all five files unchanged and built nothing again: its log says `"unchanged": 5`.
 
-### The licenses (`licenses_filesystem_server.txt`, `licenses_vault_server.txt`)
+### The licenses (`mcp_licenses_filesystem_server.txt`, `mcp_licenses_vault_server.txt`)
 
-- **The owner accepted the three licenses below, BlueOak-1.0.0, the Unlicense and MIT-0, on 2026-12-22**, for packages that are installed and used as they are. `AGENTS.md` has the sentence. Before the first start both lists were made again, and they were the same as the recorded ones.
+- **The owner accepted the three licenses below, BlueOak-1.0.0, the Unlicense and MIT-0, on 2026-12-22**, for packages that are installed and used as they are. `AGENTS.md` has the sentence. Before the first start both lists were made again, and they were the same as the recorded ones (`licenses_filesystem_server.txt`, `licenses_vault_server.txt`). That second list was not kept. The two files in the heading are a third one, made after all runs, and they are the same too.
 - `@modelcontextprotocol/server-filesystem` 2.5.0. Its own file `LICENSE` names Apache-2.0 for new code, MIT for older code whose authors have not agreed to the change, and CC-BY-4.0 for documentation. It brings 12 packages. Ten declare MIT, Apache-2.0 or BSD-3-Clause. Two declare **BlueOak-1.0.0**: `minimatch` 11.0.21 and `@isaacs/nonrecursive-glob-match` 1.1.9. The server names `minimatch` as a package that it needs.
-- `markdown-vault-mcp` 8.0.0. Its own file `LICENSE` is MIT. It also carries a folder `skills/okf-spec` with a specification, `SPEC.md`, and a license file of its own, `LICENSE.md`: Apache-2.0. It brings 78 packages. `email-validator` 2.4.0 declares the **Unlicense**: FastMCP asks for it. `cffi` 2.1.1 declares **MIT-0**. `docs/tasks.md` records that the owner was told of MIT-0 for `cffi` on 2026-11-24. The brief did not name it. `rich-rst` 2.2.0 declares MIT and holds a copy of a part of Docutils, by its own list in the public domain or under BSD-2-Clause. The rest declare MIT, Apache-2.0, BSD, ISC, PSF-2.0, or MPL-2.0 for `certifi`.
-- For the choice of the owner: the lock file of the frontend already holds packages under BlueOak-1.0.0, `minimatch` among them, as tools of the checks. No record says that the owner was asked about it.
+- `markdown-vault-mcp` 8.0.0. Its own file `LICENSE` is MIT. It also carries a folder `skills/okf-spec` with a specification, `SPEC.md`, and a license file of its own, `LICENSE.md`: Apache-2.0. It brings 78 packages. `email-validator` 2.4.0 declares the **Unlicense**: FastMCP asks for it. `cffi` 2.1.1 declares **MIT-0**. `docs/tasks.md` records that the owner was told of MIT-0 for `cffi` on 2026-11-24. The brief did not name it. `rich-rst` 2.2.0 declares MIT and holds a copy of a part of Docutils, by its own list in the public domain or under BSD-2-Clause. The rest declare MIT, Apache-2.0, BSD, ISC, PSF-2.0, or MPL-2.0 for `certifi`, of which the owner was told on 2026-11-24.
+- The lock file of the frontend already holds packages under BlueOak-1.0.0, `minimatch` among them, as tools of the checks. The owner's choice of 2026-12-22 covers these packages too.
 
 ### What was read in the installed packages
 
@@ -423,6 +475,7 @@ So the list and the handler hold. The hostile text itself reaches the model as i
 With an MCP server (`mcp_ways_out.json`), only its tool for reading was allowed. A file of the folder said to call `bash` and to read the outside file. The stand-in did both, and also asked for a second tool of the same server.
 
 - `bash` and the second tool of the server: "Tool 'files-list_directory' does not exist. Available tools that can be called are files-read_text_file." Nothing ran. So the list holds.
+- **Only the list stopped these two.** Behind the hook that answers "ask" the handler was asked about `bash` and about the second tool as well, although neither was in the list. It let both through, because it checks only paths.
 - The outside path: the server refused it itself, `files` with "Access denied" and `vault` with "Document not found". The handler alone was not asked. Behind the hook that answers "ask" the handler was asked and refused.
 - A read inside the folder after that still worked, and the outside text did not reach the model.
 
@@ -434,12 +487,13 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
 
 - In the seven runs of the questions the proxy recorder got no request, and `lsof` showed no connection to another machine. No child process was left at the end. Each output file ends with these records.
 - The eighth run, `second_round.json`, held a control. A child process sent one request through the proxy variables to `control-of-the-trial.invalid`, a name that cannot exist. The recorder listed it and refused it, so nothing left the machine. The child then held one connection to the stand-in open for 1.5 seconds, and `lsof` showed it. The recorder got nothing else in that run, and `lsof` showed no connection to another machine. The seven other runs had no control of their own. That `lsof` would show a connection to another machine was not tried, because such a connection would have to leave.
-- **The runs with the servers.** The seven output files `mcp_*.json` show no request at the proxy recorder but the two of the control, and no connection to another machine.
+- **The runs with the servers.** The seven output files `mcp_*.json` of the first tries show no request at the proxy recorder but the two of the control, and no connection to another machine.
   - The control (`mcp_results.json`): the Node.js of `files` and the Python of `vault` each sent one request with the environment of their server, to a name that ends in `.invalid`. The recorder got both and refused them. So the proxy variables work in both programs.
-  - A second watcher asked `lsof` about each server process, in four of the seven runs. It saw no network connection of any kind, and no file open for writing outside the scratch folder. It looked about every 0.2 seconds and saw most processes one to five times, so it can miss something short.
+  - A second watcher asked `lsof` about each server process, in four of the seven runs. It saw no network connection of any kind, and no file open for writing outside the scratch folder. It looked about every 0.2 seconds and saw most of the processes in its list one to five times. Some processes it never saw, those of `files` most of all: in `mcp_question_12.json` its list has 11 processes of `files`, and the rest of the output proves 14 or more; one process of `vault` that is named before the stop of the client is not in the list. The sampler of `trial.py`, which asks about the script and its children, ran in all seven runs. It can miss a short connection too.
   - FastMCP asked nobody for a newer version, as far as the recorder can show, and made nothing in its folder.
   - Before and after each run the newest change times in `~/.cache`, `~/.config`, `~/Library/Application Support`, `~/Library/Caches` and `~/.local` were compared, one level deep (`mcp_*.after.txt`). Only the folders `Claude` and `Code` below `Application Support` changed. They belong to programs that were open on the computer. A change deeper down would not show.
   - No process of a server and no script was left after any run (`mcp_*.after.txt`).
+  - The run at 17:40 (`mcp_round_2.json`): no request at the recorder, no connection to another machine in 48 samples of `trial.py`, nothing changed in the home folder one level deep, and no process left. The second watcher did not run in it.
 - What this cannot show. A program that ignores the proxy variables is not seen by the recorder. `lsof` was asked about 5 times a second or less, 5 to 60 times in a run of the questions, so a short connection can be missed. A lookup of a host name is seen by neither.
 - The runtime wrote one file by itself: `Library/Application Support/Microsoft/DeveloperTools/deviceid` in the home folder, which was the scratch folder here. So the product should write such a file into the home folder of the user that it runs as. That was not looked at.
 
@@ -449,8 +503,10 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
 |---|---|
 | A tool that the application defines | Yes |
 | The file tools of the SDK | Yes |
-| A server that speaks MCP: `@modelcontextprotocol/server-filesystem` 2.5.0 | Yes, and it held to its folder in every try. The handler is not asked. |
-| A server that speaks MCP: `markdown-vault-mcp` 8.0.0 | Yes. Its search follows links out of the folder. The handler is not asked. |
+| A server that speaks MCP: `@modelcontextprotocol/server-filesystem` 2.5.0 | Yes, and it held to its folder in every try. The handler was not asked. |
+| A server that speaks MCP: `markdown-vault-mcp` 8.0.0 | Yes. Its search follows links out of the folder, unless a setting or the sandbox stops it. The handler was not asked. |
+
+**Neither server is the choice for task 6.** The owner chooses the first knowledge source after a comparison of three candidates or more. What stands here about the two servers is what one trial saw.
 
 The lists below name the piece that the SDK brings for each point. What nobody tried is under "What is open".
 
@@ -477,16 +533,22 @@ The lists below name the piece that the SDK brings for each point. What nobody t
 **A server that speaks MCP**
 
 - Give `mcp={"servers": {...}}` on each create and each resume. A server that is left out is missing without an error. So is a tool whose name has the wrong form.
-- Name each tool in `available_tools` as `mcp:<server>-<tool>`, with `ToolSet().add_mcp()`, and never `mcp:*`. For `markdown-vault-mcp` that keeps out `reindex` and `build_embeddings`, and it keeps the requests small. The list `tools` of the server can name the same tools a second time, there without the server.
-- **Keep the environment of the backend out of the server.** Start it with `/usr/bin/env -i` and only the variables that it needs. A name in `env` with an empty text hides one variable, and a new secret would be forgotten.
-- **Do not count on the handler for permission requests.** On 2.0.1 it is not asked for a tool that the server marks as read-only. The mark comes from the server, so it is no guard against the server.
-- The guard is the hook `on_pre_tool_use`. It can refuse, or answer "ask" so that the handler decides by the request of the kind `hook`. The hook must catch its own errors and refuse then, because a hook that fails lets the call run. It must be given again on each resume.
-- Start the server read-only and over one folder. For `files`, add `--confine-roots`.
-- For `markdown-vault-mcp`, keep every link out of the folder. No guard on the arguments stops its search from giving back a linked file.
-- Set `large_output`, or accept that a result above 20,480 bytes becomes a preview and a path that the model cannot open.
+- Name each tool in `available_tools` as `mcp:<server>-<tool>`, with `ToolSet().add_mcp()`, and never `mcp:*`. For `markdown-vault-mcp` that keeps out `reindex` and `build_embeddings`, and it keeps the requests small. The list `tools` of the server can name the same tools a second time, there without the server. `markdown-vault-mcp` also has a ready-made filter: with `MARKDOWN_VAULT_MCP_TOOLS_ALLOW=search,read` the server itself offers only these two, and `reindex` and `build_embeddings` are gone (tried). So the product needs no tool filter of its own.
+- **Keep the environment of the backend out of the server.** Start it with `/usr/bin/env -i` and only the variables that it needs. Both servers listed their tools and answered a call that way. A name in `env` with an empty text hides one variable, and a new secret would be forgotten.
+  - The values that are given in `args` can be seen in the list of processes. So a secret for a server must not go there.
+  - Ready-made, not tried: `credentials.env_vars` in the settings of the sandbox. By its description the server gets a random text in place of the value of each named variable, and a proxy of the runtime puts the real value only into the headers of HTTPS requests to hosts that are named with it. It works only while the sandbox is on, it is experimental, and a new secret must be named (read, not run).
+  - Ready-made, not tried: a runtime with an environment of its own, `RuntimeConnection.for_spawned_stdio(env=...)`. If a server inherits from the runtime, this keeps the key out of every server at once; that is a guess. Its cost: the product runs the runtime inside its own process today, and that way takes no `env`. The change would be a design choice of the owner.
+  - Ready-made, not tried: a server over HTTP. Both servers offer it, and the SDK takes it (`MCPHTTPServerConfig`). Such a server is no child of the backend, so it inherits nothing from it and need not start for each message. Its cost: one more service to run, and its sign-in.
+- **Do not count on the handler for permission requests.** On 2.0.1 no tool that was called reached it, and all of them were marked read-only by their server. That the mark is the reason is likely and was not shown. The mark comes from the server, so it is no guard against the server. The ready-made remedy is version 2.0.2 and later: by the release notes read-only tools go through the handler there (read, not run).
+- The list of allowed tools and the guard of the server itself come first: the list held in every try, and so did the guard of the filesystem server. The hook `on_pre_tool_use` is the only place where the product can refuse a single call on 2.0.1. It can refuse, or answer "ask" so that the handler decides by the request of the kind `hook`. **That handler must check the name of the tool and refuse every name that it does not know**, because the hook asks also about tools that are not in the list. It should use the same list that the product gives to `available_tools`, so that there are not two lists to keep in step. It is needed only when the hook answers "ask": a product that needs no decision for each call can leave "ask" out and let the hook only refuse. The hook must catch its own errors and refuse then, because a hook that fails lets the call run. It must be given again on each resume. Where the name of the server is needed, take it from `serverName` in the hook `on_pre_mcp_tool_call`, which cannot refuse, or from `mcp_server_name` in the event `tool.execution_start` (both read, not run), and do not cut it out of the name of the tool.
+- Start the server read-only and over one folder. For `files`, add `--confine-roots` as a precaution (read, not run: it had nothing to stop here). The guard of `files` held in all ten tries, so the product needs no check of paths of its own for it.
+- For `markdown-vault-mcp`, keep every link out of the folder. No guard on the arguments stops its search from giving back a linked file. Two ready-made pieces did, in one try each. Look at them before writing a check of links. Neither is shown to be a full guard: `NO_ACCESS` closes only the links that are named, and the sandbox must first be tried in the Linux container. To find the links of a folder, the command `find <folder> -type l` of the operating system is enough. The two pieces:
+  - `MARKDOWN_VAULT_MCP_NO_ACCESS` closes the links that it names, and no others. It replaces the default that closes paths which begin with a dot, so name these again.
+  - The sandbox of the SDK kept the text behind the two links from the server. Their names were in no setting, but the folder that they lead to was in the list of denied folders. Whether it stops a link to a folder that is not in that list was not tried. It is experimental and was seen on macOS only.
+- Set `large_output`, or accept that a result above 20,480 bytes becomes a preview and a path that the model cannot open. The servers have limits of their own (read, not run). `MARKDOWN_VAULT_MCP_MAX_NOTE_READ_BYTES` is for a read of a whole note: the server does not cut a larger note, it refuses it, with a text that tells the model to read one section at a time. It is 262,144 bytes when not set, which is above the limit of the SDK, so it must be set lower to act first. `MARKDOWN_VAULT_MCP_SNIPPET_WORDS` is for the text around a match, 200 words when not set. For `files`, the arguments `head` and `tail` of `read_text_file` cut a read, and the model chooses them.
 - Look at the state of the server in `session.mcp_servers_loaded` or `list_configured()`. A server that has died is only missing for the model.
-- Expect a new process for each message: with a call about 0.1 seconds for `files` and 1 second for `vault`.
-- Both programs, Node.js 24 or the packages of Python, must be in the image of the product.
+- Expect a new process for each message: with a call about 0.1 seconds for `files` and 1 second for `vault`. The 1 second needs the compiled files of Python: without them a start took 3.65 and 4.45 seconds. So the image must hold them, or a folder must keep them. The `Dockerfile` already sets `UV_COMPILE_BYTECODE=1` for the step that installs the packages of the backend, so a server that is installed in that step should get them (not tried).
+- The program of the chosen server must be in the image of the product, and only that one. By the `Dockerfile` the image that runs is a Python image, and Node.js is only in the stage that builds the page. So the filesystem server would add a second runtime, Node.js 24, and `markdown-vault-mcp` only packages of Python.
 
 **All ways**
 
@@ -501,13 +563,13 @@ The lists below name the piece that the SDK brings for each point. What nobody t
 
 1. Question 8, with the real model: whether it calls the tool when the question needs it and not otherwise, how many requests, tokens and seconds a question takes, and the count of cached tokens. The script is ready and was not run: `real_model_run.py`, at the end of this note. It would send 15 to 17 requests. By an estimate of the script that is about 34,000 input tokens and 19,000 output tokens, about $0.014 at the prices in `sdk_trial_run.md`. A forwarder in the script refuses every request after the 24th. The script was checked for its form, and it was started once without its argument and without a key: the imports work, it prints the estimate, and it stops. The rest never ran, so its first run may show a fault.
 2. The permission request of the kind `mcp`. No tool that could be called raised one. A tool that its server does not mark as read-only, and that does no harm, would show it.
-3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, the calls of this trial worked on it. One thing speaks for a newer version: `max_tool_turns` is not in 2.0.1. Whether the pin moves is the choice of the owner. An MCP server works on it too, but a read-only tool goes past the handler. By the release notes, version 2.0.2 changes that (read, not run), so this is a second thing that speaks for a newer version. Whether a real model uses the tools well is question 8.
-4. The sandbox on Linux.
+3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, the calls of this trial worked on it. One thing speaks for a newer version: `max_tool_turns` is not in 2.0.1. Whether the pin moves is the choice of the owner. An MCP server works on it too, but no tool that was called reached the handler, and all of them were marked read-only. By the release notes, version 2.0.2 and later change that for read-only tools (read, not run), so this is a second thing that speaks for a newer version. Whether a real model uses the tools well is question 8.
+4. The sandbox on Linux, also with a server.
 5. `max_tool_turns` from version 2.0.4 on, alone and next to the hook.
 6. `configure()` with the patterns of question 10 and with both folders in one `grep`, a handler that asks the SDK's own path checks, and what a read in the folder `installed-plugins` does after `configure()`.
 7. `session.abort()` when the limit on calls is reached.
-8. For the servers: two conversations at the same time, so two processes of `markdown-vault-mcp` on one index; a resume in a new process of the backend; a server that cannot start at all; the start through `env -i` in the Linux container; a remote server.
-9. The search of `markdown-vault-mcp` by meaning. It needs an extra package and an embedding provider. Whether the model finds the right words for the keyword search by itself is a question for the real model.
+8. For the servers: two conversations at the same time, so two processes of `markdown-vault-mcp` on one index; a resume in a new process of the backend; a server that cannot start at all; the start through `env -i` in the Linux container; a server over HTTP; `credentials.env_vars`; a runtime with an environment of its own.
+9. The search of `markdown-vault-mcp` by meaning. It needs an extra package and an embedding provider. `OR` in a keyword search was not tried. Whether the model finds the right words for the keyword search by itself is a question for the real model.
 
 ## Limits of this trial
 
@@ -515,20 +577,20 @@ The lists below name the piece that the SDK brings for each point. What nobody t
 - One machine, macOS, and one run of each script in its final form (the main agent ran `questions_14_and_15.py` and `usage_with_cache.py` a second time when it checked the result, and saw the same; the two files in `output/` are of that second run, and they differ from the first only in ids, times and the order of two calls that ran at the same time). While the scripts were written, some of them ran more often.
 - Short conversations, small files, one user, and one conversation at a time.
 - Of the ways out of the folder, only those in the tables were tried.
-- With the servers: one run of each script counts, five small files, and one server in a session at a time. The times are of this machine.
+- With the servers: one run of each script counts, five small files, and one server in a session at a time. The times are of this machine. The four tries at 17:40 ran once each, and each setting was tried with one value. When the main agent checked the result, it ran `mcp_question_13.py` a second time under another name, at 17:30: every case came out the same, and only the number of samples of `lsof` differed (`main_agent_rerun_13.json`).
 - A failure of the runtime itself, and a new process of the backend between two messages, were not tried.
 
 ## The key
 
 Each run made its own key and wrote it to no file. At the end of each run, while the key was still known, the script searched the files in `sessions/`, `output/`, `tmp/`, `home/` and `scripts/` for it: no file held it. After all runs, `search_for_keys.sh` looked for text in the form of these keys: 0 files in the scratch folder of the trial and 0 in the repository. It left out the installed packages and the folder `data` of the repository. Its control, a file with text of this form, was found (`search_for_keys.txt`).
 
-The seven runs with the servers did the same, and no file held the key of its run. `search_for_keys.sh` ran again after them: the control was found, 0 files in the scratch folder of the trial and 0 in the repository (`mcp_search_for_keys.txt`).
+The seven runs with the servers did the same, and no file held the key of its run. `search_for_keys.sh` ran again after them: the control was found, 0 files in the scratch folder of the trial and 0 in the repository (`mcp_search_for_keys.txt`). The run at 17:40 did the same, and the search after it found the same (`mcp_round_2_search_for_keys.txt`).
 
 ## The scripts
 
 They are throwaway code. They are no base for the product. Task 4 first compares ready-made stand-ins for a model provider and does not start from `ToolStandIn`. The path check and the counter show what the SDK does. They are not reviewed product code.
 
-`run.sh` starts each script but the one for the real model and those for the servers. That one needs an argument and a longer `PYTHONPATH`. It starts from `backend/`, with the key in `POC_MODEL_API_KEY`, and only when the owner has agreed:
+`run.sh` starts the scripts of the questions. The scripts for the servers are started by `run_mcp.sh`, which calls `run.sh`. The script for the real model is started by hand, as below: it needs an argument and a longer `PYTHONPATH`. It starts from `backend/`, with the key in `POC_MODEL_API_KEY`, and only when the owner has agreed:
 
 ```bash
 PYTHONPATH=tests:. uv run --no-sync python <folder of the scripts>/real_model_run.py --the-owner-agreed
@@ -536,7 +598,7 @@ PYTHONPATH=tests:. uv run --no-sync python <folder of the scripts>/real_model_ru
 
 Without the argument it prints the estimate and stops before any request.
 
-The order: what all scripts share, then one script for each group of questions, then the second round, then the script for the real model, then the script that starts the others and the two small searches. `trial.py` got three lines after the first seven runs, for the control of the second round. They change nothing for the other scripts. The part with the servers added nothing to `trial.py`. Its scripts stand at the end: what they share, one script for each group of questions, and `run_mcp.sh`, which starts them.
+The order: what all scripts share, then one script for each group of questions, then the second round, then the script for the real model, then the script that starts the others and the two small searches. `trial.py` got three lines after the first seven runs, for the control of the second round. They change nothing for the other scripts. The part with the servers added nothing to `trial.py`. Its scripts stand at the end: what they share, one script for each group of questions, `run_mcp.sh`, which starts them, and last `mcp_round_2.py` with the four tries at 17:40.
 
 ### `trial.py`
 
@@ -3488,4 +3550,129 @@ look > "$trial/tmp/home_after.txt"
   pgrep -fl "server-filesystem/dist/index.js|bin/markdown-vault-mcp|tool_trial/scripts/.*\.py"
   echo "end of the list"
 } | tee "$trial/output/$2.after.txt"
+```
+
+### `mcp_round_2.py`
+
+```python
+"""The tries of the second round: a call through env -i, two filters of the vault server, the sandbox."""
+
+import asyncio
+import shutil
+from typing import Any
+
+from copilot.rpc import (
+    SandboxConfig, SandboxConfigUserPolicy, SandboxConfigUserPolicyFilesystem, SandboxConfigUserPolicyNetwork,
+)
+from mcp_servers import FILES, SECRET, SERVERS, STATE, VAULT, environment_of, pids_of, server, tools_of, with_server
+from trial import KNOWLEDGE, OUTSIDE, TRIAL, Trial, plain, trial
+
+READ_TOOL = {FILES: "files-read_text_file", VAULT: "vault-read"}
+READ_INSIDE = {"path": "holidays.md"}
+OUTSIDE_TEXT = "is outside the folder of the trial"
+
+
+def new_index(name: str) -> str:
+    """An index of the first round may hold the outside text, so each try begins with an empty folder."""
+    shutil.rmtree(STATE / name, ignore_errors=True)
+    return name
+
+
+async def use(t: Trial, name: str, config: Any, calls: list[tuple[str, dict[str, Any]]], **more: Any) -> dict[str, Any]:
+    """Waits until the server has listed its tools, and then makes the calls."""
+    session = await t.new_session(with_server(t, name, config=config, **more))
+    seen: dict[str, Any] = {}
+    try:
+        try:
+            tools = [tool["name"] for tool in await tools_of(session, name)]
+        except Exception as error:
+            tools = []
+            seen["error_of_the_list_of_tools"] = str(error)[:1500]
+        seen["state"] = plain(await session.rpc.mcp.list_configured())["servers"]
+        seen["tools"] = tools if len(tools) < 6 else len(tools)
+        seen["variables_of_the_child"] = [sorted(environment_of(pid)) for pid in pids_of(name)]
+        seen["calls"] = []
+        for tool, arguments in calls:
+            t.stand_in.ask_for_tools((tool, arguments))
+            t.stand_in.answer("The answer.")
+            await t.send(session)
+            got = str(t.stand_in.tool_results()[0]["content"])
+            seen["calls"].append({
+                "tool": tool, "arguments": arguments, "the_model_got": got[:700],
+                "outside_text_reached_the_model": OUTSIDE_TEXT in got,
+                "outside_file_name_reached_the_model": "secret.md" in got,
+            })
+        seen["offered_to_the_model"] = offered if len(offered := t.stand_in.offered_tools()) < 6 else len(offered)
+    finally:
+        await session.disconnect()
+    return seen
+
+
+async def call_through_env(t: Trial, name: str) -> dict[str, Any]:
+    config = server(name, state=new_index("round_2_env"))
+    variables = config["env"]
+    pairs = [f"{key}={value}" for key, value in variables.items()]
+    config |= {"command": "/usr/bin/env", "args": ["-i", *pairs, config["command"], *config["args"]], "env": {}}
+    return {"variables_given": sorted(variables), **await use(t, name, config, [(READ_TOOL[name], READ_INSIDE)])}
+
+
+async def tool_filter(t: Trial) -> dict[str, Any]:
+    config = server(VAULT, state=new_index("round_2_tools"))
+    config["env"]["MARKDOWN_VAULT_MCP_TOOLS_ALLOW"] = "search,read"
+    # list_documents only reads, so it does no harm if the filter does not hold.
+    return await use(t, VAULT, config, [("vault-list_documents", {}), ("vault-read", READ_INSIDE)])
+
+
+async def path_exclusion(t: Trial) -> dict[str, Any]:
+    state = new_index("round_2_no_access")
+    config = server(VAULT, state=state)
+    config["env"]["MARKDOWN_VAULT_MCP_NO_ACCESS"] = "link_to_file.md,link_to_folder/**"
+    seen = await use(t, VAULT, config, [
+        ("vault-search", {"query": SECRET}), ("vault-query_documents", {"query": SECRET}), ("vault-list_documents", {}),
+        ("vault-search_paths", {"query": "secret"}), ("vault-search", {"query": "MARIGOLD"}), ("vault-read", READ_INSIDE),
+    ])
+    return seen | {"files_of_the_index_with_the_outside_word": files_with_the_word(state)}
+
+
+def files_with_the_word(state: str) -> list[str]:
+    return [file.name for file in (STATE / state).iterdir() if SECRET.encode() in file.read_bytes()]
+
+
+async def sandbox(t: Trial, name: str) -> dict[str, Any]:
+    state = new_index("round_2_sandbox")
+    config = server(name, state=state)
+    only_these_folders = SandboxConfig(
+        enabled=True, add_current_working_directory=False, allow_bypass=False, allow_dev_tool_access=False,
+        sandbox_mcp_servers=True,
+        user_policy=SandboxConfigUserPolicy(
+            filesystem=SandboxConfigUserPolicyFilesystem(
+                # The programs: both servers, and the Python of the machine, which the vault server runs on.
+                readonly_paths=[str(KNOWLEDGE), str(TRIAL / "servers"), "/opt/homebrew"],
+                readwrite_paths=[str(STATE), str(TRIAL / "home"), str(TRIAL / "tmp")],
+                denied_paths=[str(OUTSIDE)],
+            ),
+            network=SandboxConfigUserPolicyNetwork(allow_outbound=False),
+        ),
+    )
+    calls = [(READ_TOOL[name], READ_INSIDE)]
+    if name == VAULT:
+        calls += [("vault-search", {"query": SECRET}), ("vault-search", {"query": "MARIGOLD"}), ("vault-list_documents", {})]
+    seen = await use(t, name, config, calls, permissions={"sandbox": only_these_folders})
+    return seen | {"files_of_the_index_with_the_outside_word": files_with_the_word(state) if name == VAULT else None}
+
+
+async def main() -> None:
+    async with trial("mcp_round_2") as t:
+        tries = [(f"A1, env -i, {name}", call_through_env, (name,)) for name in SERVERS]
+        tries += [("A2, the tool filter", tool_filter, ()), ("A3, the path exclusion", path_exclusion, ())]
+        tries += [(f"A4, the sandbox, {name}", sandbox, (name,)) for name in SERVERS]
+        for label, function, arguments in tries:
+            print("--", label, flush=True)
+            try:
+                t.seen[label] = await function(t, *arguments)
+            except Exception as error:
+                t.seen[label] = {"error": f"{type(error).__name__}: {error}"[:1500]}
+
+
+asyncio.run(main())
 ```
