@@ -5,6 +5,10 @@ node_modules/
 # The default folder of the backend's SQLite database, made at run time
 backend/data/
 
+# Outside data, about 24 MB before unpacking. The repository keeps only the list
+# of the files, and scripts/fetch_test_documents.py downloads them
+test_documents/downloaded/
+
 # Build output
 dist/
 build/
