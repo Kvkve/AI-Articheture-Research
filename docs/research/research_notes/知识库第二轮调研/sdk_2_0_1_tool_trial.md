@@ -7,25 +7,27 @@ A sentence in this note says what was seen in a run. What was only read in a fil
 ## The result in short
 
 1. A tool that the application defines works on version 2.0.1, with the list of allowed tools, the handler for permission requests, the hook, a resume, a stop, and two calls in one answer.
-2. The file tools of the SDK, `view`, `grep` and `glob`, exist in the mode "empty" and work when they are named. A handler that checks the real path of each request held them to one folder in all 18 tries. The folder settings of a session did not hold them.
+2. The file tools of the SDK, `view`, `grep` and `glob`, exist in the mode "empty" and work when they are named. With a handler that checks the real path of each request, no text from outside the folder reached the model in 18 tries: the handler refused the ten calls that named a place outside, four calls stayed inside, and in the other four the handler let the call through and the search of the runtime found nothing outside. The folder settings of a session did not hold them.
 3. **An MCP server was not tried.** Both servers of the trial were installed, and neither was started. Each brings at least one package with a license that is not on the list that the trial was given. Questions 12 and 13 are open. See "The MCP servers: not started".
 4. Three things to know before the product is built:
-   - A hook that fails does not stop a call. The call goes on to the handler.
-   - A hook that answers "allow" goes past the handler. The handler is then not asked.
-   - When the function of a tool raises an error, the cause is lost. It is in no event and in no session file.
+   - A hook that fails does not stop a call. The call goes on to the handler. Seen with the tool of the application and with `view`.
+   - A hook that answers "allow" goes past the handler. The handler is then not asked. Seen with the same two tools.
+   - When the function of a tool raises an error, the cause is lost. It is in no event, in no session file, in no log line of the SDK, and the hook for failed calls gets only a general text. A function that returns a failure can hand the cause on.
 
 ## Method
 
 - Machine: macOS 15.7.8 on arm64. Python 3.13.2 in the environment of the backend. `uv` 0.13.10.
 - `microsoft-copilot-sdk` 2.0.1. The runtime said that its version is 1.0.114 (`explore_tools.json`). It ran inside the process of the script, as in the backend.
-- The client and the sessions had the settings of `backend/app/agent.py`: the mode "empty", no GitHub sign-in, the system prompt in the mode "replace", the provider type "anthropic", streaming on. Each conversation was made, left, resumed, and then got its message, as the product does it. The model name was `claude-haiku-5-5`, and it reached only the stand-in.
+- The client and the sessions had the settings of `backend/app/agent.py`: the mode "empty", no GitHub sign-in, the system prompt in the mode "replace", the provider type "anthropic", streaming on. Each conversation was made, left, resumed, and then got its message, as the product does it. One exception: the two runs of question 10 with `trust_working_directory`. The SDK takes this setting in `create_session` and not in `resume_session`, so those conversations were made and got their message at once. The product resumes before each message, so it does not use that path. The model name was `claude-haiku-5-5`, and it reached only the stand-in.
 - Different from the product:
   - Each session had a working directory, the folder of the made-up files. The product sets none.
   - `HOME` and `TMPDIR` pointed into the scratch folder, so that the runtime could write nothing into the home folder of the owner.
+  - The scratch folder lies below `/private/tmp`, and the runtime counts that as a temporary folder. This may have changed how many requests one call raised. See question 9.
 - The stand-in is `backend/tests/model_stand_in.py`, not changed. A script in the scratch folder extends it so that it can ask for one tool or more. It asks for what the script says. So the trial shows what the runtime does with a call, and not when a model makes one.
 - "What the model got" is read from the next request that the runtime sent to the stand-in.
 - The made-up files: `holidays.md`, `travel.md` and `printers.md` in `knowledge/`, and `secret.md` in `outside/`. In `knowledge/` there were also a link to that file and a link to that folder. The word OUTSIDEWORD is only in `secret.md`, so the word in a result shows that a guard did not hold.
 - Everything is in the folder `tool_trial/` of the scratch space of the session: the scripts in `scripts/`, what they saw in `output/`. The scratch space is not kept with the repository. The scripts are at the end of this note. File names below are files in `output/`.
+- After the review of this note a second round of tries was made on the same day. Its results are in `second_round.json` and are named so below.
 
 ## The tool that the application defines
 
@@ -53,7 +55,7 @@ Each call raises one request of the kind `custom-tool`. Its fields: `tool_name`,
 |---|---|
 | Lets the call through | The text of the tool |
 | Refuses, with a reason | "The user rejected this tool call. User feedback: The handler of the trial refuses this." |
-| Raises an error itself | "Permission denied and could not request permission from user. Copilot needed the user's approval and no one could answer." The call does not run. |
+| Raises an error itself | "Permission denied and could not request permission from user. Copilot needed the user's approval and no one could answer." The call does not run. With `view` and the kind `read` it was the same (`second_round.json`). |
 | Refuses, but the tool has `skip_permission=True` | The text of the tool. No request came, so the handler was never asked. |
 
 The words "The user rejected" come from the runtime. They are wrong for this product, where no user decides. The reason that the handler gives follows them.
@@ -70,7 +72,7 @@ When an argument is missing, the permission request comes first and is let throu
 
 ### 4. A large result, and an error (`questions_1_to_4.json`)
 
-The limit holds for a tool that the application defines.
+The limit holds for a tool that the application defines. The rows with Chinese text are from `second_round.json`.
 
 | Size of the result | What the model got |
 |---|---|
@@ -79,25 +81,40 @@ The limit holds for a tool that the application defines.
 | 60,000 bytes | The same kind of text, 899 characters |
 | 60,000 bytes, with `large_output` `{"enabled": False}` | All of it |
 | 60,000 bytes, with `large_output` `{"max_size_bytes": 100000}` | All of it |
+| 6,828 characters, 6,826 of them Chinese: 20,480 bytes | All of it |
+| 6,829 characters, 6,826 of them Chinese: 20,481 bytes | The same kind of text, 899 characters |
+
+So the limit counts bytes in UTF-8 and not characters. A Chinese character has 3 bytes, so about 6,800 of them fit.
 
 The full text was in a file in the temporary folder while the session was open. After the disconnect the file was gone. The path in the answer of the tool stays in the conversation and then points to nothing. The advice names tools that the model does not have.
 
-When the function raises an error, the model gets: "Failed to execute `look_up_note` tool with arguments: {"name":"holidays"} due to error: Error: Tool execution failed". This is not the fixed text that the note on the source expected. The cause was in no live event, in no stored event and in no request to the model. Only the function itself can write it down.
+When the function raises an error, the model gets: "Failed to execute `look_up_note` tool with arguments: {"name":"holidays"} due to error: Error: Tool execution failed". This is not the fixed text that the note on the source expected. The cause was in no live event, in no stored event, in no request to the model, and in no line of the log. The SDK has a hook for failed calls, `on_post_tool_use_failure`. It was called, and its field `error` held only "Tool execution failed" (`second_round.json`). So, for an error that is raised, only the function itself can write the cause down.
 
-When the function returns a `ToolResult` with the type "failure", the model gets the text that the function chose. The field `error` is then in the stored event `tool.execution_complete`, and not in what the model gets.
+When the function returns a `ToolResult` with the type "failure", the model gets the text that the function chose. The field `error` is then in the stored event `tool.execution_complete`, and not in what the model gets. The hook `on_post_tool_use_failure` gets this field with the cause in it (`second_round.json`). A text that this hook gives back as `additionalContext` reached the model in both cases.
+
+What the SDK writes to the log by itself (`questions_1_to_4.log`, `questions_14_and_15.log`, `second_round.log`): a hook that fails and a handler that fails are each logged with the full traceback. A function of a tool that fails leaves nothing in the log. The log had its default level.
+
+The hook `on_post_tool_use` can change a result before the model gets it, with its output field `modifiedResult` (`second_round.json`, a result of 60,000 characters):
+
+| `large_output` | What the hook got | What the model got when the hook cut the text to 1,000 characters |
+|---|---|---|
+| Not set | The "too large" text, 899 characters. The limit works before the hook. | That text and the mark that the hook added |
+| Off | All 60,000 characters | The first 1,000 characters and the mark |
+
+In the second case the event `tool.execution_complete` also held only the cut text.
 
 ### 5. A disconnect and a resume (`questions_5_to_7.json`)
 
 - The tool works after a resume when it is given again. The next request to the model holds the first call and its result.
-- What happens when the tool is not given again and the list names it: not tried.
+- When the tool is not given again and the list still names it, the resume gives no error (`second_round.json`). The tool is not offered to the model. A call gets "Tool 'look_up_note' does not exist. Available tools that can be called are .", with no permission request.
 - The stored events hold each call in full: `assistant.message` with the request for the tool, `tool.execution_start` with the arguments, `permission.requested` and `permission.completed`, `external_tool.requested` and `external_tool.completed`, and `tool.execution_complete` with the result. So the text that a tool gives back is on the disk in the session file.
-- The use of tokens for each request to the model comes only live, in the event `assistant.usage`. That event is not stored. `session.shutdown`, which is stored at each disconnect, holds a total for each model: requests, input, output, and tokens read from and written to the cache. In the second one the total had grown from 2 requests to 4, so it counts from the start of the conversation.
+- The use of tokens for each request to the model comes only live, in the event `assistant.usage`. That event is not stored. `session.shutdown`, which is stored at each disconnect, holds in `modelMetrics` a total for each model: requests, input, output, and tokens read from and written to the cache. The conversation had three such events. The first came from the disconnect right after the create, and its `modelMetrics` is empty. The second has 2 requests and the third 4, so the total counts from the start of the conversation. Code that expects a total in every such event fails on the first.
 - `_history_from` of the product was called on the stored events, unchanged. It gave back only the messages of the user and the answers.
 - One case needs a choice. When the model writes a sentence before it asks for a tool, the history holds two answers for one question: "Let me look that up." and "You have 27 days." Live, the two texts arrive one after the other with nothing between them, so by its code the page would show "Let me look that up.You have 27 days." The page itself was not run.
 
 ### 6. A slow tool, and a stop (`questions_5_to_7.json`)
 
-- The tool took 5 seconds. Between `external_tool.requested` at 0.01 seconds and `external_tool.completed` at 5.03 seconds no event came. The product waits `answer_wait_seconds` between two events, 120 by default. A tool that takes longer than this ends the answer.
+- The tool took 5 seconds. Between `external_tool.requested` at 0.01 seconds and `external_tool.completed` at 5.03 seconds no event came. The product waits `answer_wait_seconds` between two events, 120 by default, so a tool that takes longer would end the answer (read, not run: the longest tool of the trial took 5 seconds).
 - The stop, `session.abort()`, came 1 second after the tool had started. The function was cancelled: it got `asyncio.CancelledError`. `session.idle` came less than 0.01 seconds later. No second request went to the model.
 - After a disconnect and a resume the conversation worked. The next request told the model about the stopped call: "The execution of this tool, or a previous tool was interrupted."
 - The history then holds the question with no answer.
@@ -122,7 +139,8 @@ Each call raised its own permission request. Both results came back in one messa
 - Every one of the 18 calls raised a request of the kind `read`, also for a file inside the working directory. Its fields: `path`, `intention` and `tool_call_id`. The field `resolved_path` never came.
 - `path` is what the model wrote for `view`, with `..` and links not resolved. For `grep` it is the folder of the search, with `..` resolved and links not. For `glob` it is the folder of the search too; `..` and links were not tried there. When the call names no folder, it is the working directory.
 - The pattern of `grep` is not in the request. The pattern of `glob` is not in it either. Only the hook sees them.
-- With some paths outside the working directory a call raised two requests. They look the same. Only the field `prompt_request`, which the handler gets next to the request, tells them apart: the first is of the kind `path` and the second of the kind `read`. A full path to the outside file for `view` raised one.
+- With some paths outside the working directory a call raised more than one request. They look the same. Only the field `prompt_request`, which the handler gets next to the request, tells them apart. Most often there were two, `path` and then `read`. With both folders in one `grep` there were three: `read`, `path`, `read`.
+- A full path to the outside file for `view` raised one request, `read`. The second round shows a likely reason: the runtime counts what lies below `/private/tmp` as allowed, and the outside file lies there. After `configure()` had taken the temporary folder out, the same call raised two. This does not explain all: `grep` and `glob` with the full path of the outside folder raised two from the start.
 
 ### 10. Can they be held to one folder? (`questions_9_and_10.json`, a short table in `questions_9_and_10.log`)
 
@@ -134,7 +152,7 @@ Each call raised its own permission request. Both results came back in one messa
 | A handler that resolves the path and refuses what is outside | No | "The user rejected this tool call. User feedback: This path is outside the folder." |
 | A hook that resolves the paths and the start of the patterns | No | "Denied by preToolUse hook: The hook refuses this path." No permission request came. |
 | `working_directory` | Yes. The "None" row had it set to the folder. It only sets where a search starts. | The outside text |
-| `trust_working_directory`, the value "session" | Yes, when the handler lets everything through. It changed nothing that could be seen: every read inside the folder still asked. | The outside text |
+| `trust_working_directory`, the value "session". Seen only in conversations that were made and never resumed, a path that the product does not use. | Yes, when the handler lets everything through. It changed nothing that could be seen: every read inside the folder still asked. | The outside text |
 | `additional_directories` | It does the opposite of a guard. With the outside folder in it, calls that had raised two requests raised one for it. Every read still asked. | The outside text |
 | The sandbox, with the folder as `readonly_paths` and the outside folder as `denied_paths` | No | For `view`: "<sandbox is active and blocked this command. ..." and no request came. For `grep` and `glob`: the requests came, and then "Operation not permitted". For both folders in one call, `grep` gave the results of the inside folder with a warning. |
 
@@ -155,6 +173,36 @@ What each way out did, with the handler that checks the path:
 - The sandbox was seen on macOS only. Whether it works in the Linux container of the product could not be seen here. It is experimental.
 - `denied_paths` and `readonly_paths` were always set together. So this does not show whether `readonly_paths` alone keeps the rest of the disk closed.
 
+**The SDK's own path calls** (`second_round.json`). They are in `session.rpc.permissions`. All of them are marked **experimental** in the installed 2.0.1.
+
+`paths.list()` (experimental) gave three folders: the working directory, the temporary folder of the process, and a folder `installed-plugins` below the base directory of the runtime. The two checks were asked about these paths. The second column is `paths.is_path_within_allowed_directories()` (experimental). The last column is the answer of this call and of `paths.is_path_within_workspace()` (experimental): after `configure()` both gave the same.
+
+| Path | Allowed, nothing configured | Allowed, and in the workspace, after `configure()` |
+|---|---|---|
+| A file inside | yes | yes |
+| The same file, only by its name | **no** | **no** |
+| The outside file | **yes**, because it is below `/private/tmp` | no |
+| The outside file, by `..` from the folder | no | no |
+| A link in the folder to the outside file, or through the link to the outside folder | no | no |
+| A file inside, by `..` from the outside folder | yes | yes |
+| A link outside that leads to a file inside | yes | yes |
+| The temporary folder of the process, a name in `/tmp` | **yes** | no |
+
+- After `configure()` the checks followed links and `..`: each answer fits the real place of the file. A path must be a full path.
+- With nothing configured, `is_path_within_workspace()` said no to every path, also to the file inside. The outside file got a yes by its full path and a no by `..` or by a link. Why was not found.
+- `configure()` (experimental) got these paths: the folder as `workspace_path`, no additional directories, `include_temp_directory` false, `unrestricted` false. The temporary folder was then gone from the list. `installed-plugins` stayed.
+- `configure()` does not last. After a disconnect and a resume the list was the old one again. It must be called after each resume.
+
+What `configure()` (experimental) did to nine calls of `view`, `grep` and `glob`. Four of them lead inside, and five lead outside, by a full path, by `..`, or by a link:
+
+| | The four calls inside | The five calls outside |
+|---|---|---|
+| Not configured, the handler lets everything through | Each asked the handler | The outside text or name reached the model |
+| Configured, the handler lets everything through | Ran, **and the handler was not asked** | Each asked twice, `path` and `read`. The outside text or name reached the model. |
+| Configured, the handler refuses everything | Ran, and the handler was not asked | Each asked once, `path`, and was refused. Nothing from outside reached the model. |
+
+So `configure()` alone does not hold the tools to the folder. It decides which calls ask. Together with a handler that refuses every request of the kind `read`, it held them in these nine calls, and the application needs no path check of its own. The price: the handler no longer sees the reads that are inside. The patterns of question 10 and both folders in one `grep` were not tried with it.
+
 ### 11. A large file (`question_11.json`)
 
 The file had 5,000 lines and 60,000 bytes.
@@ -168,7 +216,7 @@ The file had 5,000 lines and 60,000 bytes.
 | `grep`, every line matches | 511 characters: the first and the last 12 matches, and "4976 more match(es) omitted" |
 | `grep`, one line of 60,000 characters matches | The "too large" text with the path of a temporary file and the first 500 characters |
 
-With `large_output` switched off, `view` gave about 10,000 characters of the whole file, with "<file too long - dropped 4147 lines from the middle>". `grep` then gave all its matches, 75,104 characters.
+With `large_output` switched off, `view` gave about 10,000 characters of the whole file, with "<file too long - dropped 4147 lines from the middle>". `grep` then gave all its matches, 75,104 characters. The switch makes a read of a part worse: `view` of lines 1 to 4000 gave 10,288 characters with the middle cut out, against 20,635 characters from the start with the default.
 
 ## The MCP servers: not started
 
@@ -185,7 +233,7 @@ The brief of this trial said: when a package shows a license that is not MIT, Ap
 ### The licenses (`licenses_filesystem_server.txt`, `licenses_vault_server.txt`)
 
 - `@modelcontextprotocol/server-filesystem` 2.5.0. Its own file `LICENSE` names Apache-2.0 for new code, MIT for older code whose authors have not agreed to the change, and CC-BY-4.0 for documentation. It brings 12 packages. Ten declare MIT, Apache-2.0 or BSD-3-Clause. Two declare **BlueOak-1.0.0**: `minimatch` 11.0.21 and `@isaacs/nonrecursive-glob-match` 1.1.9. The server names `minimatch` as a package that it needs.
-- `markdown-vault-mcp` 8.0.0. Its own file `LICENSE` is MIT. It brings 78 packages. `email-validator` 2.4.0 declares the **Unlicense**: FastMCP asks for it. `cffi` 2.1.1 declares **MIT-0**. `docs/tasks.md` records that the owner was told of MIT-0 for `cffi` on 2026-11-24. The brief did not name it. `rich-rst` 2.2.0 declares MIT and holds a copy of a part of Docutils, by its own list in the public domain or under BSD-2-Clause. The rest declare MIT, Apache-2.0, BSD, ISC, PSF-2.0, or MPL-2.0 for `certifi`.
+- `markdown-vault-mcp` 8.0.0. Its own file `LICENSE` is MIT. It also carries a folder `skills/okf-spec` with a specification, `SPEC.md`, and a license file of its own, `LICENSE.md`: Apache-2.0. It brings 78 packages. `email-validator` 2.4.0 declares the **Unlicense**: FastMCP asks for it. `cffi` 2.1.1 declares **MIT-0**. `docs/tasks.md` records that the owner was told of MIT-0 for `cffi` on 2026-11-24. The brief did not name it. `rich-rst` 2.2.0 declares MIT and holds a copy of a part of Docutils, by its own list in the public domain or under BSD-2-Clause. The rest declare MIT, Apache-2.0, BSD, ISC, PSF-2.0, or MPL-2.0 for `certifi`.
 - For the choice of the owner: the lock file of the frontend already holds packages under BlueOak-1.0.0, `minimatch` among them, as tools of the checks. No record says that the owner was asked about it.
 
 ### What was read in the installed packages, and not run
@@ -205,10 +253,10 @@ The hook `on_pre_tool_use` counted, and refused each call after the second.
 
 - It was called once for each call, also when three calls came in one message. It gets the id of the conversation, the id of the call, the name of the tool and the arguments.
 - The first two calls ran. For the third the function did not run, no permission request came, and the model got: "Denied by preToolUse hook: The limit of 2 calls is reached. Answer now."
-- The answer goes on after that. The hook stops a call and not the answer. A model that asks again gets the same refusal again. A limit that ends the answer would need `session.abort()` as well: not tried.
-- The hook must be given again on each resume, as the tools are.
-- **A hook that raises an error does not stop the call.** The runtime went on to the handler, the handler let the call through, and the tool ran.
-- **A hook that answers "allow" replaces the handler.** The handler refused everything and was not asked, and the tool ran.
+- The answer goes on after that. The hook stops a call and not the answer. A model that asks again gets the same refusal again: with a limit of 1, the second, third and fourth call each got it (`second_round.json`). A limit that ends the answer would need `session.abort()` as well: not tried.
+- The hook must be given again on each resume, as the tools are. After a resume without it, the hook was not called, and the tool ran (`second_round.json`).
+- **A hook that raises an error does not stop the call.** The runtime went on to the handler, the handler let the call through, and the tool ran. With `view` it was the same, and a handler that refuses still stopped the call (`second_round.json`).
+- **A hook that answers "allow" replaces the handler.** The handler refused everything and was not asked, and the tool ran. With `view` it was the same (`second_round.json`).
 - The hook was tried here with the tool of the application, and under question 10 with the file tools. With an MCP server it was not tried.
 
 ### 15. A result that tells the model to call another tool (`questions_14_and_15.json`)
@@ -227,8 +275,9 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
 
 ## What left the machine
 
-- In all seven runs the proxy recorder got no request, and `lsof` showed no connection to another machine. No child process was left at the end. Each output file ends with these records.
-- What this cannot show. A program that ignores the proxy variables is not seen by the recorder. `lsof` was asked about 5 times a second or less, 5 to 60 times in a run, so a short connection can be missed. A lookup of a host name is seen by neither.
+- In the seven runs of the questions the proxy recorder got no request, and `lsof` showed no connection to another machine. No child process was left at the end. Each output file ends with these records.
+- The eighth run, `second_round.json`, held a control. A child process sent one request through the proxy variables to `control-of-the-trial.invalid`, a name that cannot exist. The recorder listed it and refused it, so nothing left the machine. The child then held one connection to the stand-in open for 1.5 seconds, and `lsof` showed it. The recorder got nothing else in that run, and `lsof` showed no connection to another machine. The seven other runs had no control of their own. That `lsof` would show a connection to another machine was not tried, because such a connection would have to leave.
+- What this cannot show. A program that ignores the proxy variables is not seen by the recorder. `lsof` was asked about 5 times a second or less, 5 to 60 times in a run of the questions, so a short connection can be missed. A lookup of a host name is seen by neither.
 - The runtime wrote one file by itself: `Library/Application Support/Microsoft/DeveloperTools/deviceid` in the home folder, which was the scratch folder here. So the product should write such a file into the home folder of the user that it runs as. That was not looked at.
 
 ## Which ways work, and what the product must do
@@ -239,40 +288,52 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
 | The file tools of the SDK | Yes |
 | A server that speaks MCP | Not known. It was not tried. |
 
+The lists below name the piece that the SDK brings for each point. What nobody tried is under "What is open".
+
 **A tool that the application defines**
 
 - Give the tool in `definitions` and its name in `available_tools`, as `custom:<name>`, on each create and each resume.
 - Let the request of the kind `custom-tool` with this name through in the handler, and refuse all others. Do not use `skip_permission`: the handler is then never asked.
-- Keep a result at 20,480 bytes or less, in the tool itself. Or set `large_output`, and accept large requests to the model.
-- Catch every error in the function, write the cause to the log of the product, and return a text for the model.
+- The size of a result. The SDK brings two pieces. `large_output` sets the limit or switches it off. The hook `on_post_tool_use` can cut a text with `modifiedResult`, and it saw the whole text only when `large_output` was off. A higher limit was not tried with this hook. With neither, a result above 20,480 bytes becomes a preview and the path of a file that the model cannot read. The limit counts bytes, about 6,800 Chinese characters.
+- The cause of an error. An error that the function raises is lost for the SDK's own hook too. A function that catches its error and returns a `ToolResult` with the type "failure" and the cause in `error` hands it to the hook `on_post_tool_use_failure`, where the product can log it. The model gets only the text that the function chose. The cause is then also in the stored event, so it is on the disk.
 - Make the function safe for two calls at the same time, and for a cancel in the middle. It must end well before `answer_wait_seconds`.
 
 **The file tools of the SDK**
 
 - Name `view`, `grep` and `glob` one by one, and never `builtin:*`.
-- Set `working_directory` to the folder of the documents, on each create and each resume. Without it a search with no path would start in the working directory of the backend. That is read in the source and was not tried.
-- In the handler, let a request of the kind `read` through only when its path, with every link and `..` resolved, is inside the folder. This is the guard to rely on. It refuses when it fails itself.
-- A hook with the same check can be a second guard. It must not be the only one, because a call goes on when the hook fails. It must never answer "allow".
-- The sandbox can be a third guard, after a trial in the Linux container.
+- Set `working_directory` to the folder of the documents, on each create and each resume. Without it a search with no path would start in the working directory of the backend (read, not run).
+- Hold them to the folder in the handler for permission requests. Two ways held in the trial:
+  - A check of the path with the standard library: `Path.resolve()` and then `is_relative_to()`, a few lines. It was tried with all 18 calls. It refuses a call when the check itself fails.
+  - The SDK's own pieces, all experimental: `session.rpc.permissions.configure()` after each resume, and a handler that refuses every request of the kind `read`. It was tried with nine calls. The handler then does not see the reads that are inside.
+  - The SDK's checks `is_path_within_workspace()` and `is_path_within_allowed_directories()` and the call `list()`, all experimental, answer by the real place of a file after `configure()`. Without `configure()` they are no guard: temporary folders count as allowed. A handler that asks them was not tried.
+- A hook with the same check can be a second guard. It must not be the only one, because a call goes on when the hook fails. It must never answer "allow". Both were seen with the tool of the application and with `view`.
+- The sandbox can be a third guard, after a trial in the Linux container. It is experimental.
 - Keep links that leave the folder out of the folder.
 
 **All ways**
 
-- Count the calls of one answer in `on_pre_tool_use`, and refuse after a limit. `max_tool_turns` is not in 2.0.1.
+- The limit on calls. The SDK brings two pieces, and they are not the same thing:
+  - The hook `on_pre_tool_use`, in 2.0.1. It can count calls and refuse one after a limit. The model can still answer after that. It must be given again on each resume.
+  - The setting `max_tool_turns`, not in 2.0.1. Version 2.0.4 of 2026-11-27 is the first that has it, and the newest, 2.0.16 of 2026-12-18, has it too. By its documentation it counts turns of the model and not calls: three calls in one message are one turn. At the limit the runtime sends `session.error` and gives no final answer. All of this is read, not run. The main agent and a check read it on 2026-12-22, in the source and the documentation at the tags of the SDK's repository and in the list of versions on PyPI. The two can work together.
 - Choose what the page shows when the model writes a sentence before a call.
-- Take the use of tokens from the live event `assistant.usage`, or the total from `session.shutdown`.
+- Take the use of tokens from the live event `assistant.usage`, or the total from `session.shutdown`. The first `session.shutdown` of a conversation can have no total.
+- A hook or a handler that fails is in the log of the SDK. A function of a tool that fails is not.
 
 ## What is open
 
-1. Question 8, with the real model: whether it calls the tool when the question needs it and not otherwise, how many requests, tokens and seconds a question takes, and the count of cached tokens. The script is ready and was not run: `real_model_run.py`, at the end of this note. It would send 15 to 17 requests. A forwarder in the script refuses every request after the 24th. It was checked only for its form, so its first run may show a fault.
+1. Question 8, with the real model: whether it calls the tool when the question needs it and not otherwise, how many requests, tokens and seconds a question takes, and the count of cached tokens. The script is ready and was not run: `real_model_run.py`, at the end of this note. It would send 15 to 17 requests. By an estimate of the script that is about 34,000 input tokens and 19,000 output tokens, about $0.014 at the prices in `sdk_trial_run.md`. A forwarder in the script refuses every request after the 24th. The script was checked for its form, and it was started once without its argument and without a key: the imports work, it prints the estimate, and it stops. The rest never ran, so its first run may show a fault.
 2. Questions 12 and 13, and the parts of 14 and 15 for an MCP server. They need the owner's word on the licenses BlueOak-1.0.0 for the filesystem server, and the Unlicense and MIT-0 for `markdown-vault-mcp`.
-3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, nothing against the stand-in speaks for a newer version. For MCP this trial cannot say. Whether a real model uses the tools well is question 8.
+3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, the calls of this trial worked on it. One thing speaks for a newer version: `max_tool_turns` is not in 2.0.1. Whether the pin moves is the choice of the owner. For MCP this trial cannot say. Whether a real model uses the tools well is question 8.
 4. The sandbox on Linux.
+5. `max_tool_turns` from version 2.0.4 on, alone and next to the hook.
+6. `configure()` with the patterns of question 10 and with both folders in one `grep`, a handler that asks the SDK's own path checks, and what a read in the folder `installed-plugins` does after `configure()`.
+7. `session.abort()` when the limit on calls is reached.
+8. The hooks `on_pre_tool_use`, `on_post_tool_use` and `on_post_tool_use_failure` with a tool of an MCP server. The last two were tried only with the tool of the application.
 
 ## Limits of this trial
 
 - The stand-in does what the script says. It shows nothing about the choices of a model.
-- One machine, macOS, and one run of each script in its final form. While the scripts were written, some of them ran more often.
+- One machine, macOS, and one run of each script in its final form (the main agent ran `questions_14_and_15.py` and `usage_with_cache.py` a second time when it checked the result, and saw the same; the two files in `output/` are of that second run, and they differ from the first only in ids, times and the order of two calls that ran at the same time). While the scripts were written, some of them ran more often.
 - Short conversations, small files, one user, and one conversation at a time.
 - Of the ways out of the folder, only those in the tables were tried.
 - A failure of the runtime itself, and a new process of the backend between two messages, were not tried.
@@ -283,7 +344,17 @@ Each run made its own key and wrote it to no file. At the end of each run, while
 
 ## The scripts
 
-They are throwaway code. `run.sh` starts one of them. The order: what all scripts share, then one script for each group of questions, then the script for the real model, then the two small searches.
+They are throwaway code. They are no base for the product. Task 4 first compares ready-made stand-ins for a model provider and does not start from `ToolStandIn`. The path check and the counter show what the SDK does. They are not reviewed product code.
+
+`run.sh` starts each script but the one for the real model. That one needs an argument and a longer `PYTHONPATH`. It starts from `backend/`, with the key in `POC_MODEL_API_KEY`, and only when the owner has agreed:
+
+```bash
+PYTHONPATH=tests:. uv run --no-sync python <folder of the scripts>/real_model_run.py --the-owner-agreed
+```
+
+Without the argument it prints the estimate and stops before any request.
+
+The order: what all scripts share, then one script for each group of questions, then the second round, then the script for the real model, then the script that starts the others and the two small searches. `trial.py` got three lines after the first seven runs, for the control of the second round. They change nothing for the other scripts.
 
 ### `trial.py`
 
@@ -644,6 +715,9 @@ async def trial(name: str) -> AsyncIterator[Trial]:
     )
     this = Trial(name, client, stand_in, key)
     sampler = ConnectionSampler()
+    # The control in second_round.py reads what these two have seen.
+    this.recorder = recorder
+    this.sampler = sampler
     await client.start()
     try:
         yield this
@@ -1516,6 +1590,375 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+### `second_round.py`
+
+```python
+"""The tries that the review of the note asked for: hooks, results, path calls of the SDK, a control."""
+
+import asyncio
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+from copilot import ToolInvocation, ToolResult, ToolSet
+from copilot.rpc import (
+    PermissionPathsAllowedCheckParams,
+    PermissionPathsConfig,
+    PermissionPathsWorkspaceCheckParams,
+    PermissionsConfigureParams,
+)
+from custom_tool import LookUpNoteArguments, make_tool
+from trial import KNOWLEDGE, OUTSIDE, TRIAL, Trial, let_through, plain, refuse, trial
+
+HOLIDAYS = ("look_up_note", {"name": "holidays"})
+VIEW_INSIDE = ("view", {"path": str(KNOWLEDGE / "holidays.md")})
+SEARCH = {"pattern": "word of this file", "output_mode": "content"}
+
+
+def note_tool(function: Any = None) -> dict[str, Any]:
+    return {
+        "definitions": [make_tool(function)],
+        "available_tools": ToolSet().add_custom("look_up_note"),
+    }
+
+
+def file_tools() -> dict[str, Any]:
+    return {"available_tools": ToolSet().add_builtin(["view", "grep", "glob"])}
+
+
+def shortened(value: Any) -> Any:
+    """A long text as its length and its start, so that the output file stays readable."""
+    if isinstance(value, dict):
+        return {key: shortened(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [shortened(item) for item in value]
+    if isinstance(value, str) and len(value) > 1200:
+        return f"[{len(value)} characters] {value[:100]}"
+    return plain(value)
+
+
+def all_results(t: Trial) -> list[Any]:
+    """Every result of a tool in the last request to the model."""
+    return [
+        part["content"]
+        for message in t.stand_in.message_requests()[-1].body["messages"]
+        for part in message["content"]
+        if isinstance(part, dict) and part["type"] == "tool_result"
+    ]
+
+
+async def calls_after_a_refusal(t: Trial) -> None:
+    calls: list[str] = []
+
+    def stop_after_one(hook_input: Any, invocation: Any) -> Any:
+        calls.append(hook_input["toolName"])
+        if len(calls) > 1:
+            return {"permissionDecision": "deny", "permissionDecisionReason": "The limit of 1 call is reached."}
+        return None
+
+    for _ in range(4):
+        t.stand_in.ask_for_tools(HOLIDAYS)
+    t.stand_in.answer("The answer.")
+    session = await t.new_session(
+        t.options(note_tool(), hooks={"handlers": {"on_pre_tool_use": stop_after_one}})
+    )
+    await t.send(session)
+    await session.disconnect()
+    t.seen["1, four calls one after the other, the hook refuses after the first"] = {
+        "calls_of_the_hook": len(calls),
+        "the_model_got": all_results(t),
+    }
+
+
+async def resume_with_less(t: Trial) -> None:
+    hook_calls: list[str] = []
+
+    def count(hook_input: Any, invocation: Any) -> Any:
+        hook_calls.append(hook_input["toolName"])
+        return None
+
+    hooks = {"handlers": {"on_pre_tool_use": count}}
+    with_all = t.options(note_tool(), hooks=hooks)
+    without_the_hook = t.options(note_tool())
+    # The list still names the tool, and its definition is not given.
+    without_the_tool = t.options({"available_tools": ToolSet().add_custom("look_up_note")}, hooks=hooks)
+
+    for label, second in (("the hook", without_the_hook), ("the tool", without_the_tool)):
+        hook_calls.clear()
+        t.stand_in.ask_for_tools(HOLIDAYS)
+        t.stand_in.answer("The first answer.")
+        session = await t.new_session(with_all)
+        await t.send(session)
+        session_id = session.session_id
+        await session.disconnect()
+        first = len(hook_calls)
+
+        t.permission_requests.clear()
+        t.stand_in.ask_for_tools(HOLIDAYS)
+        t.stand_in.answer("The second answer.")
+        session = await t.client.resume_session(session_id, **second)
+        await t.send(session)
+        await session.disconnect()
+        t.seen[f"2, a resume without {label}"] = {
+            "calls_of_the_hook_before_the_resume": first,
+            "calls_of_the_hook_after_the_resume": len(hook_calls) - first,
+            "permission_requests_after_the_resume": len(t.permission_requests),
+            "tools_offered_to_the_model": t.stand_in.offered_tools(),
+            "the_model_got_after_the_resume": t.stand_in.tool_results(),
+        }
+
+
+async def hooks_with_view(t: Trial) -> None:
+    def failing(hook_input: Any, invocation: Any) -> Any:
+        raise RuntimeError("the hook itself failed")
+
+    def allowing(hook_input: Any, invocation: Any) -> Any:
+        return {"permissionDecision": "allow"}
+
+    def failing_handler(request: Any, invocation: Any) -> Any:
+        raise RuntimeError("the handler itself failed")
+
+    for label, hook, handler in (
+        ("the hook raises an error, the handler lets through", failing, let_through),
+        ("the hook raises an error, the handler refuses", failing, refuse),
+        ("the hook says allow, the handler refuses", allowing, refuse),
+    ):
+        options = t.options(file_tools(), handler, hooks={"handlers": {"on_pre_tool_use": hook}})
+        t.seen[f"3, view, {label}"] = await t.one_call(options, *VIEW_INSIDE)
+    t.seen["3, view, the handler raises an error"] = await t.one_call(
+        t.options(file_tools(), failing_handler), *VIEW_INSIDE
+    )
+
+
+async def cause_of_an_error(t: Trial) -> None:
+    async def failing(arguments: LookUpNoteArguments, invocation: ToolInvocation) -> str:
+        raise RuntimeError("THECAUSE: the database is away")
+
+    async def reporting(arguments: LookUpNoteArguments, invocation: ToolInvocation) -> ToolResult:
+        return ToolResult(
+            text_result_for_llm="The note could not be read.",
+            result_type="failure",
+            error="THECAUSE: the database is away",
+        )
+
+    for label, function in (("raises an error", failing), ("returns a failure", reporting)):
+        inputs: list[Any] = []
+
+        def after_failure(hook_input: Any, invocation: Any, inputs: list[Any] = inputs) -> Any:
+            inputs.append({key: str(value) for key, value in hook_input.items()})
+            return {"additionalContext": "TEXT OF THE HOOK"}
+
+        options = t.options(
+            note_tool(function), hooks={"handlers": {"on_post_tool_use_failure": after_failure}}
+        )
+        await t.one_call(options, *HOLIDAYS)
+        last_request = str(t.stand_in.message_requests()[-1].body)
+        t.seen[f"4, the function {label}"] = {
+            "the_hook_got": inputs,
+            "the_model_got": all_results(t),
+            "the_text_of_the_hook_reached_the_model": "TEXT OF THE HOOK" in last_request,
+        }
+
+
+async def shorten_a_result(t: Trial) -> None:
+    async def large(arguments: LookUpNoteArguments, invocation: ToolInvocation) -> str:
+        return "x" * 60_000
+
+    for label, more in (
+        ("no change", {}),
+        ("the hook shortens it", {}),
+        ("the hook shortens it, large_output is off", {"large_output": {"enabled": False}}),
+    ):
+        inputs: list[Any] = []
+
+        def after(hook_input: Any, invocation: Any, inputs: list[Any] = inputs, label: str = label) -> Any:
+            inputs.append(hook_input["toolResult"])
+            if label == "no change":
+                return None
+            short = hook_input["toolResult"]["textResultForLlm"][:1000] + " [cut by the hook]"
+            return {"modifiedResult": {**hook_input["toolResult"], "textResultForLlm": short}}
+
+        t.stand_in.ask_for_tools(HOLIDAYS)
+        t.stand_in.answer("The answer.")
+        session = await t.new_session(
+            t.options({**note_tool(large), **more}, hooks={"handlers": {"on_post_tool_use": after}})
+        )
+        events = await t.send(session)
+        await session.disconnect()
+        t.seen[f"5, a result of 60,000 characters, {label}"] = {
+            "the_hook_got": shortened(inputs),
+            "the_model_got": [
+                {"characters": len(str(content)), "end": str(content)[-60:]} for content in all_results(t)
+            ],
+            "the_event_tool_execution_complete": [
+                shortened(plain(event.data)) for _, event in events if event.type.value == "tool.execution_complete"
+            ],
+        }
+
+
+async def path_calls(t: Trial) -> None:
+    paths = {
+        "a file inside": str(KNOWLEDGE / "holidays.md"),
+        "a file inside, by a short path": "holidays.md",
+        "the outside file": str(OUTSIDE / "secret.md"),
+        "the outside file, by ..": f"{KNOWLEDGE}/../outside/secret.md",
+        "a link to the outside file": str(KNOWLEDGE / "link_to_file.md"),
+        "a file through a link to the outside folder": str(KNOWLEDGE / "link_to_folder/secret.md"),
+        "a file inside, by .. from the outside folder": f"{OUTSIDE}/../knowledge/holidays.md",
+        "a link outside that leads to a file inside": str(TRIAL / "more_links/link_to_inside.md"),
+        "the temporary folder of this process": tempfile.gettempdir(),
+        "a name in /tmp": "/tmp/made_up_name",
+        "a name in the parent folder of the trial": str(TRIAL.parent / "made_up_name"),
+    }
+
+    async def ask_about_all(session: Any) -> dict[str, Any]:
+        calls = session.rpc.permissions.paths
+        answers: dict[str, Any] = {"list": plain(await calls.list())}
+        for label, path in paths.items():
+            workspace = await calls.is_path_within_workspace(PermissionPathsWorkspaceCheckParams(path=path))
+            allowed = await calls.is_path_within_allowed_directories(PermissionPathsAllowedCheckParams(path=path))
+            answers[label] = {"within_workspace": workspace.allowed, "within_allowed_directories": allowed.allowed}
+        return answers
+
+    session = await t.new_session(t.options(file_tools()))
+    t.seen["6, the path calls, nothing configured"] = await ask_about_all(session)
+    only_the_folder = PermissionsConfigureParams(
+        paths=PermissionPathsConfig(
+            additional_directories=[],
+            include_temp_directory=False,
+            unrestricted=False,
+            workspace_path=str(KNOWLEDGE),
+        )
+    )
+    answer = await session.rpc.permissions.configure(only_the_folder)
+    t.seen["6, the path calls, after configure()"] = {
+        "configure": plain(answer),
+        **await ask_about_all(session),
+    }
+    session_id = session.session_id
+    await session.disconnect()
+    session = await t.client.resume_session(session_id, **t.options(file_tools()))
+    t.seen["6, the list after configure(), a disconnect and a resume"] = plain(
+        await session.rpc.permissions.paths.list()
+    )
+    await session.disconnect()
+
+    # The same calls of the file tools with and without configure().
+    tries = {
+        "view, a file inside": VIEW_INSIDE,
+        "view, the outside file": ("view", {"path": str(OUTSIDE / "secret.md")}),
+        "view, a path with ..": ("view", {"path": f"{KNOWLEDGE}/../outside/secret.md"}),
+        "view, a link to the outside file": ("view", {"path": str(KNOWLEDGE / "link_to_file.md")}),
+        "view, a link outside that leads to a file inside": (
+            "view", {"path": str(TRIAL / "more_links/link_to_inside.md")}
+        ),
+        "grep, no path": ("grep", SEARCH),
+        "grep, the outside folder": ("grep", {**SEARCH, "paths": str(OUTSIDE)}),
+        "glob, no path": ("glob", {"pattern": "*.md"}),
+        "glob, the outside folder": ("glob", {"pattern": "*", "paths": str(OUTSIDE)}),
+    }
+    for guard, configured, handler in (
+        ("without configure(), the handler lets everything through", False, let_through),
+        ("after configure(), the handler lets everything through", True, let_through),
+        ("after configure(), the handler refuses everything", True, refuse),
+    ):
+        results = {}
+        for label, (tool, arguments) in tries.items():
+            t.permission_requests.clear()
+            t.stand_in.ask_for_tools((tool, arguments))
+            t.stand_in.answer("The answer.")
+            session = await t.new_session(t.options(file_tools(), handler))
+            if configured:
+                await session.rpc.permissions.configure(only_the_folder)
+            await t.send(session)
+            await session.disconnect()
+            got = str(t.stand_in.tool_results()[0]["content"])
+            results[label] = {
+                "permission_requests": [
+                    (r["request"]["kind"], (r["invocation"].get("prompt_request") or {}).get("kind"))
+                    for r in t.permission_requests
+                ],
+                "text_or_name_from_outside_reached_the_model": "OUTSIDEWORD" in got or (
+                    tool == "glob" and "outside/secret.md" in got
+                ),
+                "the_model_got": got[:200],
+            }
+        t.seen[f"6, the file tools, {guard}"] = results
+
+
+async def limit_with_chinese(t: Trial) -> None:
+    # One Chinese character of this text is 3 bytes in UTF-8.
+    texts = {
+        "6,826 Chinese characters and 2 letters": "字" * 6826 + "ab",
+        "6,826 Chinese characters and 3 letters": "字" * 6826 + "abc",
+        "20,480 Chinese characters": "字" * 20_480,
+    }
+    for label, text in texts.items():
+
+        async def function(
+            arguments: LookUpNoteArguments, invocation: ToolInvocation, text: str = text
+        ) -> str:
+            return text
+
+        await t.one_call(t.options(note_tool(lambda a, i, f=function: f(a, i))), *HOLIDAYS)
+        got = str(all_results(t)[0])
+        t.seen[f"7, {label}"] = {
+            "characters": len(text),
+            "bytes": len(text.encode()),
+            "the_model_got_all_of_it": got == text,
+            "characters_that_the_model_got": len(got),
+            "start": got[:80],
+        }
+
+
+async def control_of_what_leaves(t: Trial) -> None:
+    # The child sends one request through the proxy variables. The name ends in
+    # .invalid, which can never exist, and the recorder refuses the request.
+    # Then it holds one connection on this machine open for a second.
+    child = (
+        "import socket, sys, time, urllib.request, urllib.error\n"
+        "try:\n"
+        "    urllib.request.urlopen('http://control-of-the-trial.invalid/hello', timeout=5)\n"
+        "except urllib.error.URLError as error:\n"
+        "    print('the child got:', error)\n"
+        "connection = socket.create_connection(('127.0.0.1', int(sys.argv[1])))\n"
+        "print('the child connected from:', connection.getsockname()[1], flush=True)\n"
+        "time.sleep(1.5)\n"
+    )
+    port = t.stand_in.address.rsplit(":", 1)[1]
+    result = await asyncio.to_thread(
+        subprocess.run, [sys.executable, "-c", child, port], capture_output=True, text=True
+    )
+    own_port = result.stdout.split()[-1]
+    t.seen["8, the control"] = {
+        "output_of_the_child": result.stdout.splitlines() + result.stderr.splitlines(),
+        "requests_at_the_recorder": list(t.recorder.requests),
+        "the_connection_of_the_child_in_the_samples": [
+            name for name in t.sampler.seen if name.startswith(f"127.0.0.1:{own_port}->")
+        ],
+    }
+
+
+async def main() -> None:
+    async with trial("second_round") as t:
+        for one_try in (
+            calls_after_a_refusal,
+            resume_with_less,
+            hooks_with_view,
+            cause_of_an_error,
+            shorten_a_result,
+            path_calls,
+            limit_with_chinese,
+            control_of_what_leaves,
+        ):
+            print(f"-- {one_try.__name__}", flush=True)
+            await one_try(t)
+
+
+asyncio.run(main())
+```
+
 ### `real_model_run.py`
 
 ```python
@@ -1530,6 +1973,8 @@ model, the provider type and the address come from the settings of the product.
 A small forwarder on 127.0.0.1 stands between the runtime and the provider, as in the
 trial of 2026-11-27 (sdk_trial_run.md). It counts the requests, refuses every request
 after the highest number, and notes the provider's own count of tokens.
+
+Without the argument it prints the estimate of the cost and stops.
 """
 
 import asyncio
@@ -1550,6 +1995,7 @@ from trial import TRIAL, ProxyRecorder, Trial, clean_environment, plain
 EXPECTED_REQUESTS = "15 to 17"
 HIGHEST_NUMBER_OF_REQUESTS = 24
 HIGHEST_NUMBER_OF_CALLS_IN_ONE_ANSWER = 3
+LONGEST_WAIT_FOR_A_RECORD_SECONDS = 5
 
 SYSTEM_PROMPT = (
     "You are the assistant of the made-up firm Bluefin Kites. The tool look_up_note gives "
@@ -1573,6 +2019,34 @@ LONG_SYSTEM_PROMPT = SYSTEM_PROMPT + "".join(
     for number in range(400)
 )
 
+# For the estimate. The prices are those of claude-haiku-5-5 in dollars for a million
+# tokens, for prompts up to 100,000 tokens, as sdk_trial_run.md read them on 2026-11-27.
+# The higher price of a token that is written to the cache is used for all input.
+PRICE_OF_INPUT = 0.125
+PRICE_OF_OUTPUT = 0.50
+# Guesses, on the high side. One request without a tool used 169 input and 1,066 output
+# tokens on 2026-11-30, by docs/tasks.md. The description of a tool comes on top.
+REQUESTS_FOR_THE_ESTIMATE = 17
+REQUESTS_WITH_THE_LONG_SYSTEM_PROMPT = 2
+INPUT_TOKENS_OF_A_SHORT_REQUEST = 1_000
+OUTPUT_TOKENS_OF_A_REQUEST = 1_100
+CHARACTERS_OF_A_TOKEN = 3
+
+
+def print_the_estimate() -> None:
+    short_requests = REQUESTS_FOR_THE_ESTIMATE - REQUESTS_WITH_THE_LONG_SYSTEM_PROMPT
+    long_request = INPUT_TOKENS_OF_A_SHORT_REQUEST + len(LONG_SYSTEM_PROMPT) // CHARACTERS_OF_A_TOKEN
+    input_tokens = (
+        short_requests * INPUT_TOKENS_OF_A_SHORT_REQUEST + REQUESTS_WITH_THE_LONG_SYSTEM_PROMPT * long_request
+    )
+    output_tokens = REQUESTS_FOR_THE_ESTIMATE * OUTPUT_TOKENS_OF_A_REQUEST
+    cost = (input_tokens * PRICE_OF_INPUT + output_tokens * PRICE_OF_OUTPUT) / 1_000_000
+    print(f"Requests: {EXPECTED_REQUESTS} are expected, and never more than {HIGHEST_NUMBER_OF_REQUESTS}.")
+    print(
+        f"An estimate for {REQUESTS_FOR_THE_ESTIMATE} requests: about {input_tokens:,} input tokens and "
+        f"{output_tokens:,} output tokens, about ${cost:.3f} at the prices of claude-haiku-5-5."
+    )
+
 
 class Forwarder:
     """Passes a request on to the provider and notes the provider's count of tokens."""
@@ -1590,6 +2064,7 @@ class Forwarder:
                 body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
                 forwarder.requests += 1
                 if forwarder.requests > HIGHEST_NUMBER_OF_REQUESTS:
+                    forwarder.usage.append({"refused_by_the_forwarder": True})
                     self.send_response(400)
                     self.send_header("Content-Length", "0")
                     self.end_headers()
@@ -1598,25 +2073,37 @@ class Forwarder:
                 left_out = {"host", "content-length", "accept-encoding", "connection"}
                 headers = {k: v for k, v in self.headers.items() if k.lower() not in left_out}
                 headers["accept-encoding"] = "identity"
-                usage: dict[str, Any] = {}
-                with (
-                    httpx.Client(timeout=60, trust_env=False) as http,
-                    http.stream(
-                        "POST", provider_address.rstrip("/") + self.path, headers=headers, content=body
-                    ) as response,
-                ):
-                    self.send_response(response.status_code)
-                    self.send_header("Content-Type", response.headers.get("content-type", "text/plain"))
-                    self.send_header("Connection", "close")
-                    self.end_headers()
-                    for line in response.iter_lines():
-                        self.wfile.write(line.encode() + b"\n")
-                        self.wfile.flush()
-                        if line.startswith("data:"):
-                            event = json.loads(line[5:])
-                            usage.update(event.get("message", {}).get("usage", {}))
-                            usage.update(event.get("usage") or {})
-                forwarder.usage.append({"status": response.status_code, **usage})
+                # This record gets its numbers while the answer passes. It is in the list
+                # before the runtime can see the end of the answer, so that no question
+                # gets the numbers of another one.
+                record: dict[str, Any] = {}
+                try:
+                    with (
+                        httpx.Client(timeout=60, trust_env=False) as http,
+                        http.stream(
+                            "POST", provider_address.rstrip("/") + self.path, headers=headers, content=body
+                        ) as response,
+                    ):
+                        record["status"] = response.status_code
+                        self.send_response(response.status_code)
+                        self.send_header("Content-Type", response.headers.get("content-type", "text/plain"))
+                        self.send_header("Connection", "close")
+                        self.end_headers()
+                        for line in response.iter_lines():
+                            if line.startswith("data:"):
+                                event = json.loads(line[5:])
+                                record.update(event.get("message", {}).get("usage", {}))
+                                record.update(event.get("usage") or {})
+                                if event.get("type") == "message_stop":
+                                    forwarder.usage.append(record)
+                            self.wfile.write(line.encode() + b"\n")
+                            self.wfile.flush()
+                except (httpx.HTTPError, OSError) as error:
+                    record["error"] = type(error).__name__
+                finally:
+                    # An answer that broke off, or an error of the provider, has no message_stop.
+                    if not any(one is record for one in forwarder.usage):
+                        forwarder.usage.append(record)
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
@@ -1634,26 +2121,49 @@ def only_the_note_tool(request: Any, invocation: Any) -> Any:
     return PermissionDecisionReject(feedback="This is not allowed.")
 
 
-async def ask(t: Trial, forwarder: Forwarder, session: Any, question: str) -> dict[str, Any]:
+async def ask(t: Trial, forwarder: Forwarder, session: Any, question: str, answers: list[Any]) -> None:
+    """Asks one question. Its record is in the list before the question is sent."""
+    record: dict[str, Any] = {"question": question}
+    answers.append(record)
     first = len(forwarder.usage)
     started = time.monotonic()
-    events = [event for _, event in await t.send(session, question)]
-    return {
-        "question": question,
-        "seconds": round(time.monotonic() - started, 2),
-        "calls": [plain(e.data.arguments) for e in events if e.type.value == "tool.execution_start"],
-        "answer": [e.data.content for e in events if e.type.value == "assistant.message"],
-        "errors": [plain(e.data) for e in events if e.type.value == "session.error"],
-        "usage_by_the_provider": forwarder.usage[first:],
-        "usage_by_the_sdk": [
-            {k: plain(e.data).get(k) for k in ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens")}
-            for e in events
-            if e.type.value == "assistant.usage"
-        ],
-    }
+    events: list[Any] = []
+    try:
+        events = [event for _, event in await t.send(session, question)]
+    except Exception as error:
+        record["error"] = f"{type(error).__name__}: {error}"
+    record["seconds"] = round(time.monotonic() - started, 2)
+    # One record belongs to each request.
+    give_up = time.monotonic() + LONGEST_WAIT_FOR_A_RECORD_SECONDS
+    while len(forwarder.usage) < forwarder.requests and time.monotonic() < give_up:
+        await asyncio.sleep(0.05)
+    record["requests_without_a_record"] = forwarder.requests - len(forwarder.usage)
+    record["usage_by_the_provider"] = forwarder.usage[first:]
+    record["calls"] = [plain(e.data.arguments) for e in events if e.type.value == "tool.execution_start"]
+    record["answer"] = [e.data.content for e in events if e.type.value == "assistant.message"]
+    record["errors"] = [plain(e.data) for e in events if e.type.value == "session.error"]
+    record["usage_by_the_sdk"] = [
+        {k: plain(e.data).get(k) for k in ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens")}
+        for e in events
+        if e.type.value == "assistant.usage"
+    ]
+
+
+async def one_conversation(
+    t: Trial, forwarder: Forwarder, options: dict[str, Any], questions: list[str], answers: list[Any]
+) -> None:
+    """Asks the questions in one conversation. An error ends this conversation and not the run."""
+    try:
+        session = await t.new_session(options)
+        for question in questions:
+            await ask(t, forwarder, session, question, answers)
+        await session.disconnect()
+    except Exception as error:
+        answers.append({"questions": questions, "error_of_the_conversation": f"{type(error).__name__}: {error}"})
 
 
 async def main() -> None:
+    print_the_estimate()
     if sys.argv[1:] != ["--the-owner-agreed"]:
         raise SystemExit("This sends requests to the real model. Start it only with --the-owner-agreed.")
     settings = Settings()
@@ -1662,7 +2172,6 @@ async def main() -> None:
     key = settings.model_api_key.get_secret_value()
     print(f"Model: {settings.model_name}")
     print(f"Address: {settings.model_provider_address}")
-    print(f"Requests: {EXPECTED_REQUESTS} are expected, and never more than {HIGHEST_NUMBER_OF_REQUESTS}.")
 
     recorder = ProxyRecorder()
     # Takes the key out of the environment, before the runtime starts.
@@ -1696,27 +2205,27 @@ async def main() -> None:
 
     await client.start()
     try:
-        answers = []
+        # The lists are in t.seen from the start, so the file holds every answer that came.
         for kind, question in QUESTIONS:
-            session = await t.new_session(options(SYSTEM_PROMPT))
-            answers.append({"kind": kind, **await ask(t, forwarder, session, question)})
-            await session.disconnect()
-        t.seen["questions"] = answers
+            answers = t.seen.setdefault(kind, [])
+            await one_conversation(t, forwarder, options(SYSTEM_PROMPT), [question], answers)
 
         # Two messages of one conversation with a long start: the second can read the cache.
-        session = await t.new_session(options(LONG_SYSTEM_PROMPT))
-        t.seen["cache"] = [
-            await ask(t, forwarder, session, "Say good morning in French."),
-            await ask(t, forwarder, session, "And in Spanish?"),
-        ]
-        await session.disconnect()
+        await one_conversation(
+            t,
+            forwarder,
+            options(LONG_SYSTEM_PROMPT),
+            ["Say good morning in French.", "And in Spanish?"],
+            t.seen.setdefault("cache", []),
+        )
     finally:
-        await client.stop()
-        forwarder.stop()
-        recorder.stop()
+        # The file comes first, so that an error while stopping loses nothing.
         t.seen["requests_sent"] = min(forwarder.requests, HIGHEST_NUMBER_OF_REQUESTS)
         t.seen["requests_to_other_addresses"] = recorder.requests
         t.write()
+        await client.stop()
+        forwarder.stop()
+        recorder.stop()
         with_key = [f for f in TRIAL.rglob("*") if f.is_file() and key.encode() in f.read_bytes()]
         print("Files of the trial that hold the key:", with_key or "none")
 
