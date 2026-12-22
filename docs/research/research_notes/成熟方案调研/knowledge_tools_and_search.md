@@ -64,7 +64,7 @@ Covered by the earlier note. One addition: the SDK's own docs list the feature "
 ### 1.4 Turn and cost limits
 
 - Main-branch docs (`docs/features/session-limits.md`, READ): `max_tool_turns` caps model turns per request and emits `session.error` with `errorType: "max_tool_turns"`; `maxAiCredits` is a soft cap on credit use; "Usage is checked after model calls return".
-- In the installed 2.0.1 package, Grep for `maxToolTurns` and `max_tool_turns` found nothing in `client.py`, `session.py` and `_generated/rpc.py` (SOURCE). The SDK CHANGELOG (READ) names `sessionLimits` with `maxAiCredits` from 2026-07-01 and does not name `maxToolTurns`. A web search found nothing on it. So: documented on the main branch, absent from 2.0.1, version that added it unknown.
+- In the installed 2.0.1 package, Grep for `maxToolTurns` and `max_tool_turns` found nothing in `client.py`, `session.py` and `_generated/rpc.py` (SOURCE). The SDK CHANGELOG (READ) names `sessionLimits` with `maxAiCredits` from 2026-07-01 and does not name `maxToolTurns`. A web search found nothing on it. So: documented on the main branch, absent from 2.0.1, version that added it unknown. Corrected on 2026-12-22: version 2.0.4 added it, see main point 10.
 
 ### 1.5 Examples, cookbook, projects that use the SDK
 
