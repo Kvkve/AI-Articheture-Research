@@ -1016,7 +1016,7 @@ The tasks:
     - The check for hand-made parts read the change two times. The session did not know the agent `reuse-checker` by its name, so a general agent on Opus followed the file of its definition, as for the plan.
       - The first check found no hand-made part in the product, and each version, pin and license file right. It named the listener as a borderline part: see the owner's choice above. It found three statements in `docs/sources.md` that were not exact, on the prefixes that `rehype-harden` refuses and on which plugin sets the new tab. All were corrected.
       - The second check found nothing to rework. It found two more statements firmer than shown: that the lookup header stops a lookup, where it only asks the browser; and that the package always lets an address with no host through, where its own check refuses some. Both were corrected. It also asked for the comparison above, which was missing.
-    - The checks on GitHub: see the pull request.
+    - The checks on GitHub passed at the first try on the draft of the pull request, at the commit that holds all the code of the task: both jobs, with the build of the page and the three browser tests. The commits after it changed records and three lines of one test; their runs are on the pull request.
   - Known limits. They are accepted and are not fixed:
     - A link still needs only one click. The policy cannot stop a click on a link, and text of the conversation in the address of a link leaves when the user clicks. The page shows the host, and that is all.
     - `mailto:` links, the three chat kinds and most addresses with no host stay links, with no host shown: the owner's choice above. `rehype-sanitize` could narrow this later.
