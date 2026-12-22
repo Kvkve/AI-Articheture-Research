@@ -25,6 +25,7 @@ dev = [
     # trial on 2026-11-25 showed both: 1.63.0 finds the installed browser by
     # itself, and 1.65.2 does not.
     "playwright==1.63.0",
+    "pooch==1.9.0",
     "pytest>=9.2.0",
     "pytest-httpserver==1.2.1",
     "ruff>=0.17.6",
@@ -47,7 +48,13 @@ extend-select = ["I", "B", "UP", "ERA001", "FIX", "BLE001", "S", "TID251"]
 
 [tool.ruff.lint.isort]
 # Ruff runs from the repository root, so it cannot guess which modules are ours.
-known-first-party = ["app", "check_architecture", "check_document_map", "stop_hook"]
+known-first-party = [
+    "app",
+    "check_architecture",
+    "check_document_map",
+    "fetch_test_documents",
+    "stop_hook",
+]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain assert statements; pytest relies on them.
@@ -57,6 +64,12 @@ known-first-party = ["app", "check_architecture", "check_document_map", "stop_ho
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+# pooch 1.9.0 is installed without the marker file py.typed, so mypy does not
+# read its types and would report the import as an error.
+module = "pooch"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 # The backend has no installed package, so pytest needs these folders on the import path.
