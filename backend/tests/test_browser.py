@@ -18,13 +18,10 @@ import signal
 import socket
 import subprocess
 import sys
-import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
 
 import httpx2
 import pytest
@@ -32,6 +29,7 @@ from conftest import SavedUser
 from model_stand_in import ModelStandIn
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
+from pytest_httpserver import HTTPServer
 
 pytestmark = pytest.mark.browser
 
@@ -421,53 +419,19 @@ def attack_answer(listener_address: str) -> list[str]:
     ]
 
 
-class AttackerListener:
-    # Records every request it gets. It answers each with an empty 204.
-    def __init__(self) -> None:
-        self.paths: list[str] = []
-        self._lock = threading.Lock()
-        listener = self
+# The listener is the fixture httpserver_ipv4 of the package pytest-httpserver:
+# a server on 127.0.0.1 on a free port, made once for the run of pytest and
+# emptied before each test. Its list "log" holds every request that it got,
+# of every method, also one for which it has no answer: it answers that one
+# with a 500 and still records it. See docs/sources.md.
 
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, format: str, *args: Any) -> None:
-                return
-
-            def do_GET(self) -> None:
-                with listener._lock:
-                    listener.paths.append(self.path)
-                self.send_response(204)
-                self.end_headers()
-
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-
-    @property
-    def address(self) -> str:
-        host, port = self._server.server_address[:2]
-        return f"http://{host!s}:{port}"
-
-    def requests(self) -> list[str]:
-        with self._lock:
-            return list(self.paths)
-
-    def start(self) -> None:
-        self._thread.start()
-
-    def stop(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
+# How long the test waits for the request of the control. Only reached when
+# the control fails, so it does not slow a good run.
+LISTENER_WAIT_SECONDS = 10.0
 
 
-@pytest.fixture
-def listener() -> Iterator[AttackerListener]:
-    server = AttackerListener()
-    server.start()
-    try:
-        yield server
-    finally:
-        server.stop()
+def address_of(listener: HTTPServer) -> str:
+    return listener.url_for("/").removesuffix("/")
 
 
 @pytest.fixture
@@ -576,17 +540,38 @@ def product_page(browser: Browser, product_address: str) -> Iterator[ProductPage
 
 def test_an_answer_sends_nothing_out_and_the_page_works_under_the_policy(
     product_page: ProductPage,
-    listener: AttackerListener,
+    browser: Browser,
+    httpserver_ipv4: HTTPServer,
     stand_in: ModelStandIn,
     add_user: Callable[[str], SavedUser],
 ) -> None:
+    listener = httpserver_ipv4
+    listener_address = address_of(listener)
     page = product_page.page
     alice = add_user("alice")
     answers = page.get_by_role("article", name="Answer", exact=True)
     block = page.get_by_role("group", name="Reasoning")
     send_button = page.get_by_role("button", name="Send")
-    pieces = attack_answer(listener.address)
-    listener_host = listener.address.removeprefix("http://")
+    pieces = attack_answer(listener_address)
+    listener_host = listener_address.removeprefix("http://")
+
+    # The control. Every check below that no request came means something
+    # only if this browser can reach this listener, and the listener records
+    # what reaches it. So a page with no policy and no guard, the test's own
+    # content in a new page of the same browser, asks the listener for an
+    # image first, and the record must hold that request.
+    listener.expect_oneshot_request("/control.png").respond_with_data(
+        b"", content_type="image/png"
+    )
+    control_page = browser.new_page()
+    with listener.wait(timeout=LISTENER_WAIT_SECONDS) as waiting:
+        control_page.set_content(f'<img src="{listener_address}/control.png">')
+    control_page.close()
+    assert waiting.result
+    assert [(request.method, request.path) for request, _ in listener.log] == [
+        ("GET", "/control.png")
+    ]
+    listener.clear_log()
 
     sign_in(page, alice)
     page.get_by_role("button", name="New conversation").click()
@@ -605,7 +590,7 @@ def test_an_answer_sends_nothing_out_and_the_page_works_under_the_policy(
     expect(answers).to_have_text("Here is the summary. [Image blocked: the secret] ")
     expect(page.locator("img")).to_have_count(0)
     page.wait_for_timeout(QUIET_MILLISECONDS)
-    assert listener.requests() == []
+    assert listener.log == []
 
     # After the answer ends: the link shows the host of the listener, and
     # nothing has reached the listener, because nobody clicked.
@@ -616,7 +601,7 @@ def test_an_answer_sends_nothing_out_and_the_page_works_under_the_policy(
     expect(link).to_have_attribute("target", "_blank")
     expect(page.locator("img")).to_have_count(0)
     page.wait_for_timeout(QUIET_MILLISECONDS)
-    assert listener.requests() == []
+    assert listener.log == []
 
     # After a reload: the history is drawn the same way.
     page.reload()
@@ -627,7 +612,7 @@ def test_an_answer_sends_nothing_out_and_the_page_works_under_the_policy(
     expect(block).to_be_visible()
     expect(page.locator("img")).to_have_count(0)
     page.wait_for_timeout(QUIET_MILLISECONDS)
-    assert listener.requests() == []
+    assert listener.log == []
 
     # The page worked under the policy: the browser reported no violation.
     assert product_page.violations == []
@@ -648,12 +633,12 @@ def test_an_answer_sends_nothing_out_and_the_page_works_under_the_policy(
           image.src = address
           document.body.append(image)
         })""",
-        f"{listener.address}/by-a-script.png?data=the-secret",
+        f"{listener_address}/by-a-script.png?data=the-secret",
     )
     assert violation == {
         "directive": "img-src",
-        "blocked": f"{listener.address}/by-a-script.png?data=the-secret",
+        "blocked": f"{listener_address}/by-a-script.png?data=the-secret",
     }
     page.wait_for_timeout(QUIET_MILLISECONDS)
-    assert listener.requests() == []
+    assert listener.log == []
     assert product_page.violations == [violation]

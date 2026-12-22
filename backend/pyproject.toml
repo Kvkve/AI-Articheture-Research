@@ -26,6 +26,7 @@ dev = [
     # itself, and 1.65.2 does not.
     "playwright==1.63.0",
     "pytest>=9.2.0",
+    "pytest-httpserver==1.2.1",
     "ruff>=0.17.6",
 ]
 
