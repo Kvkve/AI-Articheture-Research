@@ -17,7 +17,11 @@ from contextlib import asynccontextmanager
 from typing import cast
 
 from secure import ContentSecurityPolicy, Preset, Secure
-from secure.headers import CacheControl, CrossOriginEmbedderPolicy
+from secure.headers import (
+    CacheControl,
+    CrossOriginEmbedderPolicy,
+    XDnsPrefetchControl,
+)
 from secure.middleware import SecureASGIMiddleware
 from starlette.applications import Starlette
 from starlette.routing import Mount
@@ -63,12 +67,21 @@ def security_headers() -> Secure:
     # Cross-Origin-Embedder-Policy. Its own policy is replaced by the one
     # above. The rest stays as the set gives it, for example
     # Referrer-Policy: no-referrer. See docs/sources.md.
+    #
+    # One header is added, X-DNS-Prefetch-Control: off, as the set BASIC of
+    # the package has it. A browser may look up the host name of a link on
+    # the page before any click. An answer could hold a link whose host name
+    # carries text of the conversation, and the name server of an attacker
+    # would see the lookup. "off" is for a page whose links its owner does
+    # not control. No test of the project can see a lookup of a name: the
+    # tests show only that the header is sent.
     headers = Secure.from_preset(Preset.STRICT)
-    headers.headers_list = [
+    kept = [
         CONTENT_SECURITY_POLICY if isinstance(header, ContentSecurityPolicy) else header
         for header in headers.headers_list
         if not isinstance(header, CacheControl | CrossOriginEmbedderPolicy)
     ]
+    headers.headers_list = [*kept, XDnsPrefetchControl().disable()]
     return headers
 
 

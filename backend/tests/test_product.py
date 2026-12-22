@@ -185,6 +185,8 @@ SECURITY_HEADERS = {
     "server": "",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
+    # Added to the strict set: see security_headers in backend/app/product.py.
+    "x-dns-prefetch-control": "off",
 }
 
 

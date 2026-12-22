@@ -474,6 +474,8 @@ def listener() -> Iterator[AttackerListener]:
 def product_address(model_key: str, tmp_path: Path) -> Iterator[str]:
     # The same command as the container, with the page that the build
     # command of the frontend made. scripts/check.sh builds it first.
+    # --no-server-header as in the CMD of the Dockerfile: without it uvicorn
+    # adds its own "Server: uvicorn" next to the empty one of the product.
     if not (BUILT_PAGE_FOLDER / "index.html").is_file():
         pytest.fail(
             f"{BUILT_PAGE_FOLDER} holds no built page. Run: npm run build in frontend/"
@@ -487,6 +489,7 @@ def product_address(model_key: str, tmp_path: Path) -> Iterator[str]:
             "uvicorn",
             "--factory",
             "app.product:create_product",
+            "--no-server-header",
             "--host",
             "127.0.0.1",
             "--port",
@@ -548,6 +551,15 @@ def product_page(browser: Browser, product_address: str) -> Iterator[ProductPage
         # The page itself came with the policy, so the browser enforces it.
         assert response is not None
         assert "content-security-policy" in response.headers
+        # Under real uvicorn, which adds headers of its own: exactly one
+        # Server header, the empty one of the product. Every value is read,
+        # not one merged text.
+        server_headers = [
+            header["value"]
+            for header in response.headers_array()
+            if header["name"].lower() == "server"
+        ]
+        assert server_headers == [""]
         yield ProductPage(new_page, violations)
     finally:
         try:

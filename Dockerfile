@@ -122,4 +122,8 @@ USER product
 ENV COPILOT_SKIP_CLI_DOWNLOAD=1
 
 EXPOSE 8000
-CMD ["uvicorn", "--factory", "app.product:create_product"]
+# --no-server-header: uvicorn would put its own "Server: uvicorn" in front of
+# the headers of the product, next to the empty Server header that
+# backend/app/product.py sends, so the response would name the server.
+# backend/tests/test_container_versions.py checks that the flag is here.
+CMD ["uvicorn", "--factory", "app.product:create_product", "--no-server-header"]

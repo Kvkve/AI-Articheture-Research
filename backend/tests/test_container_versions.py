@@ -6,6 +6,9 @@
 #
 # The Dockerfile also names a version of uv. No other file of the repository
 # names one, so there is nothing to compare it with.
+#
+# The last test checks one flag of the command that starts the container,
+# for the same reason: the image must run as the browser test ran.
 import re
 from pathlib import Path
 
@@ -47,3 +50,15 @@ def test_python_version_matches_python_version_file() -> None:
         f"The Dockerfile names Python {in_dockerfile}, but {PYTHON_VERSION_FILE} "
         f"names {in_file}. Make {DOCKERFILE} and {PYTHON_VERSION_FILE} the same."
     )
+
+
+def test_the_container_starts_uvicorn_without_its_server_header() -> None:
+    # The browser test of the product starts uvicorn with this flag, and shows
+    # that the page then carries one Server header, the empty one of the
+    # product. This keeps the container the same as that test.
+    command = re.search(r"^CMD\s+(.+)$", DOCKERFILE.read_text(), flags=re.MULTILINE)
+    if command is None:
+        pytest.fail(f"Found no CMD line in {DOCKERFILE}.")
+
+    assert "app.product:create_product" in command.group(1)
+    assert '"--no-server-header"' in command.group(1)
