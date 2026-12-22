@@ -22,7 +22,7 @@ Access date of every web page and search: 2026-12-21 (US Eastern Time). Nothing 
 7. Of the retrieval frameworks, none gives "search and read as one unit" that fits the SDK without glue. They give a retriever. You wrap it in `define_tool` or put it behind MCP. Onyx and RAGFlow are whole products (4 CPU and 16 GB RAM or more) and fit as a comparison baseline, not as a part inside one container.
 8. The test set ships a ready-made grader. EnterpriseRAG-Bench (MIT) has `answer_evaluation/` with an LLM judge for correctness, a fact-by-fact completeness score, document recall and a count of wrong extra documents. It takes a file with `question_id`, `answer`, `document_ids`. It runs on OpenAI or Anthropic keys. This answers the owner's question "is there a ready-made way to score?" and replaces the hand-made scoring command of task 5 (README read; the judge model, human agreement numbers and cost are not published in what I read).
 9. SAG2 has a paper (arXiv 2610.22588, submitted 2026-10-15, revised 2026-11-10) and a reproduction repository for its benchmark (`Zleap-AI/SAG-Benchmark`, MIT, 284 stars, 4 commits). Its default decision model is a hosted, closed-weight service. The authors say open-weight models need "more hardware and engineering". It is not a part to adopt. Keep it as a later comparison only.
-10. The SDK has a limit on model turns for each request (`max_tool_turns`) in its main-branch documentation, but I found no trace of it in the installed 2.0.1 package. For task 4, count calls in the project's own tool wrapper or in the hook `on_pre_tool_use`, or wait for a version move.
+10. The SDK has a limit on model turns for each request (`max_tool_turns`) in its main-branch documentation, but I found no trace of it in the installed 2.0.1 package. For task 4, count calls in the project's own tool wrapper or in the hook `on_pre_tool_use`, or wait for a version move. Corrected by the main agent on 2026-12-22: the limit is released. Version 2.0.4 of 2026-11-27 is the first that has it, and the newest, 2.0.16 of 2026-12-18, has it too (read in `python/copilot/session.py` at the tags `v2.0.3`, `v2.0.4` and `v2.0.16`, and in the list of versions on PyPI). Nobody in the project has tried it.
 
 ---
 
@@ -64,7 +64,7 @@ Covered by the earlier note. One addition: the SDK's own docs list the feature "
 ### 1.4 Turn and cost limits
 
 - Main-branch docs (`docs/features/session-limits.md`, READ): `max_tool_turns` caps model turns per request and emits `session.error` with `errorType: "max_tool_turns"`; `maxAiCredits` is a soft cap on credit use; "Usage is checked after model calls return".
-- In the installed 2.0.1 package, Grep for `maxToolTurns` and `max_tool_turns` found nothing in `client.py`, `session.py` and `_generated/rpc.py` (SOURCE). The SDK CHANGELOG (READ) names `sessionLimits` with `maxAiCredits` from 2026-07-01 and does not name `maxToolTurns`. A web search found nothing on it. So: documented on the main branch, absent from 2.0.1, version that added it unknown.
+- In the installed 2.0.1 package, Grep for `maxToolTurns` and `max_tool_turns` found nothing in `client.py`, `session.py` and `_generated/rpc.py` (SOURCE). The SDK CHANGELOG (READ) names `sessionLimits` with `maxAiCredits` from 2026-07-01 and does not name `maxToolTurns`. A web search found nothing on it. So: documented on the main branch, absent from 2.0.1, version that added it unknown. Corrected on 2026-12-22: version 2.0.4 added it, see main point 10.
 
 ### 1.5 Examples, cookbook, projects that use the SDK
 
@@ -228,7 +228,7 @@ Other ready-made graders (Ragas, DeepEval, promptfoo, Inspect, and similar) were
 ### Task 4: the agent module carries tools
 
 - Direct, from the SDK: tool definition and schema (`define_tool`), the allowlist (`ToolSet`), permission handler or `skip_permission`, the hook `on_pre_tool_use` (can deny and sees the arguments and the session id), `idempotent=True` for read tools, `LargeToolOutputConfig` (switch off, or set a size), usage and tool events for the report.
-- Not in 2.0.1: a cap on tool calls per answer (`max_tool_turns` is on the main branch only). So the project counts calls itself (a counter in its tool wrapper or in the hook) or waits for a version move.
+- Not in 2.0.1: a cap on tool calls per answer (`max_tool_turns` is on the main branch only; this was wrong, see the correction under main point 10: versions 2.0.4 and later have it). So the project counts calls itself (a counter in its tool wrapper or in the hook) or waits for a version move.
 - Own code, small: the neutral tool type that keeps SDK types inside `agent.py` (the project's rule, not an SDK feature); the cut of a result with a marker for the model (the SDK's large-output rule writes a file that the model cannot open in this mode); the translation of events to the project's report types; the model stand-in that plans a tool call. I did not research a ready-made fake of a model provider. Section 11 lists it.
 
 ### Task 6: first knowledge source, `search` and `read_document`
@@ -303,7 +303,7 @@ Most important first.
 
 1. Whether `view`, `grep` and `glob` can be confined to one folder in the mode "empty" in SDK 2.0.1. No source answers it. I found the pieces (allowlist, read requests with a path, sandbox types) and nothing that shows how the runtime uses them for these tools.
 2. Whether an MCP server (stdio child process or remote) works with the in-process runtime in the mode "empty", and which exact allowlist form works. Nothing tried. No official example uses the mode "empty" with MCP.
-3. Which release added `max_tool_turns`, and whether it is in any 2.0.x build.
+3. Which release added `max_tool_turns`, and whether it is in any 2.0.x build. Answered on 2026-12-22: version 2.0.4 of 2026-11-27.
 4. Published index build time and size for SQLite FTS5 on 500,000 documents, and for `tantivy` (only an anecdote about Wikipedia) and `bm25s`. The numbers in this note are from other papers or from the maker. The project must measure them.
 5. Details of `tantivy-py` I did not confirm: writer and commit steps, filtering calls, tokenizer list. The tutorial pages did not load through the tool.
 6. Whether `bm25s` can filter by a mask. A third-party snippet says so. Not verified.
