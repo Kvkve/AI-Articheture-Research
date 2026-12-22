@@ -2,7 +2,7 @@
   "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
   "name": "enterpriserag-bench",
   "title": "EnterpriseRAG-Bench: the files that this project uses for its tests",
-  "version": "v1.0.0",
+  "version": "1.0.0",
   "homepage": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench",
   "licenses": [
     {
@@ -13,7 +13,8 @@
   "sources": [
     {
       "title": "EnterpriseRAG-Bench, release v1.0.0",
-      "path": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/tag/v1.0.0"
+      "path": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/tag/v1.0.0",
+      "version": "v1.0.0"
     }
   ],
   "resources": [

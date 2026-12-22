@@ -11,6 +11,7 @@ pooch is in the environment of the backend, so run this from the repository root
 
 import argparse
 import json
+import shutil
 import sys
 from collections.abc import Sequence
 from functools import partial
@@ -58,6 +59,12 @@ def check_and_unpack(
             f"above the limit of {max_unpacked_bytes}"
         )
 
+    # pooch.Unzip looks only at the names in its folder. Without this, texts of an
+    # older archive or a file that was cut off would stay there unnoticed. Unzip
+    # with no argument uses the path of the archive with ".unzip" at the end.
+    unpacked_folder = Path(file_path + ".unzip")
+    if unpacked_folder.exists():
+        shutil.rmtree(unpacked_folder)
     pooch.Unzip()(file_path, action, pooch_object)
     return f"{report}, {unpacked_bytes} bytes unpacked, {len(entries)} entries"
 
@@ -90,20 +97,30 @@ def main(arguments: Sequence[str] | None = None) -> int:
     for resource in package["resources"]:
         address = resource["path"]
         file_name = PurePosixPath(urlsplit(address).path).name
+        known_hash = resource.get("hash")
+        expected_bytes = resource.get("bytes")
         try:
+            # pooch checks nothing when the hash is None, and it takes weaker
+            # algorithms than SHA-256 too.
+            if not isinstance(known_hash, str) or not known_hash.startswith("sha256:"):
+                raise ValueError('the list gives no hash that starts with "sha256:"')
+            if not isinstance(expected_bytes, int) or expected_bytes < 0:
+                raise ValueError("the list gives no whole number of bytes")
             report = pooch.retrieve(
                 address,
-                known_hash=resource["hash"],
+                known_hash=known_hash,
                 fname=file_name,
                 path=options.target,
                 processor=partial(
                     check_and_unpack,
-                    expected_bytes=resource["bytes"],
+                    expected_bytes=expected_bytes,
                     max_unpacked_bytes=options.max_unpacked_bytes,
                 ),
             )
-        # A wrong checksum, size or unpacked size is a ValueError. A failed
-        # download is an OSError, because the errors of requests are.
+        # A bad entry of the list and a wrong checksum, size or unpacked size are
+        # a ValueError. A failed download is an OSError, because the errors of
+        # requests are. Any other error is not expected here, so it ends the
+        # command with Python's own error text and does not hide a fault.
         except (ValueError, OSError, BadZipFile) as error:
             print(f"Stopped at {file_name}: {error}", file=sys.stderr)
             return 1

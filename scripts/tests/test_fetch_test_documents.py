@@ -49,6 +49,14 @@ def requested_paths(server: HTTPServer) -> list[str]:
     return [request.path for request, _ in server.log]
 
 
+def unpacked_texts(folder: Path) -> dict[str, str]:
+    return {
+        path.relative_to(folder).as_posix(): path.read_text()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+
+
 def test_first_run_downloads_and_unpacks(
     tmp_path: Path, httpserver_ipv4: HTTPServer, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -89,6 +97,74 @@ def test_second_run_sends_no_request(
         "questions.jsonl: already there",
         f"pages.zip: already there, {PAGES_BYTES} bytes unpacked, 2 entries",
     ]
+
+
+def test_newer_archive_replaces_everything_from_the_older_one(
+    tmp_path: Path, httpserver_ipv4: HTTPServer
+) -> None:
+    older = serve(httpserver_ipv4, "pages.zip", make_archive(tmp_path, PAGES))
+    assert run_command(tmp_path, [older]) == 0
+    httpserver_ipv4.clear_all_handlers()
+    newer_pages = {"second.md": "The second one, written again."}
+    newer = serve(httpserver_ipv4, "pages.zip", make_archive(tmp_path, newer_pages))
+
+    assert run_command(tmp_path, [newer]) == 0
+
+    assert unpacked_texts(tmp_path / "downloaded" / "pages.zip.unzip") == newer_pages
+
+
+def test_run_after_a_stop_unpacks_the_newer_archive(
+    tmp_path: Path, httpserver_ipv4: HTTPServer
+) -> None:
+    older = serve(httpserver_ipv4, "pages.zip", make_archive(tmp_path, PAGES))
+    assert run_command(tmp_path, [older]) == 0
+    httpserver_ipv4.clear_all_handlers()
+    # The same names as before, so that only the texts tell the two apart.
+    newer_pages = {name: text + " Written again." for name, text in PAGES.items()}
+    newer = serve(httpserver_ipv4, "pages.zip", make_archive(tmp_path, newer_pages))
+    assert run_command(tmp_path, [newer], "--max-unpacked-bytes", "1") != 0
+
+    assert run_command(tmp_path, [newer]) == 0
+
+    assert unpacked_texts(tmp_path / "downloaded" / "pages.zip.unzip") == newer_pages
+
+
+def test_next_run_restores_a_damaged_unpacked_file(
+    tmp_path: Path, httpserver_ipv4: HTTPServer
+) -> None:
+    resource = serve(httpserver_ipv4, "pages.zip", make_archive(tmp_path, PAGES))
+    assert run_command(tmp_path, [resource]) == 0
+    unpacked_folder = tmp_path / "downloaded" / "pages.zip.unzip"
+    (unpacked_folder / "second.md").write_text("")
+
+    assert run_command(tmp_path, [resource]) == 0
+
+    assert unpacked_texts(unpacked_folder) == PAGES
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("hash", None),
+        # The right MD5 checksum, so that only the kind of the hash is wrong.
+        ("hash", "md5:" + hashlib.md5(QUESTIONS, usedforsecurity=False).hexdigest()),
+        ("bytes", str(len(QUESTIONS))),
+    ],
+)
+def test_entry_without_a_usable_hash_or_size_stops_before_any_request(
+    tmp_path: Path,
+    httpserver_ipv4: HTTPServer,
+    capsys: pytest.CaptureFixture[str],
+    field: str,
+    value: str | None,
+) -> None:
+    resource = serve(httpserver_ipv4, "questions.jsonl", QUESTIONS)
+    resource[field] = value
+
+    assert run_command(tmp_path, [resource]) != 0
+
+    assert "Stopped at questions.jsonl: the list gives no" in capsys.readouterr().err
+    assert requested_paths(httpserver_ipv4) == []
 
 
 def test_wrong_checksum_stops_the_command(
@@ -216,5 +292,6 @@ def test_list_in_the_repository_is_well_formed() -> None:
         assert resource["bytes"] > 0
         assert re.fullmatch(r"sha256:[0-9a-f]{64}", resource["hash"])
         assert resource["path"].startswith("https://")
+        assert resource["path"].rsplit("/", 1)[-1] == resource["name"]
     names = [resource["name"] for resource in resources]
     assert len(set(names)) == len(names)
