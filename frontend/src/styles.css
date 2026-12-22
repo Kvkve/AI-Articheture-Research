@@ -218,3 +218,19 @@ textarea:read-only {
   flex: 1;
   resize: vertical;
 }
+
+/* The marks that rehype-harden puts in place of an image or a link of an
+   answer that it blocked, and the host that the page shows next to a link. */
+.blocked-image {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  background: #eaeef2;
+  color: #57606a;
+  font-size: 0.9rem;
+}
+
+.blocked-link,
+.link-host {
+  color: #57606a;
+}

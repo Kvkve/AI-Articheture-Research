@@ -35,18 +35,43 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await agent.stop()
 
 
-app = FastAPI(title="AI Agent Platform", lifespan=lifespan)
-# An error of the agent module that an endpoint lets rise becomes an answer
-# with a status code here.
-add_agent_error_handlers(app)
-
-# Open endpoints: /health and the sign-in endpoint. FastAPI also adds the
-# pages of the generated API documentation, which are open too.
-app.include_router(login.router)
-# Every endpoint on this router needs a token.
-app.include_router(protected.router)
+# The title that the generated API documentation shows.
+API_TITLE = "AI Agent Platform"
 
 
-@app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+def create_api(*, with_documentation: bool) -> FastAPI:
+    # Two copies of the same API. The one at import, below, runs alone in
+    # development and keeps the pages of the generated API documentation.
+    # backend/app/product.py makes the other, without them, for the
+    # container: those pages are open with no sign-in, and they load their
+    # scripts from another address, which the policy of the product forbids.
+    # The three None values follow the guide "Conditional OpenAPI" of
+    # FastAPI. See docs/sources.md.
+    if with_documentation:
+        api = FastAPI(title=API_TITLE, lifespan=lifespan)
+    else:
+        api = FastAPI(
+            title=API_TITLE,
+            lifespan=lifespan,
+            openapi_url=None,
+            docs_url=None,
+            redoc_url=None,
+        )
+    # An error of the agent module that an endpoint lets rise becomes an
+    # answer with a status code here.
+    add_agent_error_handlers(api)
+
+    # Open endpoints: /health and the sign-in endpoint. With the
+    # documentation, FastAPI also adds its pages, which are open too.
+    api.include_router(login.router)
+    # Every endpoint on this router needs a token.
+    api.include_router(protected.router)
+    api.add_api_route("/health", health, methods=["GET"])
+    return api
+
+
+app = create_api(with_documentation=True)

@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
     "python-multipart>=0.0.34",
+    "secure==2.0.2",
     "uvicorn>=0.54.0",
 ]
 
@@ -25,6 +26,7 @@ dev = [
     # itself, and 1.65.2 does not.
     "playwright==1.63.0",
     "pytest>=9.2.0",
+    "pytest-httpserver==1.2.1",
     "ruff>=0.17.6",
 ]
 
