@@ -1,6 +1,6 @@
 # Named sets of test documents: how to list them, how to lay one out, and how benchmarks treat change
 
-Research note, written on 2026-12-23 by a `researcher` subagent on Sonnet, for the rest of step 3 of task 3 of the second milestone in `docs/tasks.md`. Access date for every link: 2026-12-23. The last section, "What the main agent checked", is the main agent's.
+Research note, written on 2026-12-23 by a `researcher` subagent on Sonnet, for the rest of step 3 of task 3 of the second milestone in `docs/tasks.md`. Access date for every link: 2026-12-23. The last two sections, "What the main agent checked" and "What the check for hand-made parts added", are not the researcher's.
 
 ## How to read the marks
 
@@ -245,3 +245,26 @@ Three notes on the text above.
 - The section "A point to settle before writing new versions" calls it the owner's choice whether a new version takes the place of the old file or stays next to it. The approved plan of task 7 in `docs/tasks.md` already runs both cases.
 - One candidate for the list is not in section A: one Data Package file for each set. It uses only fields of the standard. Each later set repeats the entry of every archive, with its size and its checksum, so two copies of one checksum can come apart. The plan in `docs/tasks.md` weighs it.
 - The brief of the researcher named the earlier research note of this task in a folder where it is not, so the researcher did not read `running_and_scoring_questions.md`. What that note compared for the download is in the record of task 3, which the researcher read.
+
+## What the check for hand-made parts added
+
+On 2026-12-23 a general agent on Opus, which followed the definition of `reuse-checker`, read the plan in `docs/tasks.md` and this note. It looked for candidates that sections A and B miss. Its marks: "read" means that it read the source text or the answer of an interface, "page" that a tool summarized the page for it. What the main agent checked itself is said in each point.
+
+For section A, the format of the list:
+
+- **RO-Crate.** Apache-2.0, 1.3.0 of 2026-06-22, 171 stars; the main agent read these three in GitHub's public interface. [Specification 1.2, data entities](https://github.com/ResearchObject/ro-crate/blob/main/docs/_specification/1.2/data-entities.md), read in part by the check; it did not read 1.3. A dataset with a local id can describe a set of files, and `hasPart` lists its parts. That a set can hold another set in this way is the inference of the check. It is JSON-LD and would take the place of the list. The check found no function that lays out such a set, and did not read the library.
+- **The index of the data of NLTK.** Apache-2.0, NLTK 3.10.4 of 2026-10-21, 14,788 stars; the main agent read these in GitHub's public interface. [Code](https://github.com/nltk/nltk/blob/develop/nltk/downloader.py) and [index](https://github.com/nltk/nltk_data/blob/gh-pages/index.xml). A collection names its members with `ref`, and a member is a package, which is a zip archive, or another collection. The main agent read this in `nltk/downloader.py` and in the index. By the check, the unpacking refuses an archive whose top folder is not named like the package. It is XML. A pattern to follow, and not a tool to use.
+- **The dependency groups of Python's packaging.** [Specification](https://packaging.python.org/en/latest/specifications/dependency-groups/), page. One named group includes another by its name. Its members must be requirements of packages, so it is a pattern only. The main agent did not read the page.
+- **BagIt.** [RFC 8493](https://www.rfc-editor.org/rfc/rfc8493.txt), read in part by the check. A list of files with checksums, and files to fetch, for one whole body of files. The check saw no named sets.
+- **A registry of `pooch` with `Pooch.fetch`.** [Page](https://www.fatiando.org/pooch/latest/multiple-files.html). A flat list of names and checksums, with no groups and no field for a size. It downloads again when a checksum is wrong, where the plan wants to stop.
+- **`datalad` and `git-annex`.** `datalad` MIT, 1.8.0 of 2026-11-03, 686 stars. [Command for archives](https://docs.datalad.org/en/stable/generated/man/datalad-add-archive-content.html), page; [views of git-annex](https://git-annex.branchable.com/tips/metadata_driven_views/), read in part. Views can choose files by a tag. The files must first be under `git-annex`, and the tags are in its own store.
+- **Kedro** (Apache-2.0, 1.9.0 of 2026-12-07, 11,092 stars; [page](https://docs.kedro.org/en/stable/catalog-data/partitioned_and_incremental_datasets/)) **and Intake** (BSD-2-Clause, 2.0.9 of 2026-03-09, 1,087 stars; [page](https://intake.readthedocs.io/en/latest/api2.html)). Their catalogs describe how to load data into a program. The check saw no laying out of a set in either.
+- **`frictionless`.** MIT, 5.21.0 of 2026-10-15, 866 stars. [Code](https://github.com/frictionlessdata/frictionless-py/blob/v5.21.0/frictionless/metadata/metadata.py), read in part. It keeps an unknown property and does not act on it. It brings about 20 packages.
+
+For section B, laying out a set:
+
+- **`vendir` of the Carvel project.** Apache-2.0, v0.47.0 of 2026-11-16, 420 stars; the main agent read these three in GitHub's public interface. [Specification](https://github.com/carvel-dev/carvel/blob/develop/site/content/vendir/docs/v0.47.x/vendir-spec.md) and [code](https://github.com/carvel-dev/vendir/tree/v0.47.0), read by the check. One file describes folders that are filled from addresses with a SHA-256 checksum; it unpacks zip files, and puts a folder new on each run. Against it: it refuses two sources with paths that overlap, it fetches from the network, each set would repeat every address and checksum, and it is a program in Go. The check saw no test for `..` in the code that unpacks a zip file, and did not try it.
+- **`unzip` and `bsdtar`.** Both are on the computer of the project. They only unpack, and they differ from system to system.
+- **`pooch.Unzip`, a correction to B3.** The choice of entries by the start of a name applies only when members are named. For a whole archive it calls `extractall`.
+
+The check did not search for criticism of these candidates. It said that its search was short, and that it is no proof that no published format has both sets that grow and a tool that lays them out.
