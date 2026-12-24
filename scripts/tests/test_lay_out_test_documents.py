@@ -5,9 +5,9 @@ from typing import Any
 from zipfile import ZipFile
 
 import pytest
-from lay_out_test_documents import archives_of_set, main, read_sets
 
 from fetch_test_documents import read_list
+from lay_out_test_documents import archives_of_set, main, read_sets
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -254,7 +254,7 @@ def test_unsafe_name_of_a_set_stops_and_touches_nothing(
 
     assert run_command(tmp_path, name) == 1
 
-    assert "small letters, digits and hyphens" in capsys.readouterr().err
+    assert "sets.0.name: String should match pattern" in capsys.readouterr().err
     assert sorted(tmp_path.rglob("*")) == before
 
 
@@ -267,7 +267,49 @@ def test_list_with_no_sets_stops(
 
     assert run_command(tmp_path, "base") == 1
 
-    assert 'the property "sets" is missing' in capsys.readouterr().err
+    assert "datapackage.json: sets: " in capsys.readouterr().err
+
+
+def test_resource_with_no_name_stops_with_one_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    resource = add_archive(tmp_path, "wiki.zip", WIKI)
+    del resource["name"]
+    write_list(tmp_path, [resource], [BASE_SET])
+
+    assert run_command(tmp_path, "base") == 1
+
+    message = capsys.readouterr().err
+    assert "datapackage.json: resources.0.name: " in message
+    assert len(message.splitlines()) == 1
+    assert not (tmp_path / "sets").exists()
+
+
+def test_list_file_that_holds_no_object_stops_with_one_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "datapackage.json").write_text("[]")
+
+    assert run_command(tmp_path, "base") == 1
+
+    message = capsys.readouterr().err
+    assert "datapackage.json: the top level: " in message
+    assert len(message.splitlines()) == 1
+    assert not (tmp_path / "sets").exists()
+
+
+def test_two_resources_with_one_name_stop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    resource = add_archive(tmp_path, "wiki.zip", WIKI)
+    other_resource = add_archive(tmp_path, "tickets.zip", TICKETS)
+    other_resource["name"] = "wiki.zip"
+    write_list(tmp_path, [resource, other_resource], [BASE_SET])
+
+    assert run_command(tmp_path, "base") == 1
+
+    assert 'two resources have the name "wiki.zip"' in capsys.readouterr().err
+    assert not (tmp_path / "sets").exists()
 
 
 def test_two_sets_with_one_name_stop(
@@ -291,7 +333,7 @@ def test_set_without_a_list_of_names_stops(
 
     assert run_command(tmp_path, "base") == 1
 
-    assert f'no list of names "{key}"' in capsys.readouterr().err
+    assert f"datapackage.json: sets.0.{key}" in capsys.readouterr().err
 
 
 def test_entries_that_point_outside_stay_inside(tmp_path: Path) -> None:
@@ -409,6 +451,51 @@ def test_set_folder_that_overlaps_the_downloaded_files_stops(
 
     assert "one inside the other" in capsys.readouterr().err
     assert sorted(tmp_path.rglob("*")) == before
+
+
+def ignores_case(folder: Path) -> bool:
+    """Say whether the file system takes a name in another case as the same one."""
+    (folder / "case").mkdir()
+    return (folder / "CASE").exists()
+
+
+@pytest.mark.parametrize("other_spelling", ["sets/Base", "Sets/base"])
+def test_downloaded_files_in_the_set_folder_in_another_case_stop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], other_spelling: str
+) -> None:
+    if not ignores_case(tmp_path):
+        pytest.skip("this file system does not ignore upper and lower case")
+    write_two_sets(tmp_path)
+    # One folder on the disk, which the two options name in two spellings.
+    (tmp_path / "sets").mkdir()
+    (tmp_path / "downloaded").rename(tmp_path / "sets" / "base")
+    downloaded = tmp_path / other_spelling
+    archive_content = (downloaded / "wiki.zip").read_bytes()
+    before = sorted(tmp_path.rglob("*"))
+
+    assert run_command(tmp_path, "base", "--downloaded", str(downloaded)) == 1
+
+    assert "one inside the other" in capsys.readouterr().err
+    assert (downloaded / "wiki.zip").read_bytes() == archive_content
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_link_in_the_place_of_the_set_folder_stops(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_two_sets(tmp_path)
+    linked_folder = tmp_path / "elsewhere"
+    linked_folder.mkdir()
+    (linked_folder / "kept.md").write_text("Not a part of any set.")
+    set_folder = tmp_path / "sets" / "base"
+    set_folder.parent.mkdir()
+    set_folder.symlink_to(linked_folder, target_is_directory=True)
+
+    assert run_command(tmp_path, "base") == 1
+
+    assert "the folder of the set is a link" in capsys.readouterr().err
+    assert set_folder.is_symlink()
+    assert texts_in(linked_folder) == {"kept.md": "Not a part of any set."}
 
 
 def test_sets_of_the_list_in_the_repository() -> None:

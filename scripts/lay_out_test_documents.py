@@ -10,15 +10,16 @@ pooch is in the environment of the backend, so run this from the repository root
 """
 
 import argparse
-import re
 import shutil
 import sys
 from collections.abc import Sequence
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import pooch
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from fetch_test_documents import (
     check_size,
@@ -29,37 +30,69 @@ from fetch_test_documents import (
 )
 
 # The name of a set becomes the name of a folder that this command removes, so
-# it can hold no "/" and no "..".
-SAFE_SET_NAME = re.compile(r"[a-z0-9-]+")
+# it can hold no "/" and no "..". pydantic reads "$" as the very end of the text,
+# where Python's re would also allow a line break after the name.
+SAFE_SET_NAME = r"^[a-z0-9-]+$"
 DOWNLOAD_ADVICE = "Run scripts/fetch_test_documents.py to download it."
 
 
-def is_list_of_names(value: object) -> bool:
-    return isinstance(value, list) and all(isinstance(name, str) for name in value)
+# The three classes give the shape of what this command reads from the list.
+# pydantic allows other properties, and "strict" stops it from turning one type
+# into another. read_hash_and_size checks "hash" and "bytes".
+
+
+class ResourceShape(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    name: str
+    path: str
+
+
+class SetShape(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    name: str = Field(pattern=SAFE_SET_NAME)
+    includes: list[str]
+    add: list[str]
+
+
+class ListShape(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    resources: list[ResourceShape]
+    sets: list[SetShape] = Field(min_length=1)
+
+
+def check_shape(package: object) -> None:
+    try:
+        ListShape.model_validate(package)
+    except ValidationError as error:
+        # The text of the error itself has several lines, and this command
+        # prints one.
+        first_fault = error.errors()[0]
+        place = ".".join(str(part) for part in first_fault["loc"]) or "the top level"
+        raise ValueError(f"{place}: {first_fault['msg']}") from error
+
+
+def check_names_are_unique(kind: str, entries: list[dict[str, Any]]) -> None:
+    names: set[str] = set()
+    for entry in entries:
+        name = entry["name"]
+        if name in names:
+            raise ValueError(f'two {kind} have the name "{name}"')
+        names.add(name)
 
 
 def read_sets(package: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Check the sets of the list, and return the entry of each set by its name."""
-    entries = package.get("sets")
-    if not entries or not isinstance(entries, list):
-        raise ValueError('the property "sets" is missing, empty or no list')
-
-    sets: dict[str, dict[str, Any]] = {}
-    for entry in entries:
-        name = entry.get("name") if isinstance(entry, dict) else None
-        if not isinstance(name, str) or not SAFE_SET_NAME.fullmatch(name):
-            raise ValueError(
-                f"the name of a set is {name!r}, but it may hold only "
-                "small letters, digits and hyphens"
-            )
-        if name in sets:
-            raise ValueError(f'two sets have the name "{name}"')
-        for key in ("includes", "add"):
-            if not is_list_of_names(entry.get(key)):
-                raise ValueError(f'the set "{name}" has no list of names "{key}"')
-        sets[name] = entry
+    check_shape(package)
+    check_names_are_unique("resources", package["resources"])
+    check_names_are_unique("sets", package["sets"])
 
     resource_names = {resource["name"] for resource in package["resources"]}
+    sets: dict[str, dict[str, Any]] = {
+        entry["name"]: entry for entry in package["sets"]
+    }
     for name, entry in sets.items():
         for included in entry["includes"]:
             if included not in sets:
@@ -71,27 +104,28 @@ def read_sets(package: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 raise ValueError(
                     f'the set "{name}" adds "{added}", which is no resource'
                 )
+
     # A circle is a fault of the list, also when another set was asked for.
-    for name in sets:
-        archives_of_set(name, sets)
+    included_sets = {name: entry["includes"] for name, entry in sets.items()}
+    try:
+        TopologicalSorter(included_sets).prepare()
+    except CycleError as error:
+        # graphlib puts an included set before the one that includes it. The
+        # message reads the other way: each set includes the next one.
+        circle = " -> ".join(reversed(error.args[1]))
+        raise ValueError(f"a set includes itself: {circle}") from error
     return sets
 
 
-def archives_of_set(
-    name: str, sets: dict[str, dict[str, Any]], included_from: tuple[str, ...] = ()
-) -> list[str]:
+def archives_of_set(name: str, sets: dict[str, dict[str, Any]]) -> list[str]:
     """Return the names of the archives of a set, each once.
 
     The archives of the included sets come first, in the order of the list.
-    included_from holds the sets that led to this one.
+    The sets must come from read_sets: a set that includes itself has no end here.
     """
-    if name in included_from:
-        circle = " -> ".join([*included_from, name])
-        raise ValueError(f"a set includes itself: {circle}")
-
     archive_names: list[str] = []
     for included in sets[name]["includes"]:
-        archive_names.extend(archives_of_set(included, sets, (*included_from, name)))
+        archive_names.extend(archives_of_set(included, sets))
     archive_names.extend(sets[name]["add"])
     # Two included sets can share an archive. A dict keeps the first of each
     # name, and keeps the order, which a Python set does not.
@@ -127,12 +161,29 @@ def check_archive(
     return [entry for entry in entries if not entry.is_dir()], unpacked_bytes
 
 
-def check_folders_are_apart(set_folder: Path, downloaded_folder: Path) -> None:
-    """Stop when emptying the folder of the set would touch the downloaded files."""
+def is_same_or_inside(folder: Path, other: Path) -> bool:
+    """Say whether a folder is the other one or is inside it. The other one exists.
+
+    This asks the file system and does not compare the paths as text: where
+    upper and lower case are ignored, "sets/Base" and "sets/base" are one folder.
+    """
+    places = [folder, *folder.parents]
+    return any(place.exists() and place.samefile(other) for place in places)
+
+
+def check_folder_can_be_removed(set_folder: Path, downloaded_folder: Path) -> None:
+    """Stop when removing the folder of the set is not possible or not safe."""
+    # shutil.rmtree refuses a link too, but its message does not say why.
+    if set_folder.is_symlink():
+        raise ValueError("the folder of the set is a link, which is not removed")
+
+    # With no downloaded files, removing the folder of the set cannot touch them.
+    if not downloaded_folder.exists():
+        return
     set_place = set_folder.resolve()
     downloaded_place = downloaded_folder.resolve()
-    if set_place.is_relative_to(downloaded_place) or downloaded_place.is_relative_to(
-        set_place
+    if is_same_or_inside(set_place, downloaded_place) or (
+        set_place.exists() and is_same_or_inside(downloaded_place, set_place)
     ):
         raise ValueError(
             f"the folder of the set and the folder of the downloaded files, "
@@ -184,7 +235,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
             )
 
         place = str(set_folder)
-        check_folders_are_apart(set_folder, options.downloaded)
+        check_folder_can_be_removed(set_folder, options.downloaded)
 
         # Every archive is checked before the folder of the set is touched, so a
         # bad archive leaves the folder as it was.
