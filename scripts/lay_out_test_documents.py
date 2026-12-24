@@ -4,7 +4,8 @@ The sets are in the property "sets" of test_documents/datapackage.json. A set
 names the sets that it includes and the archives that it adds. The archives must
 be there already: scripts/fetch_test_documents.py downloads them.
 
-pooch is in the environment of the backend, so run this from the repository root:
+pooch and pydantic are in the environment of the backend, so run this from the
+repository root:
 
     uv run --project backend python scripts/lay_out_test_documents.py first
 """
