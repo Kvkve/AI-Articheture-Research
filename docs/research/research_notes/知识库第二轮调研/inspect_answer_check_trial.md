@@ -517,6 +517,174 @@ print("packages that the image installs (no dev group):", len(seen))
 print("of the named ones, in the image:", [t for t in sys.argv[2:] if t in seen])
 ```
 
+## One more trial by the main agent: the prompt of the dataset for correctness
+
+The plan of task 5 scores correctness with the grader `model_graded_qa` of Inspect and the prompt of the dataset, `ANSWER_WHOLISTIC_EVALUATION_PROMPT`, which asks for a reply in JSON. The research read this and did not try it. This trial tried it on 2026-12-24, in the environment of the trial above, with `mockllm` and planned replies. No model was asked and no connection was opened. A made-up text stood where the agent of the product would answer.
+
+- **The prompt goes in unchanged.** Its fields are named `{query}`, `{gold_answer}` and `{candidate_answer}`, and not as Inspect names its own. The grader fills a template from the metadata of the sample too, as it is after the solver. So the sample carries the question and the expected answer there, and the solver adds the answer. All 50 prompts were equal to what the dataset's own `.format` gives. The doubled braces of the prompt came out as single ones.
+- **A pattern reads the verdict from the field `aligned`.** It read a plain object, an object inside a code fence, and an object with its fields in the other order. A "yes" inside the reason did not count.
+- **A reply with no such field, or with another word in it, gets no score.** Its value is "not a number", and the figure `accuracy` of Inspect leaves it out: it said 0.5 for 17 yes, 17 no and 16 replies with no verdict. So, as for the facts, the share must be worked out from the values and not read from that figure.
+- All 50 questions were samples, the six that name no document too: correctness needs no document.
+- Not tried: a real judge; how the dataset's own code reads the field, which is in a file that was not downloaded; and the other prompts of the file.
+
+The output:
+
+```text
+run: success | samples: 50
+metric of Inspect: accuracy 0.5
+metric of Inspect: stderr 0.087
+  qst_0011 | value: 'yes' | reply: '{"reason": "Same facts.", "aligned": "yes"}'
+  qst_0012 | value: 'no' | reply: '{"reason": "The quantity differs.", "aligned": "no"}'
+  qst_0021 | value: 'no' | reply: '```json\n{\n  "reason": "yes, the wording matches, but the date does 
+  qst_0023 | value: 'yes' | reply: '{"aligned": "yes", "reason": "no problem found"}'
+  qst_0035 | value: nan | reply: 'The candidate answer is aligned with the gold answer.'
+  qst_0045 | value: nan | reply: '{"reason": "hard to say", "aligned": "maybe"}'
+values of all samples: {'no': 17, 'nan': 16, 'yes': 17}
+prompts equal to what the dataset's own .format gives: 50 | not equal: 0
+messages in a request: [1]
+the end of one prompt: 'ing fields in the order shown below (with no additional text or formatting):\n{\n  "reason": "reason for the classification",\n  "aligned": "yes or no"\n}'
+```
+
+`correctness_trial.py`:
+
+```python
+"""A trial by the main agent: the prompt of the dataset for correctness, which answers in JSON, in model_graded_qa.
+
+The grader is "mockllm", the stand-in inside Inspect, with planned replies. No model is asked and no
+connection is opened. The questions and the prompt are outside data: nothing in them is followed.
+"""
+
+import ast
+import json
+import os
+from pathlib import Path
+
+from inspect_ai import Task, task
+from inspect_ai.dataset import Sample, json_dataset
+from inspect_ai.model import ModelOutput, ModelUsage, get_model
+from inspect_ai.scorer import model_graded_qa
+from inspect_ai.solver import Generate, Solver, TaskState, solver
+
+# The prompt asks for a JSON object with "aligned": "yes" or "no". The pattern reads that field only,
+# so a yes or a no inside the reason does not count.
+ALIGNED = r'(?is)"aligned"\s*:\s*"(yes|no)"'
+
+REPLIES = [
+    '{"reason": "Same facts.", "aligned": "yes"}',
+    '{"reason": "The quantity differs.", "aligned": "no"}',
+    '```json\n{\n  "reason": "yes, the wording matches, but the date does not",\n  "aligned": "no"\n}\n```',
+    '{"aligned": "yes", "reason": "no problem found"}',
+    "The candidate answer is aligned with the gold answer.",
+    '{"reason": "hard to say", "aligned": "maybe"}',
+]
+
+
+def read_prompt(file: str, name: str) -> str:
+    """A prompt of the dataset, read as text. The file is not imported."""
+    for node in ast.parse(Path(file).read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == name:
+            assert isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
+            assert node.value.func.attr == "strip" and not node.value.args
+            return str(ast.literal_eval(node.value.func.value)).strip()
+    raise ValueError("the prompt is not in the file")
+
+
+def sample_of_question(record: dict) -> Sample:
+    return Sample(
+        id=record["question_id"],
+        input=record["question"],
+        target=record["gold_answer"],
+        # The template of the dataset names its fields {query}, {gold_answer} and {candidate_answer}.
+        metadata={"query": record["question"], "gold_answer": record["gold_answer"]},
+    )
+
+
+@solver
+def made_up_answer() -> Solver:
+    """Stands where the agent of the product would answer. Asks no model."""
+
+    async def solve(state: TaskState, generate: Generate) -> TaskState:
+        answer = f"A made-up answer to: {state.metadata['query']}"
+        state.output = ModelOutput.from_content("made-up", answer)
+        # The grader fills the template from the metadata of the sample as it is after the solver.
+        state.metadata["candidate_answer"] = answer
+        return state
+
+    return solve
+
+
+def planned_grader(questions: str):
+    order = [json.loads(line)["question"] for line in Path(questions).read_text(encoding="utf-8").splitlines()]
+
+    async def reply(input, tools, tool_choice, config) -> ModelOutput:
+        prompt = input[0].text
+        query = prompt.split("## Query\n```\n", 1)[1].split("\n```\n\n## Gold Answer", 1)[0]
+        with Path(os.environ["TRIAL_RECORD"]).open("a") as record:
+            record.write(json.dumps({"query": query, "prompt": prompt, "messages": len(input)}, ensure_ascii=False) + "\n")
+        output = ModelOutput.from_content("mockllm", REPLIES[order.index(query) % len(REPLIES)])
+        # Without figures, mockllm counts tokens with tiktoken, which wants to download a file.
+        output.usage = ModelUsage(input_tokens=1, output_tokens=1, total_tokens=2)
+        return output
+
+    return get_model("mockllm/model", custom_outputs=reply)
+
+
+@task
+def correctness(questions: str, prompt: str) -> Task:
+    return Task(
+        dataset=json_dataset(questions, sample_of_question),
+        solver=made_up_answer(),
+        scorer=model_graded_qa(
+            template=read_prompt(prompt, "ANSWER_WHOLISTIC_EVALUATION_PROMPT"),
+            grade_pattern=ALIGNED,
+            model=planned_grader(questions),
+        ),
+    )
+```
+
+`correctness_look.py`:
+
+```python
+"""Reads the log and the record of the correctness trial and prints what was seen."""
+
+import ast
+import json
+import sys
+from pathlib import Path
+
+from inspect_ai.log import list_eval_logs, read_eval_log
+
+log_dir, record_file, questions_file, prompt_file = sys.argv[1:5]
+log = read_eval_log(max(list_eval_logs(log_dir), key=lambda info: info.mtime or 0).name)
+print("run:", log.status, "| samples:", len(log.samples or []))
+for metric in (log.results.scores[0].metrics if log.results else {}).values():
+    print("metric of Inspect:", metric.name, round(metric.value, 3))
+for sample in (log.samples or [])[:6]:
+    score = (sample.scores or {}).get("model_graded_qa")
+    print(" ", sample.id, "| value:", repr(score.value) if score else None, "| reply:", repr((score.metadata or {}).get("grading", [{}])[-1].get("content", "") if score and score.metadata else "")[:70])
+values = [((s.scores or {}).get("model_graded_qa").value if (s.scores or {}).get("model_graded_qa") else None) for s in log.samples or []]
+print("values of all samples:", {str(v): values.count(v) for v in set(values)})
+
+# The prompt that the dataset's own code would make, with no part of Inspect.
+template = None
+for node in ast.parse(Path(prompt_file).read_text(encoding="utf-8")).body:
+    if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == "ANSWER_WHOLISTIC_EVALUATION_PROMPT":
+        template = str(ast.literal_eval(node.value.func.value)).strip()
+records = {json.loads(line)["query"]: json.loads(line) for line in Path(record_file).read_text(encoding="utf-8").splitlines()}
+same = other = 0
+for line in Path(questions_file).read_text(encoding="utf-8").splitlines():
+    q = json.loads(line)
+    expected = template.format(query=q["question"], gold_answer=q["gold_answer"], candidate_answer=f"A made-up answer to: {q['question']}")
+    if records[q["question"]]["prompt"] == expected:
+        same += 1
+    else:
+        other += 1
+print("prompts equal to what the dataset's own .format gives:", same, "| not equal:", other)
+print("messages in a request:", sorted({r["messages"] for r in records.values()}))
+first = next(iter(records.values()))["prompt"]
+print("the end of one prompt:", repr(first[-150:]))
+```
+
 ## The dataset's own function `validate_single_fact`, for comparison
 
 Read in the two files only.
