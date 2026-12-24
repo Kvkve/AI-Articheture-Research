@@ -9,6 +9,10 @@ backend/data/
 # of the files, and scripts/fetch_test_documents.py downloads them
 test_documents/downloaded/
 
+# Copies of the same outside data, one folder for each set. The command
+# scripts/lay_out_test_documents.py makes them again from the downloaded files
+test_documents/sets/
+
 # Build output
 dist/
 build/
