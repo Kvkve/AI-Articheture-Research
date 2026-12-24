@@ -2,7 +2,7 @@
   "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
   "name": "enterpriserag-bench",
   "title": "EnterpriseRAG-Bench: the files that this project uses for its tests",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "homepage": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench",
   "licenses": [
     {
@@ -35,6 +35,18 @@
       "path": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/confluence_slice_0002.zip",
       "bytes": 883322,
       "hash": "sha256:ecb4e395f710f0eef8332b1e27182c00223da847945a010c10078b3e0c693024"
+    },
+    {
+      "name": "jira_slice_0001.zip",
+      "path": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/jira_slice_0001.zip",
+      "bytes": 13846009,
+      "hash": "sha256:71d6ca9c0482e091382085089750a730ca1cb8336ee1cc06e6f089772f0a9747"
+    },
+    {
+      "name": "jira_slice_0002.zip",
+      "path": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/jira_slice_0002.zip",
+      "bytes": 3076265,
+      "hash": "sha256:345e37bd3b6f473eba43115014ea6b7df3de6d1dcf72dfc2f39e1b93cfaa1a14"
     }
   ]
 }
