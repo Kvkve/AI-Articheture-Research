@@ -52,6 +52,7 @@ known-first-party = [
     "app",
     "check_architecture",
     "check_document_map",
+    "check_questions",
     "fetch_test_documents",
     "lay_out_test_documents",
     "stop_hook",
