@@ -453,6 +453,238 @@ The main agent did not write the trial. It checked this note on 2026-12-24, befo
 - It did not run the other scripts again, and it did not read the source of the package.
 - It changed five lines of the outputs above for the repository: a path of a home folder, the path of the scratch folder and a user name are replaced by words in angle brackets. Nothing else was changed.
 
+## A second trial: answers matched on the request
+
+Run on 2026-12-24 (US Eastern Time), after the checks above, by a second `implementer` on Opus. The check for hand-made parts had read in the source that an answer can be matched on the request, and had inferred that tests with different messages need no numbering. The question: if each planned answer is matched on the message of the user, does the connecting code still have to count answers?
+
+### The answer in short
+
+- **The message alone is not enough.** It works for 34 of the 42 tests that plan answers (by reading). It fails when an answer failed or was stopped and the same conversation then goes on. The runtime then sends both messages of the user as one, and the answer for the first message matches again. This was seen in runs. It touches 8 tests.
+- **The message together with the fixed number 0 works in every case that was run, except where one message needs two answers.** `sequenceIndex: 0` then means "serve this one time". It is always 0, so nothing is counted.
+- **The gap is gone for all 42 tests** (by reading). One case is left in which code must count. A test adds an answer for a message while another answer for the same message still waits. No test does that today.
+
+### Method
+
+- The same `aimock` 1.61.0, the same way to start it and the same environment as in the trial above. Every address was 127.0.0.1. No real model and no real key was used. No file of the repository was changed.
+- `match_http.py` sends plain HTTP requests. `match_backend.py` goes through `backend/app/agent.py`, imported and not changed. `match_tool.py` starts the SDK itself with one tool, because the product gives the agent no tool. `match_count_tests.py` counts the tests that plan answers. `match_common.py` holds what the scripts share.
+- `match_backend.py` was changed after its first run. The first run stopped with an error at the step after a planned error. That was not a fault of the script: it is the finding of 3d below. The first run also used one conversation for two tries in 3c, which mixed two things. The first output is in `output/match_backend.first_run.log`.
+- "As expected" for a line with "no number" in 3d and 3e means that the failure was seen again, as the first run had shown it.
+
+### 1. What a planned answer can match on
+
+All fields that are given must fit (read). For the Anthropic messages endpoint, given as JSON over the control interface:
+
+| Field | What is compared | Run or read |
+|---|---|---|
+| `userMessage` | The text is a part of the last user message that has text. Capital letters count. Earlier messages do not count. | Run |
+| `toolCallId` | The last entry of the request must be a tool result with exactly this id. With two results in one request, only the last one counts. | Run |
+| `hasToolResult` | Whether a tool result comes after the last user message. | Run |
+| `turnIndex` | The number of answers of the model in the request. It only chooses between answers that fit otherwise. It does not refuse. `AIMOCK_STRICT_TURN_INDEX=1` makes it refuse. | Run; the setting is read |
+| `sequenceIndex` | How often this answer, or another one with the same match, was served since it was added. | Run |
+| `toolResultContains` | The text is a part of the last tool result, which must be the last entry. | Read |
+| `systemMessage` | The text, or each text of a list, is a part of the system prompt. | Read |
+| `toolName` | Exactly the name of a tool that the request offers. | Read |
+| `model` | The name of the model. A date at its end may be left out. | Read |
+
+There are more fields, for the format of the answer, a hash of the whole request and other kinds of requests (read). A pattern or a function of one's own is possible only from JavaScript, not over HTTP (read).
+
+- **Two answers match:** the one that was added first is served (run). `turnIndex` can change that (read).
+- **How often:** without a number, an answer is served again and again (run). With `sequenceIndex: 0` it is served one time, and the next request gets a 404 (run). No other setting for "one time" was found for a normal answer. An error can be planned for one time with `POST /__aimock/error`, but it has no match on the message, and it goes before all other answers (read).
+
+### 2. Matching on the message, by plain requests
+
+- **a.** Planned for three messages, asked in another order: each got its answer (run).
+- **b.** The case that failed in check 3a: the answer that was added later was served for its message (run).
+- **c.** The same message two times: without a number, the first answer is served two times (run). With 0 and 1 for this message only, both came in order, also with another message between them (run). A third answer for the same message, added while one waited, was not served as number 2 (run). That is the weak point of check 3a again, now for one message only. In one conversation, `turnIndex` 0 and 1 also told the two apart (run).
+- **d.** 40 requests at the same time with 40 messages: 40 right answers (run).
+
+Output (`output/match_http.log`):
+
+```text
+-- 1a: the text is a part of the last user message, with the same capital letters
+  part, other capital, too short, two messages: ["A", "status 404", "status 404", "P"]
+CHECK 1a: as expected
+-- 1b: two answers match; the first one added is served, again and again
+  served: ["short", "short", "short"]
+CHECK 1b: as expected
+-- 1c: message and the fixed number 0: served once; the same message planned again later
+  served: ["P", "A", "status 404", "A2", "status 404"]
+CHECK 1c: as expected
+-- 2a: planned for alpha, beta, gamma; asked as gamma, alpha, beta
+  served: ["to gamma", "to alpha", "to beta"]
+CHECK 2a: as expected
+-- 2b: the case that failed in check 3a: one is served, then one more is added
+  served: ["to alpha", "to delta", "to beta", "to gamma"]
+CHECK 2b: as expected
+-- 2c: the same message two times, two answers
+  no number: ["first", "first"]
+  numbered for this message only, another message between: ["first", "other", "second"]
+  a third for the same message, added after one was served, as number 2: ["first", "second", "status 404"]
+  told apart by the turn of one conversation, then a new conversation: ["first", "second", "first"]
+CHECK 2c: as expected
+-- 2d: 40 requests at the same time with 40 messages, planned in the opposite order
+  right answers: 40
+CHECK 2d: as expected
+-- 4, more: two results in one request; the id is compared with the last one only
+  by id, then with the message alone: ["by the last", "the plan for the message"]
+CHECK 4, more: as expected
+  [server stopped by SIGTERM in 0.00 s; 0 samples of its connections, ends outside 127.0.0.1: []]
+```
+
+### 3. Through the backend
+
+- **a.** The steps of `test_two_conversations_answer_at_the_same_time` worked with the message alone (run).
+- **b.** One conversation with two messages: the second request carried both, and the match looked at the last one (run).
+- **c.** The text that the runtime sends is not the text of the test. It puts the date and the time and an empty line before it. This does no harm, because the text only has to be a part. The runtime also takes white space off the end. So a message that ends with spaces is not found when the whole text is given. Without the white space at the end it is found (run). White space at the start stays (run).
+- **d. After an error, the message alone fails.** The model gave no answer to the first message. So the next request has one user message with two text parts: the old one and the new one. The planned error matches again and is served again (run). Two ways worked: the fixed number 0 for both, or to plan the later answer first (run). `turnIndex` cannot help, because both requests have no answer of the model in them (read).
+- **e. After an answer that was closed early** the same happens: the next message got the stopped answer again. With the fixed number 0 it got its own (run).
+
+Output (`output/match_backend.log`):
+
+```text
+-- 3a: one answer is held, a second is added and served, the first goes on
+  slow, then quick: [["Slow ", "answer."], "Quick answer."]
+CHECK 3a: as expected
+-- 3b: one conversation, two messages
+  served: [[["text", "Blue."]], [["text", "Green."]]]
+  roles in request 2: ["user", "assistant", "user"]
+  last message as the runtime sent it: <current_datetime>2026-12-24T02:34:54.264-05:00</current_datetime>
+
+And the grass?
+CHECK 3b: as expected
+-- 3c: messages of the tests with white space at the ends, each in a new conversation
+  sent '  What colour\nis the sky?  '; it arrived as '\n\n  What colour\nis the sky?'
+  sent '  Plans\n\nfor   the\tweekend \r\n '; it arrived as '\n\n  Plans\n\nfor   the\tweekend'
+  sent 'Two lines:\n  *one* and `two` — 你好'; it arrived as '\n\nTwo lines:\n  *one* and `two` — 你好'
+  [match, answer]: [["  What colour\nis the sky?  ", "ModelProviderError 404"], ["  What colour\nis the sky?", "found"], ["  Plans\n\nfor   the\tweekend \r\n ", "ModelProviderError 404"], ["  Plans\n\nfor   the\tweekend", "found"], ["Two lines:\n  *one* and `two` — 你好", "found"], ["Two lines:\n  *one* and `two` — 你好", "found"]]
+CHECK 3c: as expected
+-- 3d: a message that failed, then another in the same conversation; no number
+  got: ["ModelProviderError 400", "ModelProviderError 400"]
+CHECK 3d, no number, second answer is 'ModelProviderError 400': as expected
+-- 3d: a message that failed, then another in the same conversation; no number, the later answer planned first
+  got: ["ModelProviderError 400", "Working."]
+CHECK 3d, no number, the later answer planned first, second answer is 'Working.': as expected
+-- 3d: a message that failed, then another in the same conversation; the fixed number 0 for both
+  got: ["ModelProviderError 400", "Working."]
+CHECK 3d, the fixed number 0 for both, second answer is 'Working.': as expected
+  messages in request 2: [["user", ["<current_datetime>2026-12-24T02:34:58.733-05:00</current_datetime>\n\nThis one fails.", "<current_datetime>2026-12-24T02:34:58.756-05:00</current_datetime>\n\nTry again."]]]
+-- 3e: an answer that is closed early, then another message; no number
+  the second answer: one 
+CHECK 3e, no number, second answer begins with 'one ': as expected
+-- 3e: an answer that is closed early, then another message; the fixed number 0 for both
+  the second answer: A new answer.
+CHECK 3e, the fixed number 0 for both, second answer begins with 'A new answer.': as expected
+-- 5: one message; 404, no number
+  got, seconds, status of each request: ["ModelProviderError 404", 1.0, [404]]
+-- 5: one message; 429, no number
+  got, seconds, status of each request: ["ModelProviderError 429", 6.5, [429, 429, 429, 429, 429, 429]]
+-- 5: one message; 500, no number
+  got, seconds, status of each request: ["ModelProviderError 500", 16.3, [500, 500, 500, 500, 500, 500]]
+-- 5: one message; 500 with the fixed number 0, nothing more planned
+  got, seconds, status of each request: ["ModelProviderError 404", 1.6, [500, 404]]
+-- 5: one message; 500 and then an answer, numbers 0 and 1
+  got, seconds, status of each request: ["Second try.", 1.7, [500, 200]]
+  [server stopped by SIGTERM in 0.01 s; 142 samples of its connections, ends outside 127.0.0.1: []]
+```
+
+### 4. With a tool
+
+All three ways told the two answers apart, with no numbering (run):
+
+- `hasToolResult` false and true, together with the message;
+- `toolCallId` for the last answer, when it is planned **before** the answer with the call, because the message alone still matches the second request;
+- `turnIndex` 0 and 1, together with the message.
+
+With the message alone, a request with a tool result got the plan for the message (run, by plain HTTP). In the runtime this would call the tool again and again (read, not run). `hasToolResult` is the plainest for one round of tools. For two rounds or more, `turnIndex` or `toolCallId` is needed (read).
+
+Output (`output/match_tool.log`):
+
+```text
+-- a tool result is there or not
+  events: ["I need a note.", "tool.execution_start", "The note is found."]
+  status of each request: [200, 200]
+CHECK 4, a tool result is there or not: as expected
+-- the id of the tool call, planned before the call
+  events: ["I need a note.", "tool.execution_start", "The note is found."]
+  status of each request: [200, 200]
+CHECK 4, the id of the tool call, planned before the call: as expected
+-- the number of the turn
+  events: ["I need a note.", "tool.execution_start", "The note is found."]
+  status of each request: [200, 200]
+CHECK 4, the number of the turn: as expected
+  [server stopped by SIGTERM in 0.01 s; 12 samples of its connections, ends outside 127.0.0.1: []]
+```
+
+### 5. The tests of the project
+
+By reading. `match_count_tests.py` counted 42 tests that plan answers. A test with parameters counts as one. The sorting was not run.
+
+| Kind | Tests |
+|---|---|
+| The message alone is enough | 34 |
+| The message and the fixed number 0 | 8 |
+| An order for one and the same message | 0 |
+
+The 8 tests go on in the same conversation after an answer that failed or was stopped:
+
+- `test_agent.py`: `test_closing_the_answer_early_stops_the_model`, `test_cancelling_the_reading_task_stops_the_model`, `test_a_cancel_scope_like_starlettes_stops_the_model`, `test_a_provider_error_reaches_the_reader_without_the_key`, `test_a_silent_provider_ends_the_answer_with_a_time_out`.
+- `test_send_message.py`: `test_a_provider_error_becomes_an_error_message_and_the_stream_closes`, `test_a_reader_that_goes_away_stops_the_answer_and_frees_the_conversation`, `test_a_reader_that_goes_away_during_the_reasoning_stops_the_answer`.
+
+Two of the 34 send a text with white space at the end, so the match must leave that out: `test_after_a_complete_answer_the_history_holds_the_message_and_the_answer` and `test_the_first_message_sets_the_title_and_a_later_one_keeps_it`, both in `test_send_message.py`.
+
+**Requests that the runtime repeats by itself.** After a 429 and after a 500 the runtime sent the same request six times in all. It did not repeat a 400 or a 404 (run; the output is under 3). The repeated request has the same message.
+
+- With no number, each try gets the error again (run).
+- With the fixed number 0 and nothing more planned, the second try gets a 404, and the backend then reports 404 and not 500 (run). So an error that must last through all tries gets no number.
+- "An error one time, then an answer" needs 0 and 1 for the same message. Both can be planned at the start, so nothing is counted (run).
+
+The tests plan only the status 400, so no test meets this today. A comment in `test_send_message.py` gives the reason: the runtime tries 401 and 500 again for seconds. 401 was not run here.
+
+Output (`output/match_count_tests.log`):
+
+```text
+test_agent.py: 20
+test_browser.py: 3
+test_conversations.py: 2
+test_product.py: 2
+test_send_message.py: 15
+all: 42
+```
+
+### 6. Is the gap gone?
+
+| Case | What the match needs | Must code count? |
+|---|---|---|
+| Different messages, each answered | The message | No |
+| A message after one that failed or was stopped, in the same conversation | The message and the fixed number 0 | No |
+| A call of a tool, then a text | The message and `hasToolResult` or `turnIndex` | No |
+| Several answers for the same message, all planned at the start | The message and 0, 1, 2 | No, the place in the list is the number |
+| One more answer for the same message, when none waits | The message and 0 | No, but the test must know that none waits |
+| One more answer for the same message, while others wait | The message and the number of those that wait | **Yes**, and the gap is there again |
+
+So the inference of the check for hand-made parts is true in its main point and not complete. Different messages take the counting away. But "no numbering at all" does not hold: 8 tests need `sequenceIndex: 0`, or the later answer planned first. The simplest rule that covers all 42 tests is to give every answer its message and `sequenceIndex: 0` (by reading).
+
+The cost: each planned answer must name its message. The tests do not do that now. They plan answers in the order in which they are used.
+
+### What was not done or not verified
+
+- No test of the project ran against `aimock`. The numbers of question 5 come from reading.
+- The silent provider was not run. That its next request also carries both messages is taken from 3d and 3e.
+- A timing in which a request arrives between a count and an adding was not made on purpose.
+- Two rounds of tools, and a tool together with the fixed number 0, were not run.
+- A dropped connection was not run, so it is open whether the runtime repeats the request then.
+- The number of tries, six, was seen in one run for each status, with runtime 1.0.114. A `retry-after` header was not tried.
+- The fields marked "read" were not run.
+- The run of `match_http.py` was too short for `lsof` to take a sample of its connections. The other two runs showed no end outside 127.0.0.1.
+
+### What the main agent checked of the second trial
+
+- It ran the four scripts again, by the same start. The outputs were the same as the trial agent's, but for the dates and times in the messages, one time in seconds (1.1 against 1.0) and the count of samples of `lsof`. The outputs printed above are the trial agent's.
+- Its first run of `match_count_tests.py` had no folder as argument and stopped with an error. With the folder `backend/tests` it printed the same counts.
+- After the runs, no process of `aimock` was left.
+- It did not check the sorting of the 42 tests into 34 and 8. That is the trial agent's reading.
+- The count of 42 is of the tests that plan an answer, by a script. `reviewer` counted about 47 tests that reach the stand-in, by another rule.
+
 ## Sources
 
 All read or used on 2026-12-24.
@@ -1711,4 +1943,414 @@ show("what the hook wrote in the run of aimock", log.read_text())
 # The lookup of 127.0.0.1 is node's own, when a server starts to listen: the control has it too.
 verdict("network", "connect" in control.read_text() and "lookup 127.0.0.1" in control.read_text()
         and log.read_text().splitlines()[1:] == ["lookup 127.0.0.1"])
+```
+
+### The scripts of the second trial
+
+They start as the scripts above do: `run.sh <folder backend/ of the repository> <name of the script>`. `match_count_tests.py` takes the folder of the tests as one more argument.
+
+#### `match_common.py`
+
+```python
+"""What the scripts of the second trial share: planned answers that match on the request."""
+
+from typing import Any
+
+import httpx
+from trial import KEY, Aimock, message_events, text_block
+
+
+def planned(match: dict[str, Any], events: list[dict[str, Any]], **more: Any) -> dict[str, Any]:
+    """A planned answer with this match, that sends exactly these events."""
+    return {"match": match, "response": {"raw": {"wire": "anthropic", "events": events}}, **more}
+
+
+def text_for(match: dict[str, Any], *pieces: str, **more: Any) -> dict[str, Any]:
+    return planned(match, message_events([text_block(*pieces)], "end_turn"), **more)
+
+
+def error_for(match: dict[str, Any], status: int) -> dict[str, Any]:
+    return {"match": match, "response": {"status": status, "error": {"message": "Planned.", "type": "api_error"}}}
+
+
+def request(server: Aimock, messages: list[dict[str, Any]]) -> str:
+    """The text of the answer, or the status when it is an error."""
+    answer = httpx.post(server.address + "/v1/messages", headers={"x-api-key": KEY}, trust_env=False, timeout=30,
+                        json={"model": "m", "max_tokens": 5, "stream": True, "messages": messages})
+    if answer.status_code != 200:
+        return f"status {answer.status_code}"
+    return "".join(line.split('"text":"')[1].split('"')[0] for line in answer.text.splitlines() if "text_delta" in line)
+
+
+def user(text: str) -> dict[str, Any]:
+    return {"role": "user", "content": text}
+
+
+def say(server: Aimock, text: str) -> str:
+    return request(server, [user(text)])
+```
+
+#### `match_http.py`
+
+```python
+"""Questions 1 and 2: what a match looks at, and answers matched on the user's message. Plain HTTP."""
+
+from concurrent.futures import ThreadPoolExecutor
+
+from match_common import request, say, text_for, user
+from trial import Aimock, aimock, clean_environment, show, verdict
+
+
+def what_is_compared(server: Aimock) -> None:
+    print("-- 1a: the text is a part of the last user message, with the same capital letters")
+    server.add(text_for({"userMessage": "apple"}, "A"), text_for({"userMessage": "pear"}, "P"))
+    talk = [user("apple"), {"role": "assistant", "content": "A"}, user("pear")]
+    got = [say(server, "one apple, please"), say(server, "Apple"), say(server, "app"), request(server, talk)]
+    show("part, other capital, too short, two messages", got)
+    verdict("1a", got == ["A", "status 404", "status 404", "P"])
+
+
+def two_that_match(server: Aimock) -> None:
+    print("-- 1b: two answers match; the first one added is served, again and again")
+    server.add(text_for({"userMessage": "Hello"}, "short"), text_for({"userMessage": "Hello again"}, "long"))
+    got = [say(server, "Hello again") for _ in range(3)]
+    show("served", got)
+    verdict("1b", got == ["short"] * 3)
+
+
+def served_once(server: Aimock) -> None:
+    print("-- 1c: message and the fixed number 0: served once; the same message planned again later")
+    server.add(text_for({"userMessage": "apple", "sequenceIndex": 0}, "A"))
+    server.add(text_for({"userMessage": "pear", "sequenceIndex": 0}, "P"))
+    got = [say(server, "pear"), say(server, "apple"), say(server, "apple")]
+    server.add(text_for({"userMessage": "apple", "sequenceIndex": 0}, "A2"))
+    got += [say(server, "apple"), say(server, "apple")]
+    show("served", got)
+    verdict("1c", got == ["P", "A", "status 404", "A2", "status 404"])
+
+
+def another_order(server: Aimock) -> None:
+    print("-- 2a: planned for alpha, beta, gamma; asked as gamma, alpha, beta")
+    server.add(*(text_for({"userMessage": m}, f"to {m}") for m in ("alpha", "beta", "gamma")))
+    got = [say(server, m) for m in ("gamma", "alpha", "beta")]
+    show("served", got)
+    verdict("2a", got == ["to gamma", "to alpha", "to beta"])
+
+
+def added_later(server: Aimock) -> None:
+    print("-- 2b: the case that failed in check 3a: one is served, then one more is added")
+    server.add(*(text_for({"userMessage": m}, f"to {m}") for m in ("alpha", "beta", "gamma")))
+    got = [say(server, "alpha")]
+    server.add(text_for({"userMessage": "delta"}, "to delta"))
+    got += [say(server, m) for m in ("delta", "beta", "gamma")]
+    show("served", got)
+    verdict("2b", got == ["to alpha", "to delta", "to beta", "to gamma"])
+
+
+def the_same_message(server: Aimock) -> None:
+    print("-- 2c: the same message two times, two answers")
+    server.add(text_for({"userMessage": "same"}, "first"), text_for({"userMessage": "same"}, "second"))
+    without = [say(server, "same") for _ in range(2)]
+    show("no number", without)
+    server.http.post("/__aimock/reset")
+    server.add(*(text_for({"userMessage": "same", "sequenceIndex": i}, t) for i, t in enumerate(["first", "second"])),
+               text_for({"userMessage": "other"}, "other"))
+    numbered = [say(server, m) for m in ("same", "other", "same")]
+    show("numbered for this message only, another message between", numbered)
+    server.http.post("/__aimock/reset")
+    server.add(*(text_for({"userMessage": "same", "sequenceIndex": i}, t) for i, t in enumerate(["first", "second"])))
+    later = [say(server, "same")]
+    server.add(text_for({"userMessage": "same", "sequenceIndex": 2}, "third"))
+    later += [say(server, "same") for _ in range(2)]
+    show("a third for the same message, added after one was served, as number 2", later)
+    server.http.post("/__aimock/reset")
+    server.add(text_for({"userMessage": "same", "turnIndex": 0}, "first"), text_for({"userMessage": "same", "turnIndex": 1}, "second"))
+    talk = [user("same"), {"role": "assistant", "content": "first"}, user("same")]
+    turns = [request(server, talk[:1]), request(server, talk), request(server, talk[:1])]
+    show("told apart by the turn of one conversation, then a new conversation", turns)
+    verdict("2c", without == ["first", "first"] and numbered == ["first", "other", "second"]
+            and later == ["first", "second", "status 404"] and turns == ["first", "second", "first"])
+
+
+def many_at_once(server: Aimock) -> None:
+    print("-- 2d: 40 requests at the same time with 40 messages, planned in the opposite order")
+    names = [f"message-{i:02}" for i in range(40)]
+    server.add(*(text_for({"userMessage": n}, f"to {n}") for n in reversed(names)))
+    with ThreadPoolExecutor(40) as pool:
+        got = list(pool.map(lambda n: say(server, n), names))
+    show("right answers", sum(g == f"to {n}" for g, n in zip(got, names, strict=True)))
+    verdict("2d", got == [f"to {n}" for n in names])
+
+
+def two_tool_results(server: Aimock) -> None:
+    print("-- 4, more: two results in one request; the id is compared with the last one only")
+    call = {"type": "tool_use", "name": "t", "input": {}}
+    talk = [user("notes"), {"role": "assistant", "content": [{**call, "id": "id_1"}, {**call, "id": "id_2"}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": i, "content": "x"} for i in ("id_1", "id_2")]}]
+    server.add(text_for({"toolCallId": "id_1"}, "by the first"), text_for({"toolCallId": "id_2"}, "by the last"))
+    got = [request(server, talk)]
+    server.http.post("/__aimock/reset")
+    server.add(text_for({"userMessage": "notes"}, "the plan for the message"))
+    got.append(request(server, talk))
+    show("by id, then with the message alone", got)
+    verdict("4, more", got == ["by the last", "the plan for the message"])
+
+
+clean_environment()
+with aimock(name="match_http") as running:
+    for step in (what_is_compared, two_that_match, served_once, another_order, added_later, the_same_message, many_at_once, two_tool_results):
+        step(running)
+        assert running.http.post("/__aimock/reset").json() == {"reset": True}
+```
+
+#### `match_backend.py`
+
+```python
+"""Question 3, and requests that the runtime repeats: through backend/app/agent.py, unchanged."""
+
+import asyncio
+import time
+from typing import Any
+
+from match_common import error_for, text_for
+from trial import Aimock, aimock, ask, backend_agent, clean_environment, show, verdict
+
+
+def last_text(entry: dict) -> str:
+    return "".join(part.get("text", "") for part in entry["requestBody"]["messages"][-1]["content"])
+
+
+async def two_conversations(server: Aimock) -> None:
+    print("-- 3a: one answer is held, a second is added and served, the first goes on")
+    server.add(text_for({"userMessage": "Slow question"}, "Slow ", "answer.", hold={"afterFrames": 3}))
+    async with backend_agent(server) as agent:
+        slow_id, quick_id = await agent.start_conversation(), await agent.start_conversation()
+        slow = await agent.begin_answer(slow_id, "Slow question")
+        first = (await anext(slow)).text
+        server.add(text_for({"userMessage": "Quick question"}, "Quick ", "answer."))
+        quick = "".join(text for _, text in await ask(agent, quick_id, "Quick question"))
+        held = server.streams(state="held")
+        server.release(held[0]["id"])
+        rest = [piece.text async for piece in slow]
+    show("slow, then quick", [[first, *rest], quick])
+    verdict("3a", [first, *rest] == ["Slow ", "answer."] and len(held) == 1 and quick == "Quick answer.")
+
+
+async def two_messages(server: Aimock) -> None:
+    print("-- 3b: one conversation, two messages")
+    server.add(text_for({"userMessage": "What colour is the sky?"}, "Blue."), text_for({"userMessage": "And the grass?"}, "Green."))
+    async with backend_agent(server) as agent:
+        conversation = await agent.start_conversation()
+        got = [await ask(agent, conversation, m) for m in ("What colour is the sky?", "And the grass?")]
+    entries = server.journal()
+    show("served", got)
+    show("roles in request 2", [m["role"] for m in entries[1]["requestBody"]["messages"]])
+    show("last message as the runtime sent it", last_text(entries[1]))
+    verdict("3b", got == [[("text", "Blue.")], [("text", "Green.")]] and len(entries) == 2)
+
+
+async def changed_texts(server: Aimock) -> None:
+    print("-- 3c: messages of the tests with white space at the ends, each in a new conversation")
+    texts = ["  What colour\nis the sky?  ", "  Plans\n\nfor   the\tweekend \r\n ", "Two lines:\n  *one* and `two` — 你好"]
+    outcome = []
+    async with backend_agent(server) as agent:
+        for text in texts:
+            for match in (text, text.rstrip()):
+                server.http.post("/__aimock/reset")
+                server.add(text_for({"userMessage": match}, "found"))
+                outcome.append([match, await answer_or_error(agent, await agent.start_conversation(), text)])
+            print(f"  sent {text!r}; it arrived as {last_text(server.journal()[0]).split('</current_datetime>')[1]!r}")
+    show("[match, answer]", outcome)
+    verdict("3c", [a for _, a in outcome] == ["ModelProviderError 404", "found", "ModelProviderError 404", "found", "found", "found"])
+
+
+async def answer_or_error(agent: Any, conversation: str, text: str) -> str:
+    try:
+        return "".join(piece for _, piece in await ask(agent, conversation, text))
+    except Exception as error:
+        return f"{type(error).__name__} {getattr(error, 'status_code', '')}".strip()
+
+
+async def after_an_error(server: Aimock) -> None:
+    fails, again = {"userMessage": "This one fails."}, {"userMessage": "Try again."}
+    ways = {
+        "no number": ([error_for(fails, 400), text_for(again, "Working.")], "ModelProviderError 400"),
+        "no number, the later answer planned first": ([text_for(again, "Working."), error_for(fails, 400)], "Working."),
+        "the fixed number 0 for both": ([error_for({**fails, "sequenceIndex": 0}, 400), text_for({**again, "sequenceIndex": 0}, "Working.")], "Working."),
+    }
+    for name, (answers, expected) in ways.items():
+        print(f"-- 3d: a message that failed, then another in the same conversation; {name}")
+        server.http.post("/__aimock/reset")
+        server.add(*answers)
+        async with backend_agent(server) as agent:
+            conversation = await agent.start_conversation()
+            got = [await answer_or_error(agent, conversation, m) for m in ("This one fails.", "Try again.")]
+        show("got", got)
+        verdict(f"3d, {name}, second answer is {expected!r}", got == ["ModelProviderError 400", expected])
+    messages = server.journal()[1]["requestBody"]["messages"]
+    show("messages in request 2", [[m["role"], [p["text"] for p in m["content"]]] for m in messages])
+
+
+async def after_a_stop(server: Aimock) -> None:
+    for name, number, expected in (("no number", {}, "one "), ("the fixed number 0 for both", {"sequenceIndex": 0}, "A new answer.")):
+        print(f"-- 3e: an answer that is closed early, then another message; {name}")
+        server.http.post("/__aimock/reset")
+        server.add(text_for({"userMessage": "Count to four.", **number}, "one ", "two ", hold={"afterFrames": 3}),
+                   text_for({"userMessage": "Something else.", **number}, "A new ", "answer."))
+        async with backend_agent(server) as agent:
+            conversation = await agent.start_conversation()
+            answer = await agent.begin_answer(conversation, "Count to four.")
+            await anext(answer)
+            await answer.aclose()
+            answer = await agent.begin_answer(conversation, "Something else.")
+            # The first answer would be held again, so only its first piece is read then.
+            got = (await anext(answer)).text
+            if got == "one ":
+                await answer.aclose()
+            else:
+                got += "".join([piece.text async for piece in answer])
+        show("the second answer", got)
+        verdict(f"3e, {name}, second answer begins with {expected!r}", got == expected)
+
+
+async def repeated_requests(server: Aimock) -> None:
+    failing = {"userMessage": "Same."}
+    cases = {
+        "404, no number": [error_for(failing, 404)],
+        "429, no number": [error_for(failing, 429)],
+        "500, no number": [error_for(failing, 500)],
+        "500 with the fixed number 0, nothing more planned": [error_for({**failing, "sequenceIndex": 0}, 500)],
+        "500 and then an answer, numbers 0 and 1": [error_for({**failing, "sequenceIndex": 0}, 500), text_for({**failing, "sequenceIndex": 1}, "Second try.")],
+    }
+    for name, answers in cases.items():
+        print(f"-- 5: one message; {name}")
+        server.http.post("/__aimock/reset")
+        server.add(*answers)
+        async with backend_agent(server, wait=40) as agent:
+            started = time.monotonic()
+            got = await answer_or_error(agent, await agent.start_conversation(), "Same.")
+        show("got, seconds, status of each request", [got, round(time.monotonic() - started, 1), [e["response"]["status"] for e in server.journal()]])
+
+
+clean_environment()
+with aimock(name="match_backend") as running:
+    for step in (two_conversations, two_messages, changed_texts, after_an_error, after_a_stop, repeated_requests):
+        asyncio.run(step(running))
+        assert running.http.post("/__aimock/reset").json() == {"reset": True}
+```
+
+#### `match_tool.py`
+
+```python
+"""Question 4: a thinking block and a tool call, then a text, told apart with no numbering.
+
+The start of the SDK is copied from check_2.py, which runs its checks when it is imported.
+"""
+
+import asyncio
+import secrets
+from typing import Any
+
+from copilot import CopilotClient, RuntimeConnection, define_tool
+from copilot.rpc import PermissionDecisionApproveOnce
+from match_common import planned, text_for
+from pydantic import BaseModel
+from trial import KEY, MODEL, SYSTEM_PROMPT, TRIAL, Aimock, aimock, clean_environment, message_events, show, thinking_block, tool_block, verdict
+
+MESSAGE = "Please look up a note."
+
+
+class LookUpNote(BaseModel):
+    name: str
+
+
+async def look_up_note(arguments: LookUpNote) -> str:
+    return f"The note called {arguments.name}."
+
+
+async def one_message(server: Aimock) -> list[Any]:
+    client = CopilotClient(
+        mode="empty",
+        runtime=RuntimeConnection.for_inprocess(base_directory=str(TRIAL / "sessions")),
+        github={"use_logged_in_user": False},
+    )
+    await client.start()
+    tool = define_tool("look_up_note", description="Gives back one note.", handler=look_up_note, params_type=LookUpNote)
+    provider = {"name": "provider", "type": "anthropic", "base_url": server.address, "api_key": KEY}
+    session = await client.create_session(
+        session_id=secrets.token_hex(16),
+        model=MODEL,
+        system_message={"mode": "replace", "content": SYSTEM_PROMPT},
+        permissions={"on_request": lambda request, invocation: PermissionDecisionApproveOnce()},
+        inference={"default_provider": "provider", "providers": [provider]},
+        tools={"available_tools": ["custom:look_up_note"], "definitions": [tool]},
+        github={"capi": {"enabled": False}},
+        events={"streaming": True},
+        working_directory=str(TRIAL / "empty_fixtures"),
+    )
+    seen: list[Any] = []
+    idle = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def receive(event: Any) -> None:
+        kind = event.type.value
+        if kind in ("assistant.reasoning_delta", "assistant.message_delta"):
+            seen.append(event.data.delta_content)
+        elif kind in ("tool.execution_start", "session.error"):
+            seen.append(kind)
+        elif kind == "session.idle":
+            loop.call_soon_threadsafe(idle.set)
+
+    session.on(receive)
+    try:
+        await session.send(MESSAGE)
+        await asyncio.wait_for(idle.wait(), 40)
+    finally:
+        await session.disconnect()
+        await client.stop()
+    return seen
+
+
+clean_environment()
+call = message_events([thinking_block("I need a note."), tool_block("toolu_match_1", "look_up_note", {"name": "travel"})], "tool_use")
+first, last = {"userMessage": MESSAGE}, "The note is found."
+ways = {
+    "a tool result is there or not": [planned({**first, "hasToolResult": False}, call), text_for({**first, "hasToolResult": True}, last)],
+    "the id of the tool call, planned before the call": [text_for({"toolCallId": "toolu_match_1"}, last), planned(first, call)],
+    "the number of the turn": [planned({**first, "turnIndex": 0}, call), text_for({**first, "turnIndex": 1}, last)],
+}
+with aimock(name="match_tool") as running:
+    for name, answers in ways.items():
+        print(f"-- {name}")
+        running.add(*answers)
+        events = asyncio.run(one_message(running))
+        statuses = [e["response"]["status"] for e in running.journal()]
+        show("events", events)
+        show("status of each request", statuses)
+        verdict(f"4, {name}", events == ["I need a note.", "tool.execution_start", last] and statuses == [200, 200])
+        running.http.post("/__aimock/reset")
+```
+
+#### `match_count_tests.py`
+
+```python
+"""Question 5: lists the tests that plan answers. The sorting into kinds was done by reading them."""
+
+import ast
+import sys
+from pathlib import Path
+
+PLANNING = {"answer", "answer_and_hold", "fail", "stay_silent"}
+total = 0
+for path in sorted(Path(sys.argv[1]).glob("test_*.py")):
+    names = [
+        node.name for node in ast.parse(path.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+        and any(isinstance(n, ast.Attribute) and n.attr in PLANNING
+                and isinstance(n.value, ast.Name) and n.value.id == "stand_in" for n in ast.walk(node))
+    ]
+    total += len(names)
+    if names:
+        print(f"{path.name}: {len(names)}")
+print(f"all: {total}")
 ```
