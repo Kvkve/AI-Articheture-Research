@@ -25,7 +25,7 @@ The largest count of facts of one question is 46, in `completeness`.
 
 ## The draw
 
-The numbers for each category and set are in the script, and in the plan. The seed is 20261224. The script was run two times, and the two files were the same, byte for byte.
+The numbers for each category and set are in the script, and in the plan. The seed is 20261224. The script was run two times with Python 3.13.2, the version of the environment of the backend, and the two files were the same, byte for byte. Another version of Python may draw other questions: the documentation of `random` says so.
 
 What the draw gave: 50 questions, 29 for `first` and 21 for `with-jira`. 33 need one document, 11 need more, and 6 name none. The 44 that name documents list 232 facts, and the other 6 list 11. Over all 232 facts, the texts of the needed documents sum to 3,577,114 characters; the largest text of the documents of one question has 51,688 characters. One needed id is carried by two files: the id of `qst_0413`.
 
