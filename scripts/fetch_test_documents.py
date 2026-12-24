@@ -16,13 +16,61 @@ import sys
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.parse import urlsplit
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import pooch
 
 # What pooch tells a processor when the file was in place and its checksum right.
 ACTION_ALREADY_THERE = "fetch"
+
+
+# scripts/lay_out_test_documents.py uses the five functions from here to
+# check_unpacked_size too, so that both commands read the list in one way.
+
+
+def read_list(list_path: Path) -> dict[str, Any]:
+    package: dict[str, Any] = json.loads(list_path.read_text(encoding="utf-8"))
+    return package
+
+
+def file_name_from_address(address: str) -> str:
+    return PurePosixPath(urlsplit(address).path).name
+
+
+def read_hash_and_size(resource: dict[str, Any]) -> tuple[str, int]:
+    """Return the hash and the number of bytes that the list gives for one file."""
+    known_hash = resource.get("hash")
+    expected_bytes = resource.get("bytes")
+    # pooch checks nothing when the hash is None, and it takes weaker
+    # algorithms than SHA-256 too.
+    if not isinstance(known_hash, str) or not known_hash.startswith("sha256:"):
+        raise ValueError('the list gives no hash that starts with "sha256:"')
+    if not isinstance(expected_bytes, int) or expected_bytes < 0:
+        raise ValueError("the list gives no whole number of bytes")
+    return known_hash, expected_bytes
+
+
+def check_size(file_path: Path, expected_bytes: int) -> None:
+    actual_bytes = file_path.stat().st_size
+    if actual_bytes != expected_bytes:
+        raise ValueError(
+            f"the size is {actual_bytes} bytes, but the list says {expected_bytes}"
+        )
+
+
+def check_unpacked_size(entries: list[ZipInfo], max_unpacked_bytes: int | None) -> int:
+    """Return the unpacked size of all entries of one archive, if it is allowed."""
+    unpacked_bytes = sum(entry.file_size for entry in entries)
+    # The archive is outside data, and neither pooch nor zipfile sets a limit. A
+    # right checksum says nothing about how much disk space the content takes.
+    if max_unpacked_bytes is not None and unpacked_bytes > max_unpacked_bytes:
+        raise ValueError(
+            f"the unpacked size is {unpacked_bytes} bytes, "
+            f"above the limit of {max_unpacked_bytes}"
+        )
+    return unpacked_bytes
 
 
 def check_and_unpack(
@@ -38,11 +86,7 @@ def check_and_unpack(
     pooch.retrieve calls this after its own check of the checksum, and gives
     back what this returns.
     """
-    actual_bytes = Path(file_path).stat().st_size
-    if actual_bytes != expected_bytes:
-        raise ValueError(
-            f"the size is {actual_bytes} bytes, but the list says {expected_bytes}"
-        )
+    check_size(Path(file_path), expected_bytes)
 
     report = "already there" if action == ACTION_ALREADY_THERE else "downloaded"
     if not file_path.endswith(".zip"):
@@ -50,14 +94,7 @@ def check_and_unpack(
 
     with ZipFile(file_path) as archive:
         entries = archive.infolist()
-    unpacked_bytes = sum(entry.file_size for entry in entries)
-    # The archive is outside data, and neither pooch nor zipfile sets a limit. A
-    # right checksum says nothing about how much disk space the content takes.
-    if max_unpacked_bytes is not None and unpacked_bytes > max_unpacked_bytes:
-        raise ValueError(
-            f"the unpacked size is {unpacked_bytes} bytes, "
-            f"above the limit of {max_unpacked_bytes}"
-        )
+    unpacked_bytes = check_unpacked_size(entries, max_unpacked_bytes)
 
     # pooch.Unzip looks only at the names in its folder. Without this, texts of an
     # older archive or a file that was cut off would stay there unnoticed. Unzip
@@ -93,19 +130,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
     )
     options = parser.parse_args(arguments)
 
-    package = json.loads(options.list.read_text(encoding="utf-8"))
+    package = read_list(options.list)
     for resource in package["resources"]:
         address = resource["path"]
-        file_name = PurePosixPath(urlsplit(address).path).name
-        known_hash = resource.get("hash")
-        expected_bytes = resource.get("bytes")
+        file_name = file_name_from_address(address)
         try:
-            # pooch checks nothing when the hash is None, and it takes weaker
-            # algorithms than SHA-256 too.
-            if not isinstance(known_hash, str) or not known_hash.startswith("sha256:"):
-                raise ValueError('the list gives no hash that starts with "sha256:"')
-            if not isinstance(expected_bytes, int) or expected_bytes < 0:
-                raise ValueError("the list gives no whole number of bytes")
+            known_hash, expected_bytes = read_hash_and_size(resource)
             report = pooch.retrieve(
                 address,
                 known_hash=known_hash,
