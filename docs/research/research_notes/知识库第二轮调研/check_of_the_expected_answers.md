@@ -10,7 +10,7 @@ The questions, the facts and the documents are those of EnterpriseRAG-Bench at t
 - **Tokens and cost.** 1,443,711 input tokens and 33,336 output tokens, of which 32,314 were thinking. By the price list that is about 16 cents. The estimate was 10 to 15 cents for the input and at most 93 cents for the output.
 - **Verdicts.** 214 yes and 18 no. No fact was left with no verdict. The 18 are in 9 questions.
 - **A second read of the 18.** For 10 the documents do not hold the fact, or hold only a part of it. For 4 the documents hold it, and the grader was wrong. 4 are rules for an answer, which a document cannot be checked against in this way.
-- **The owner's decision.** A question leaves the file only when the grader and the second reader both doubt a fact that states something. 5 questions leave, 4 stay, and no question is drawn in their place. The file now has 45 questions, 39 of them with the date of the check.
+- **The owner's decision.** A question leaves the file only when the grader and the second reader both doubt a fact that states something. 4 questions leave by this rule. A fifth, `qst_0413`, leaves on a ground of its own: its one document id is on two files that say opposite things. 4 questions stay with one fact that the grader refused, and no question is drawn in the place of one that left. The file now has 45 questions, 39 of them with the date of the check.
 - **A blind sample of 20 facts with the verdict yes.** A second reader found 17 held, 2 held in part and 1 a rule. It found none that the documents do not hold. So the grader lets some small differences pass.
 - **Not done.** No person read a verdict. 194 of the 214 facts with the verdict yes were read by the grader only. No second grader ran over all 232 facts.
 
@@ -141,8 +141,11 @@ In all: 10 A, 4 B, 4 C. The second reader marked four letters as on the line: `q
 - `qst_0271` 10: the passage on the upload is there one time; the words "shipment confirmation" are not in the file; "confirm pickup and mark items as shipped" is there.
 - `qst_0358` 05: the two lines of the targets, and the line of the alert at 0.990 and 1.010 for 2 hours in a row. Only one of the four files names `completeness_ratio`.
 - `qst_0384` 02 and 11: the two lines with "OR"; `kv.kill_switch` in the release notes; `kv.compaction.enabled=false` under the kill-switch steps of the runbook.
-- `qst_0388` 10, `qst_0392` 08 and `qst_0400` 06: the names of the other incident, of the other case and of the four fields are in none of the files.
-- `qst_0413`: the four passages of the newer file above; the older file names 72h and 48h and records no approval.
+- `qst_0388` 10, `qst_0392` 08 and `qst_0400` 06: what each rule forbids is not in the files.
+  - The file of `qst_0388` names the customer of the rule and `keepalive`. It has none of the other marks of the incident that the rule names: not `SETTINGS`, not `HTTP/2`, no crash for lack of memory, and not the date of 13 March.
+  - The file of `qst_0392` is about another customer, and about a rewrite of the cookie domain. It does not name the customer of the rule, and it does not name legacy cookies.
+  - None of the seven fields that the rule of `qst_0400` names is in its two files. One file has `tokens_input`, which is a field of the other record.
+- `qst_0413`: the four passages of the newer file above. The older file names 72h and 48h. It asks for an approval of the infra manager and records none. It records that cost-ops approves the termination after the grace window.
 - `qst_0433` 02: the passage above; the tiers and the cadence are in the standard, not as a step before a rotation.
 - `qst_0439` 01: the passage above, in the writeup of 2025-04-19.
 
@@ -179,7 +182,8 @@ The plan of step 4 said: a question with a fact that its documents do not hold i
 | `qst_0400` | `constrained` | Its one no is a rule that cannot be checked. | stays |
 | `qst_0439` | `completeness` | Its one no was wrong: the count is right. | stays |
 
-- **Where the rule comes from.** A second judge over the same verdicts is what one paper on this dataset did: see section 6 of `docs/research/research_notes/成熟方案调研/tests_of_a_judge_model.md`. That both must doubt before a question leaves is a rule of the main agent's own. It is not taken from a published method.
+- **`qst_0413` leaves on a ground of its own.** The rule asks for a doubted fact that states something. All six doubted facts of `qst_0413` are written as rules for an answer, so by the rule alone it would stay. It leaves because two files carry its one document id and say opposite things, and its expected answer fits only the older one. The owner was shown this ground with the choice, and named the five. The sentence of the rule that the owner was given did not set this question apart.
+- **Where the rule comes from.** The section "What the rule follows, and where it is the project's own", below, compares it with outside work.
 - **Doubts on the line count as doubts.** A question that leaves costs little: the file stays inside 30 to 50. A wrong expected answer that stays would bend a score later.
 - **No new draw.** This departs from the plan, and the owner agreed. The plan drew a new question so that no category falls below three. After the five leave, each category has three or more, but for `conflicting_info`, which has one. It had two, and the files serve no third.
 - **The file.** `write_result.py`, printed below, is a script for this one change, which the main agent wrote in the scratch folder. It took the five lines out and changed `null` into `"2026-12-24"` in the 39 other lines that name documents. A comparison with the version before showed: 39 lines differ in that text only, the 6 lines that name no document are as they were, and the order is kept.
@@ -202,11 +206,46 @@ Documents: 31 questions need one, 8 need more, 6 name none
 Expected answers: 39 checked of 39 that can be checked; 6 cannot be checked, because the question names no document
 ```
 
+## What the rule follows, and where it is the project's own
+
+The check for hand-made parts read this change on 2026-12-24. It marked the rule as hand-made, because the first version of this note named no outside work for it and said that none was looked for. It searched, and this section is the rework. The main agent then read three pieces of Inspect in the installed source, and had a subagent fetch the five pages that are marked "fetched" below.
+
+| Outside work | Its rule | How it was read | Fit here |
+|---|---|---|---|
+| The dataset's own vote on the documents of a question: `evaluate_documents_with_consensus` at `v1.0.0`, and section 5.3 of its paper | Up to three replies of a model judge. A majority decides for each document. A tie keeps a gold document. | The code: section 5.1 of `tests_of_a_judge_model.md`. The paper: fetched, and section 5.3 came as a summary. | The closest. It votes on documents and not on facts. A split keeps what the dataset says, as here. |
+| Inspect, the scorer `cascade` | Scorers run in order. The first that accepts settles the sample. A later one runs only on what the earlier ones did not accept. | Read in the installed source, 0.3.298. Not run. | This is the flow that was used. The second reader read only what the grader refused, and a fact counts as not held only when both refuse it. |
+| Inspect, the reducer `majority` | A value wins only when more than half of a panel carries it. With no majority the sample has no score. | Read in the installed source. Not run. | With two readers a no wins only when both say no. A split is left open there, so "a split keeps the question" must be said. |
+| CLEV, arXiv 2503.08542 | Two model judges. A third is asked only when the two differ. | Fetched: the abstract and the start of the paper. | Fits as a method. Its judges were compared with people, which this project does not do. No code was found. It would ask a third reader for the facts with a split: see below. |
+| SWE-bench Verified | Three people label each sample. A flag of any one of them removes it. Its makers call this "likely to be overzealous". | Fetched, in full. | It needs people. Way A above is the nearest to it: one flag removes. The owner's rule is the opposite. |
+| Platinum benchmarks, arXiv 2502.03461 | Several models answer. A person reads each item on which a model errs, and removes it or gives it a new label. | Fetched: the abstract and the start of the paper. | It needs a person who reads. The owner does not read verdicts. |
+| `cleanlab`, its part for several annotators | It works out a consensus label from many annotators. | Not read by the main agent: as the check for hand-made parts gave it. Unverified. | Too heavy for 18 verdicts of two readers. |
+
+**What the rule follows.** A fact counts as not held only when the grader and the second reader both refuse it. That is the flow of `cascade`, and it is what `majority` gives for a panel of two. A split keeps the question, as a tie keeps a gold document in the dataset's own vote.
+
+**What stays the project's own**, with the reason for each:
+
+- **Two readers, and no third on a split.** The dataset asks up to three times, and CLEV asks a third judge when two differ. Here a split keeps the question. Among the questions that stay, two facts that state something have a split. For `qst_0439` 01 the grader refused and the second reader accepts. For `qst_0341` 09 the grader accepted and the blind reader doubts. A third reader for these two would cost no request on the owner's key. It was not asked: the owner decides.
+- **The second reader of the 18 knew the verdict.** The sample of the next section was read blind.
+- **Facts that are rules for an answer are left aside.** No published method was found for such facts with a document in the place of an answer.
+- **`qst_0413` leaves on a ground of its own**, as said above.
+- **The readers are models.** Two of the methods above rest on people.
+
+**A correction.** The first version of this note said that a second judge over the same verdicts "is what one paper on this dataset did". That paper, arXiv 2607.26497, scored its answers a second time with another judge to measure agreement: 96.2% of the verdicts. By the page that was fetched, it settled no difference with it and removed nothing. So it is a source for a second judge as a check, and not for a rule by which a question leaves.
+
+**Why the second reads were made by subagents and not by a tool.** Section 3 of `tests_of_a_judge_model.md` compared ten ready-made ways to test a judge. By its table none of them tests a judge of the project's own with no person as it is, and that note recommends no new tool: the checks stay inside Inspect, where controls run as samples with a known grade. The controls in the sample of the next section follow that. The reads themselves were made outside Inspect, by subagents of the session, because such a read costs no request on the owner's key. The check for hand-made parts named pieces of Inspect that a later run can use, and task 5 weighs them:
+
+- A second grader over a kept log, with `inspect score --action append`. It costs requests on the key.
+- `precomputed_scores`, which attaches verdicts made outside Inspect to a log by the id of a sample. It could have held the letters of the second readers.
+- The metric `krippendorff_alpha`, for the agreement of judges.
+- `cascade` and `majority`, above.
+
+The main agent read `cascade`, `majority` and `precomputed_scores` in the source, saw that the metric and the option are there, and ran none of them.
+
 ## A blind sample of the facts with the verdict yes
 
 **Why.** The second read above looks at the facts that the grader refused. It cannot show a fact that the grader let pass and should not have.
 
-**How.** `draw_sample_of_yes.py`, printed below, drew with the seed 20261224: ten of the questions that have two or more facts with the verdict yes, and two such facts from each. Four facts with the verdict no that the first second read had marked A were mixed in as controls: `qst_0271` 10, `qst_0358` 05, `qst_0384` 02 and `qst_0433` 02. The order was shuffled. A second subagent, `researcher` on Sonnet, got the 24 facts and the 25 files. It was not told what the grader had said. It read every file in full.
+**How.** `draw_sample_of_yes.py`, printed below, drew with the seed 20261224: ten of the questions that have two or more facts with the verdict yes, and two such facts from each. So it is not a plain draw from the 214 facts: a question with one such fact could not be drawn, and each drawn question gives two. Four facts with the verdict no that the first second read had marked A were mixed in as controls: `qst_0271` 10, `qst_0358` 05, `qst_0384` 02 and `qst_0433` 02. The order was shuffled. A second subagent, `researcher` on Sonnet, got the 24 facts and the 25 files. It was not told what the grader had said. It read every file in full.
 
 | Fact | Grader | Blind reader | What differs |
 |---|---|---|---|
@@ -239,7 +278,7 @@ Expected answers: 39 checked of 39 that can be checked; 6 cannot be checked, bec
 
 - All four controls came back as held in part. So the two second reads agree on them, and the blind reader does find a difference when one is there.
 - Of the 20 facts with the verdict yes: 17 held, of which 2 on the line; 2 held in part, of which 1 on the line; 1 a rule. None was found that the documents do not hold.
-- So the grader let small differences pass in about one fact of ten here. With 20 facts this share is rough.
+- So the grader let small differences pass in about one fact of ten here. With 20 facts, drawn in this way, the share is rough.
 - 6 of the 20 facts are of questions that left the file. Of the 14 facts of questions that stay: 12 held, 1 held in part, 1 a rule.
 - `qst_0341` stays, by the owner's rule: only the blind reader doubts its fact 09, and the grader does not. The main agent found the two passages that the blind reader names for it.
 
@@ -258,6 +297,7 @@ Expected answers: 39 checked of 39 that can be checked; 6 cannot be checked, bec
 - 194 of the 214 facts with the verdict yes were read by the grader only.
 - No second grader ran over all 232 facts in the same harness. For `claude-sonnet-5-6` at 2 and 10 dollars for a million tokens: the input would be about 2.89 dollars if it counts the tokens as this model does, which is not known. The output is not known: at this run's 33,336 tokens it would be 0.33 dollars, and `max_tokens` 8,000 allows 18.56 dollars at most. The main agent advised the owner not to run it now, and to compare the judges in task 5.
 - No question was drawn in the place of the five.
+- No third reader read the two facts on which the grader and a second reader differ in questions that stay: `qst_0439` 01 and `qst_0341` 09.
 - The six questions that name no document are not checked. The owner has not yet said whether they stay: point 9 of `docs/status.md`.
 - The real run kept no record of its requests and its connections.
 - The stop after five errors was seen in the rehearsal only.
@@ -269,6 +309,8 @@ Expected answers: 39 checked of 39 that can be checked; 6 cannot be checked, bec
 
 - The provider's pages, read on 2026-12-24: "Choosing the right model", <https://platform.claude.com/docs/en/about-claude/models/choosing-a-model>; "Define success criteria and build evaluations", <https://platform.claude.com/docs/en/test-and-evaluate/develop-tests>; "Claude Haiku 5.5", <https://platform.claude.com/docs/en/models/haiku-5-5/overview>; "Migrating to API version 2026-10-21", <https://platform.claude.com/docs/en/api/migration-2026-10-21>, of which a search result was read for the header of the key; "Rate limits", <https://platform.claude.com/docs/en/api/rate-limits>, of which a search result was read.
 - The dataset: <https://github.com/onyx-dot-app/EnterpriseRAG-Bench> at the tag `v1.0.0`, MIT. `docs/sources.md` has the rows.
+- For the comparison of the rule, fetched on 2026-12-24 by a subagent that sums up a page; a long page was cut at about 40,000 characters: CLEV, <https://arxiv.org/abs/2503.08542>; SWE-bench Verified, <https://openai.com/index/introducing-swe-bench-verified/>; platinum benchmarks, <https://arxiv.org/abs/2502.03461>; the paper of the dataset, <https://arxiv.org/abs/2605.05253>; "BM25 Wins at Scale", <https://arxiv.org/abs/2607.26497>. `cleanlab`, <https://pypi.org/project/cleanlab/>, was not read by the main agent.
+- Inspect's page on several scorers, which the check for hand-made parts read: <https://inspect.aisi.org.uk/multiple-scorers.html>. The main agent read the files `scorer/_cascade.py`, `scorer/_reducer/reducer.py` and `scorer/_precomputed.py` of the installed package.
 - Inspect 0.3.298 and `anthropic` 2.25.0: `docs/sources.md` and the trial note.
 - The log of the run is in the scratch folder of the session, 2,976,980 bytes. It holds the text of the documents and stays out of the repository. That folder can be cleared.
 
