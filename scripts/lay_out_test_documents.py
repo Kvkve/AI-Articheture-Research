@@ -64,15 +64,22 @@ class ListShape(BaseModel):
     sets: list[SetShape] = Field(min_length=1)
 
 
+# scripts/check_questions.py uses this function, names_of_included_sets and
+# read_sets too, so that both commands read the sets and report a fault in one way.
+
+
+def describe_first_fault(error: ValidationError) -> str:
+    """Return one line: the text of the error itself has several."""
+    first_fault = error.errors()[0]
+    place = ".".join(str(part) for part in first_fault["loc"]) or "the top level"
+    return f"{place}: {first_fault['msg']}"
+
+
 def check_shape(package: object) -> None:
     try:
         ListShape.model_validate(package)
     except ValidationError as error:
-        # The text of the error itself has several lines, and this command
-        # prints one.
-        first_fault = error.errors()[0]
-        place = ".".join(str(part) for part in first_fault["loc"]) or "the top level"
-        raise ValueError(f"{place}: {first_fault['msg']}") from error
+        raise ValueError(describe_first_fault(error)) from error
 
 
 def check_names_are_unique(kind: str, entries: list[dict[str, Any]]) -> None:
@@ -118,16 +125,27 @@ def read_sets(package: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return sets
 
 
+def names_of_included_sets(name: str, sets: dict[str, dict[str, Any]]) -> list[str]:
+    """Return the sets that a set includes, directly or through others, each once.
+
+    A set comes after the sets that it includes itself.
+    The sets must come from read_sets: a set that includes itself has no end here.
+    """
+    set_names: list[str] = []
+    for included in sets[name]["includes"]:
+        set_names.extend(names_of_included_sets(included, sets))
+        set_names.append(included)
+    return list(dict.fromkeys(set_names))
+
+
 def archives_of_set(name: str, sets: dict[str, dict[str, Any]]) -> list[str]:
     """Return the names of the archives of a set, each once.
 
     The archives of the included sets come first, in the order of the list.
-    The sets must come from read_sets: a set that includes itself has no end here.
     """
     archive_names: list[str] = []
-    for included in sets[name]["includes"]:
-        archive_names.extend(archives_of_set(included, sets))
-    archive_names.extend(sets[name]["add"])
+    for set_name in [*names_of_included_sets(name, sets), name]:
+        archive_names.extend(sets[set_name]["add"])
     # Two included sets can share an archive. A dict keeps the first of each
     # name, and keeps the order, which a Python set does not.
     return list(dict.fromkeys(archive_names))
