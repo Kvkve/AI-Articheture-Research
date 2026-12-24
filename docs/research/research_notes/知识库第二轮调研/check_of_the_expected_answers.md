@@ -10,7 +10,7 @@ The questions, the facts and the documents are those of EnterpriseRAG-Bench at t
 - **Tokens and cost.** 1,443,711 input tokens and 33,336 output tokens, of which 32,314 were thinking. By the price list that is about 16 cents. The estimate was 10 to 15 cents for the input and at most 93 cents for the output.
 - **Verdicts.** 214 yes and 18 no. No fact was left with no verdict. The 18 are in 9 questions.
 - **A second read of the 18.** For 10 the documents do not hold the fact, or hold only a part of it. For 4 the documents hold it, and the grader was wrong. 4 are rules for an answer, which a document cannot be checked against in this way.
-- **The owner's decision.** A question leaves the file only when the grader and the second reader both doubt a fact that states something. 4 questions leave by this rule. A fifth, `qst_0413`, leaves on a ground of its own: its one document id is on two files that say opposite things. 4 questions stay with one fact that the grader refused, and no question is drawn in the place of one that left. The file now has 45 questions, 39 of them with the date of the check.
+- **The owner's decision.** A question leaves the file only when the grader and the second reader both doubt a fact that states something. 4 questions leave by this rule. A fifth, `qst_0413`, leaves on a ground of its own: its one document id is on two files that say opposite things. 4 questions stay with one fact that the grader refused, and no question is drawn in the place of one that left. After this the file had 45 questions, 39 of them with the date of the check.
 - **A blind sample of 20 facts with the verdict yes.** A second reader found 17 held, 2 held in part and 1 a rule. It found none that the documents do not hold. So the grader lets some small differences pass.
 - **Not done.** No person read a verdict. 194 of the 214 facts with the verdict yes were read by the grader only. No second grader ran over all 232 facts.
 
@@ -188,7 +188,7 @@ The plan of step 4 said: a question with a fact that its documents do not hold i
 - **No new draw.** This departs from the plan, and the owner agreed. The plan drew a new question so that no category falls below three. After the five leave, each category has three or more, but for `conflicting_info`, which has one. It had two, and the files serve no third.
 - **The file.** `write_result.py`, printed below, is a script for this one change, which the main agent wrote in the scratch folder. It took the five lines out and changed `null` into `"2026-12-24"` in the 39 other lines that name documents. A comparison with the version before showed: 39 lines differ in that text only, the 6 lines that name no document are as they were, and the order is kept.
 
-What `scripts/check_questions.py` prints now:
+What `scripts/check_questions.py` printed after this change:
 
 ```text
 Questions: 45 (first 26, with-jira 19)
@@ -300,7 +300,7 @@ The check for hand-made parts also looked at three tools outside Inspect for a s
 - No second grader ran over all 232 facts in the same harness. For `claude-sonnet-5-6` at 2 and 10 dollars for a million tokens: the input would be about 2.89 dollars if it counts the tokens as this model does, which is not known. The output is not known: at this run's 33,336 tokens it would be 0.33 dollars, and `max_tokens` 8,000 allows 18.56 dollars at most. The main agent advised the owner not to run it now, and to compare the judges in task 5.
 - No question was drawn in the place of the five.
 - No third reader read the two facts on which the grader and a second reader differ in questions that stay: `qst_0439` 01 and `qst_0341` 09.
-- The six questions that name no document are not checked. The owner has not yet said whether they stay: point 9 of `docs/status.md`.
+- The six questions that named no document were not checked: this way of checking needs documents. The owner decided on them later on 2026-12-24. The three with no answer in the documents stay, and the three broad ones left. Since then the file holds 42 questions. `docs/tasks.md` has the record, under task 3.
 - The real run kept no record of its requests and its connections.
 - The stop after five errors was seen in the rehearsal only.
 - The bill of the provider was not read.
