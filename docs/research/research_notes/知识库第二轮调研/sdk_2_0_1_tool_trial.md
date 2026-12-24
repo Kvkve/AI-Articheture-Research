@@ -1,10 +1,10 @@
-# A trial of tools on the Copilot SDK 2.0.1 (2026-12-22)
+# A trial of tools on the Copilot SDK 2.0.1 (2026-12-22 and 2026-12-23)
 
-This is task 2 of the second milestone, the part against a local stand-in for the model provider. No request went to a real model, and nothing was paid. The questions and their numbers are those of `docs/tasks.md`, task 2. Dates and times are US Eastern Time.
+This is task 2 of the second milestone. All of it ran against a local stand-in for the model provider, but one part: question 8 ran with the real model on 2026-12-23, with the owner's yes, in 15 requests that cost about $0.003. The questions and their numbers are those of `docs/tasks.md`, task 2. Dates and times are US Eastern Time.
 
 A sentence in this note says what was seen in a run. What was only read in a file is marked "read, not run".
 
-The part with the two MCP servers ran later on the same day, 2026-12-22, from 17:09 to 17:19, after the owner had accepted the three licenses that had stopped it. Four more tries with the servers ran at 17:40, after two readers had read that part (`mcp_round_2.json`). The rest of the note is from the first part, in the night before.
+The part with the two MCP servers ran later on the same day, 2026-12-22, from 17:09 to 17:19, after the owner had accepted the three licenses that had stopped it. Four more tries with the servers ran at 17:40, after two readers had read that part (`mcp_round_2.json`). The run with the real model was on 2026-12-23 at 18:53: one script, one run. Everything else in the note is from the first part, in the night of 2026-12-22.
 
 ## The result in short
 
@@ -20,6 +20,7 @@ The part with the two MCP servers ran later on the same day, 2026-12-22, from 17
    - A hook that fails does not stop a call. The call goes on to the handler. Seen with the tool of the application and with `view`.
    - A hook that answers "allow" goes past the handler. The handler is then not asked. Seen with the same two tools.
    - When the function of a tool raises an error, the cause is lost. It is in no event, in no session file, in no log line of the SDK, and the hook for failed calls gets only a general text. A function that returns a failure can hand the cause on.
+5. **With the real model, the tool of the application was used well** (question 8, 2026-12-23). `claude-haiku-5-5` called no tool for three questions that needed none, the right note for three questions that needed one, and both notes in one answer for two questions that needed two. All eight answers were right. A question with a call took two requests and about 2.5 seconds, and cost about $0.0002. In all 15 requests the SDK's count of input tokens was the sum of the provider's three counts, so it includes the tokens read from the cache and written to it. The file tools and the servers were not tried with a real model.
 
 ## Method
 
@@ -45,6 +46,16 @@ The part with the two MCP servers ran later on the same day, 2026-12-22, from 17
   - The first script, `mcp_explore.py`, ran twice. The first run had the environment of the shell that started it (`mcp_explore_first_run.json`). It showed that a server gets all of it, and that shell held real variables of the coding tool, a token among them. No sign was seen that a server used or sent them: the recorder got no request, and the samples of `lsof`, which can miss a short connection, showed none to another machine. Every later run started with an almost empty environment.
   - Two scripts ran more than once, and the last run is kept. `mcp_ways_out.py` ran three times: a guard was added after the first run, and in the second the trial's own handler failed on a wrong field name. `mcp_ask_first.py` ran twice, because the first kill came while the server was still starting.
   - The four tries at 17:40 are in one script, `mcp_round_2.py`, which ran once. Each try that used `vault` began with a new, empty index, because an index of the first tries can hold the outside text.
+- Added for the run with the real model, on 2026-12-23:
+  - The script is `real_model_run.py`, as it was written in the night of 2026-12-22. It was not changed for the run, so its first lines still say that it has never been run.
+  - The model was `claude-haiku-5-5` at `https://api.anthropic.com`, the defaults of `backend/app/config.py`. The script printed both before its first request (`real_model_run.2026-12-23.log`).
+  - A small forwarder in the script stood on 127.0.0.1 between the runtime and the provider. It passed each request on, noted the provider's own count of tokens from each answer, and would have refused every request after the 24th. It did not record the requests themselves.
+  - Ten questions about a made-up firm. Eight were a conversation each: three that need no tool, three that need one note, and two that need two notes. Two more were one conversation with a system prompt of 24,988 characters, to see the cache. A hook would have refused a fourth call in one answer. No answer came near that.
+  - The start. A new script, `run_real_model.sh`, asks for the key at a hidden prompt, in a shell that it starts through `env -i` with six variables, and then starts `real_model_run.py`. So the key was on no command line and in no file, and the run got nothing of the environment of the coding session. The main agent started it in a tab of the owner's terminal, and the owner typed the key there.
+  - Before the owner typed the key, the main agent ran the script three times against the stand-in with a made-up key: once alone, and twice through `run_real_model.sh`. Each time 16 requests were answered, and the key was in a header of each and in no file. After the real run it ran it twice more through `run_real_model.sh`, to keep what the runtime puts into a request. `dry_run_of_the_real_model_script.py` at the end of this note is the last form of the script that did this. Its earlier forms printed less and are not kept. The files of its last run are `real_model_run.dry_run_against_the_stand_in.json`, `.log` and `.txt`, and `real_model_run.dry_run_requests.json`.
+  - The requests of the real run were not recorded. What this note says about their content comes from the run against the stand-in, with the same script and the same runtime.
+  - The checks of the project, `./scripts/check.sh`, ran on the same machine during the real run. So its seconds may be a little too high. The counts of requests and tokens do not depend on that.
+  - After the run the main agent gave the two files of the result names with the date: `real_model_run.2026-12-23.json` and `real_model_run.2026-12-23.log`.
 
 ## The tool that the application defines
 
@@ -481,7 +492,50 @@ With an MCP server (`mcp_ways_out.json`), only its tool for reading was allowed.
 
 ## A part of question 8 that needs no real model (`usage_with_cache.json`)
 
-The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 written to it, in the form of the Anthropic Messages API. There, `input_tokens` leaves out the other two. The SDK reported 1,370 input tokens, 300 read and 70 written. **So the count of input tokens of the SDK includes the tokens read from the cache, and also those written to it.** Code that works out the cost must take both away first. The run with the real model should confirm this with real numbers.
+The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 written to it, in the form of the Anthropic Messages API. There, `input_tokens` leaves out the other two. The SDK reported 1,370 input tokens, 300 read and 70 written. **So the count of input tokens of the SDK includes the tokens read from the cache, and also those written to it.** Code that works out the cost must take both away first. The run with the real model confirmed it with real numbers: see the next part.
+
+## 8. With the real model (`real_model_run.2026-12-23.json`)
+
+One run, on 2026-12-23 at 18:53. 15 requests went to `claude-haiku-5-5`. The provider answered each with the status 200, and no answer held an error.
+
+**Does the model call the tool when the question needs it, and not otherwise? Yes, in all eight questions.**
+
+| Question | Calls of `look_up_note` | Requests | Seconds | Tokens in | Of them read from the cache | Tokens out | Cost |
+|---|---|---|---|---|---|---|---|
+| What is 2 + 2? | none | 1 | 1.64 | 514 | 0 | 60 | $0.00008 |
+| Which is the largest planet of the solar system? | none | 1 | 1.16 | 519 | 0 | 84 | $0.00011 |
+| Say good morning in French. | none | 1 | 0.50 | 513 | 0 | 8 | $0.00006 |
+| How many days of holiday does Bluefin Kites give? | `holidays` | 2 | 2.50 | 1,134 | 519 | 190 | $0.00018 |
+| Does a trip by train need an approval at Bluefin Kites? | `travel` | 2 | 2.39 | 1,127 | 522 | 223 | $0.00019 |
+| What is the printer on floor 2 of Bluefin Kites called? | `printers` | 2 | 2.36 | 1,132 | 523 | 189 | $0.00018 |
+| How many days of holiday do we have, and what is the printer on floor 2 called? | `holidays` and `printers`, in one answer | 2 | 2.55 | 1,273 | 526 | 243 | $0.00022 |
+| Does a trip by train need an approval, and how many days of holiday do we have? | `travel` and `holidays`, in one answer | 2 | 2.82 | 1,295 | 525 | 252 | $0.00023 |
+| Say good morning in French. (with the long system prompt) | none | 1 | 2.02 | 11,570 | 0 | 176 | $0.00153 |
+| And in Spanish? (the same conversation) | none | 1 | 1.74 | 11,790 | 11,566 | 114 | $0.00020 |
+| **All** | | **15** | | **30,867** | **14,181** | **1,539** | **$0.00297** |
+
+"Tokens in" is the sum of the provider's three counts for the requests of a question: `input_tokens`, the tokens written to the cache, and the tokens read from it. "Tokens out" is the provider's `output_tokens`. The seconds run from the send of the message until the session is idle.
+
+- Each answer was right by the made-up notes, and each was one sentence, as the system prompt asks.
+- With two notes, the model asked for both calls in one answer, both times. So a question with two calls took two requests, like a question with one. The case of one call after the other did not come up.
+- The model wrote no text before a call. The first of the two messages of such an answer is empty.
+- Thinking. The requests carry `thinking` of the type "adaptive" (`real_model_run.dry_run_requests.json`). The provider counted thinking tokens in 10 of the 15 requests: 905 of the 1,539 output tokens. Thinking is paid as output.
+- The provider named the service tier "standard", the place of inference "global" and the speed "standard" in each answer.
+
+**The count of tokens.** In each of the 15 requests, the SDK's `inputTokens` was the sum of the provider's three counts, and `cacheReadTokens`, `cacheWriteTokens` and `outputTokens` were the provider's own numbers. One example, the second request of the first question with a call: the provider counted 2 input tokens, 90 written to the cache and 519 read from it; the SDK reported 611, 519 and 90. So code that works out a cost from the SDK's numbers must take the cached tokens out of `inputTokens` first, as the part with the stand-in said.
+
+**The cache.**
+
+- The runtime marks three places of each request for the cache: the system prompt, the list of tools, and the last part of the last user message (`real_model_run.dry_run_requests.json`; the first PoC saw the marks of the system prompt and of the user message, `sdk_trial_run.md`).
+- Inside one answer: the second request of a question with a call read from the cache what the first had written, 519 to 526 tokens.
+- Inside one conversation: the second message read the 11,566 tokens that the first had written. The first of these two requests cost $0.00153, and the second $0.00020.
+- Between conversations: not seen. The eight questions were eight conversations with the same system prompt and the same tool, and the first request of each read nothing from the cache. Such a request had 513 to 530 tokens in all. So the start that the eight share, which is the request without its question and its time line, is shorter than the shortest text that this model caches: 512 tokens, by the provider's [page of the model](https://platform.claude.com/docs/en/models/haiku-5-5/overview) (read on 2026-12-23). That the shared start is too short is worked out from these numbers and was not measured. With the long system prompt only one conversation ran. **Whether a second conversation reads the start that a first one wrote is open.** The product would gain from it, because every conversation has the same system prompt and the same tools.
+- The shortest text. Two of the three requests without a call were written to no cache: they had 514 and 513 input tokens in all. The third had 519, and 515 of them were written. In a request that is written to the cache, 4 tokens stay outside. Without them the two requests have 510 and 509 tokens, below the 512 of the provider's page. This is a reading that fits the numbers. It was not shown.
+- Every write went to the cache of 5 minutes, and none to the cache of one hour.
+
+**The cost.** $0.00297, worked out from the usage records of the provider at the prices of the provider's [price page](https://platform.claude.com/docs/en/about-claude/pricing) (read on 2026-12-23) for `claude-haiku-5-5` and prompts up to 100,000 tokens: $0.10 for a million input tokens, $0.125 for a million tokens written to the 5-minute cache, $0.01 for a million tokens read from the cache, and $0.50 for a million output tokens. These are the prices that `sdk_trial_run.md` read on 2026-11-27. The owner's account was not read, so the bill itself was not seen. The estimate of the script was $0.014 for 17 requests. It took 1,100 output tokens for each request, and the real requests had 8 to 176.
+
+**The time of day.** Both answers of the conversation with the long system prompt spoke of the time. The first said "it's 6:53 PM here". The runtime puts a line `<current_datetime>` in front of each user message, with the local time of the machine and its distance from UTC (`real_model_run.dry_run_requests.json`; `sdk_trial_run.md` saw it too). So the model knows the local time of the server and may speak of it. The eight short conversations got the same line and did not speak of it.
 
 ## What left the machine
 
@@ -496,6 +550,14 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
   - The run at 17:40 (`mcp_round_2.json`): no request at the recorder, no connection to another machine in 48 samples of `trial.py`, nothing changed in the home folder one level deep, and no process left. The second watcher did not run in it.
 - What this cannot show. A program that ignores the proxy variables is not seen by the recorder. `lsof` was asked about 5 times a second or less, 5 to 60 times in a run of the questions, so a short connection can be missed. A lookup of a host name is seen by neither.
 - The runtime wrote one file by itself: `Library/Application Support/Microsoft/DeveloperTools/deviceid` in the home folder, which was the scratch folder here. So the product should write such a file into the home folder of the user that it runs as. That was not looked at.
+- **The run with the real model.** 15 requests went to `https://api.anthropic.com`, through the forwarder of the script. The proxy recorder got no request, so the runtime asked for nothing else through the proxy variables. This run had no watcher with `lsof`. The requests themselves were not recorded. By the run of the same script against the stand-in (`real_model_run.dry_run_requests.json`), a request holds:
+  - the system prompt of the script, the name and the description of the tool, and the question;
+  - the line `<current_datetime>` in front of each question, with the local time of the machine and its distance from UTC;
+  - the made-up notes that the tool gave back;
+  - the settings `max_tokens` 128,000, `temperature` 1, `thinking` of the type "adaptive", the effort "medium", and `stream`;
+  - headers that name the system and the processor of the machine (`x-stainless-os: MacOS`, `x-stainless-arch: arm64`) and the provider's library (`user-agent: Anthropic/JS 0.94.0`).
+
+  The script reads no file of the repository and no test document, so none was in a request.
 
 ## Which ways work, and what the product must do
 
@@ -505,6 +567,8 @@ The stand-in reported 1,000 input tokens, 300 tokens read from the cache and 70 
 | The file tools of the SDK | Yes |
 | A server that speaks MCP: `@modelcontextprotocol/server-filesystem` 2.5.0 | Yes, and it held to its folder in every try. The handler was not asked. |
 | A server that speaks MCP: `markdown-vault-mcp` 8.0.0 | Yes. Its search follows links out of the folder, unless a setting or the sandbox stops it. The handler was not asked. |
+
+With the real model, only the first way was tried, on 2026-12-23: see "8. With the real model". It worked there too. The file tools and the servers were not tried with a real model.
 
 **Neither server is the choice for task 6.** The owner chooses the first knowledge source after a comparison of three candidates or more. What stands here about the two servers is what one trial saw.
 
@@ -555,15 +619,24 @@ The lists below name the piece that the SDK brings for each point. What nobody t
 - The limit on calls. The SDK brings two pieces, and they are not the same thing:
   - The hook `on_pre_tool_use`, in 2.0.1. It can count calls and refuse one after a limit. The model can still answer after that. It must be given again on each resume.
   - The setting `max_tool_turns`, not in 2.0.1. Version 2.0.4 of 2026-11-27 is the first that has it, and the newest, 2.0.16 of 2026-12-18, has it too. By its documentation it counts turns of the model and not calls: three calls in one message are one turn. At the limit the runtime sends `session.error` and gives no final answer. All of this is read, not run. The main agent and a check read it on 2026-12-22, in the source and the documentation at the tags of the SDK's repository and in the list of versions on PyPI. By this description the two could work together; not tried.
-- Choose what the page shows when the model writes a sentence before a call.
+- Choose what the page shows when the model writes a sentence before a call. In the run with the real model it wrote none.
 - Take the use of tokens from the live event `assistant.usage`, or the total from `session.shutdown`. The first `session.shutdown` of a conversation can have no total.
 - A hook or a handler that fails is in the log of the SDK. A function of a tool that fails is not.
+- The cost of an answer. The SDK's `inputTokens` is the sum of three counts that have three prices: plain input, written to the cache, and read from it. Take `cacheReadTokens` and `cacheWriteTokens` out of it first. Before code for this is written, look for a ready-made table of prices and a ready-made sum: task 2 looked for none.
+- An answer with a call is two requests to the model, also with two calls when the model asks for both at once. With `claude-haiku-5-5` and a short note that took about 2.5 seconds and $0.0002, in one run.
+- The runtime tells the model the local time of the server with each message. An answer can speak of it.
+- A system prompt with its tools below 512 tokens is not kept in the cache by itself for `claude-haiku-5-5`. Whether a longer one is read by the next conversation is open.
 
 ## What is open
 
-1. Question 8, with the real model: whether it calls the tool when the question needs it and not otherwise, how many requests, tokens and seconds a question takes, and the count of cached tokens. The script is ready and was not run: `real_model_run.py`, at the end of this note. It would send 15 to 17 requests. By an estimate of the script that is about 34,000 input tokens and 19,000 output tokens, about $0.014 at the prices in `sdk_trial_run.md`. A forwarder in the script refuses every request after the 24th. The script was checked for its form, and it was started once without its argument and without a key: the imports work, it prints the estimate, and it stops. The rest never ran, so its first run may show a fault.
+1. With the real model, after the run of 2026-12-23:
+   - whether a second conversation reads from the cache the start that a first one wrote, with a system prompt and tools of 512 tokens or more;
+   - questions where the right tool or the right note is less plain, and many runs of each: the run had ten easy questions, and each ran once;
+   - a result of a tool that holds an instruction, which question 15 tried only against the stand-in;
+   - the file tools and an MCP server with a real model;
+   - a model other than `claude-haiku-5-5`.
 2. The permission request of the kind `mcp`. No tool that could be called raised one. A tool that its server does not mark as read-only, and that does no harm, would show it.
-3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, the calls of this trial worked on it. One thing speaks for a newer version: `max_tool_turns` is not in 2.0.1. Whether the pin moves is the choice of the owner. An MCP server works on it too, but no tool that was called reached the handler, and all of them were marked read-only. By the release notes, version 2.0.2 and later change that for read-only tools (read, not run), so this is a second thing that speaks for a newer version. Whether a real model uses the tools well is question 8.
+3. Whether version 2.0.1 is enough. For a tool of the application and for the file tools, the calls of this trial worked on it. One thing speaks for a newer version: `max_tool_turns` is not in 2.0.1. Whether the pin moves is the choice of the owner. An MCP server works on it too, but no tool that was called reached the handler, and all of them were marked read-only. By the release notes, version 2.0.2 and later change that for read-only tools (read, not run), so this is a second thing that speaks for a newer version. With the real model, the tool of the application worked on 2.0.1 too (question 8).
 4. The sandbox on Linux, also with a server.
 5. `max_tool_turns` from version 2.0.4 on, alone and next to the hook.
 6. `configure()` with the patterns of question 10 and with both folders in one `grep`, a handler that asks the SDK's own path checks, and what a read in the folder `installed-plugins` does after `configure()`.
@@ -579,26 +652,28 @@ The lists below name the piece that the SDK brings for each point. What nobody t
 - Of the ways out of the folder, only those in the tables were tried.
 - With the servers: one run of each script counts, five small files, and one server in a session at a time. The times are of this machine. The four tries at 17:40 ran once each, and each setting was tried with one value. When the main agent checked the result, it ran `mcp_question_13.py` a second time under another name, at 17:30: every case came out the same, and only the number of samples of `lsof` differed (`main_agent_rerun_13.json`).
 - A failure of the runtime itself, and a new process of the backend between two messages, were not tried.
+- The run with the real model: one model, ten easy questions, each asked once, one tool, and three made-up notes of one sentence each. It shows that the path works and what it costs. It does not show how often the model chooses well.
 
 ## The key
 
 Each run made its own key and wrote it to no file. At the end of each run, while the key was still known, the script searched the files in `sessions/`, `output/`, `tmp/`, `home/` and `scripts/` for it: no file held it. After all runs, `search_for_keys.sh` looked for text in the form of these keys: 0 files in the scratch folder of the trial and 0 in the repository. It left out the installed packages and the folder `data` of the repository. Its control, a file with text of this form, was found (`search_for_keys.txt`).
 
 The seven runs with the servers did the same, and no file held the key of its run. `search_for_keys.sh` ran again after them: the control was found, 0 files in the scratch folder of the trial and 0 in the repository (`mcp_search_for_keys.txt`). The run at 17:40 did the same, and the search after it found the same (`mcp_round_2_search_for_keys.txt`).
+The run with the real model used the owner's key. The owner typed it at a hidden prompt in a tab of the terminal, into a shell that `run_real_model.sh` had started through `env -i`. It was on no command line. At the end of the run, while the key was still known, the script searched every file of the scratch folder of the trial for it, the installed servers too: no file held it (`real_model_run.2026-12-23.log`). The run changed no file of the repository. The main agent does not know the key. It searched for `sk-ant-`, the start that it expects of a key of this provider: 0 files in `output/`, `sessions/`, `home/`, `tmp/`, `state/` and `scripts/` of the trial, and 0 files of the repository. That the owner's key has this start is unverified.
 
 ## The scripts
 
 They are throwaway code. They are no base for the product. Task 4 first compares ready-made stand-ins for a model provider and does not start from `ToolStandIn`. The path check and the counter show what the SDK does. They are not reviewed product code.
 
-`run.sh` starts the scripts of the questions. The scripts for the servers are started by `run_mcp.sh`, which calls `run.sh`. The script for the real model is started by hand, as below: it needs an argument and a longer `PYTHONPATH`. It starts from `backend/`, with the key in `POC_MODEL_API_KEY`, and only when the owner has agreed:
+`run.sh` starts the scripts of the questions. The scripts for the servers are started by `run_mcp.sh`, which calls `run.sh`. The script for the real model is started by `run_real_model.sh`, in a terminal, and only when the owner has agreed. It asks for the key at a hidden prompt:
 
 ```bash
-PYTHONPATH=tests:. uv run --no-sync python <folder of the scripts>/real_model_run.py --the-owner-agreed
+bash <folder of the scripts>/run_real_model.sh <folder backend/ of the repository>
 ```
 
-Without the argument it prints the estimate and stops before any request.
+Started alone and without its argument, `real_model_run.py` prints the estimate and stops before any request.
 
-The order: what all scripts share, then one script for each group of questions, then the second round, then the script for the real model, then the script that starts the others and the two small searches. `trial.py` got three lines after the first seven runs, for the control of the second round. They change nothing for the other scripts. The part with the servers added nothing to `trial.py`. Its scripts stand at the end: what they share, one script for each group of questions, `run_mcp.sh`, which starts them, and last `mcp_round_2.py` with the four tries at 17:40.
+The order: what all scripts share, then one script for each group of questions, then the second round, then the script for the real model, then the script that starts the others and the two small searches. `trial.py` got three lines after the first seven runs, for the control of the second round. They change nothing for the other scripts. The part with the servers added nothing to `trial.py`. Its scripts stand at the end: what they share, one script for each group of questions, `run_mcp.sh`, which starts them, and last `mcp_round_2.py` with the four tries at 17:40. Two scripts were added on 2026-12-23 and stand after `real_model_run.py`: `run_real_model.sh`, and `dry_run_of_the_real_model_script.py`, which the main agent wrote to try the first of them against the stand-in.
 
 ### `trial.py`
 
@@ -2475,6 +2550,138 @@ async def main() -> None:
 
 
 asyncio.run(main())
+```
+
+### `run_real_model.sh`
+
+```bash
+#!/usr/bin/env bash
+# Asks for the model key at a hidden prompt and runs real_model_run.py. It costs money.
+# Start it only when the owner has agreed.
+#   run_real_model.sh <folder backend/ of the repository> [NAME=value ...]
+# A setting of the product can follow, for a run against the stand-in:
+#   POC_MODEL_PROVIDER_ADDRESS=http://127.0.0.1:<port>
+set -euo pipefail
+trial="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$1"
+shift
+# Both are looked at before the key is asked for, so that no key is typed for nothing.
+if ! command -v uv >/dev/null; then
+  echo "uv is not on the PATH of this shell."
+  exit 1
+fi
+if [ -e "$trial/output/real_model_run.json" ]; then
+  echo "output/real_model_run.json is there already. Give it another name first."
+  exit 1
+fi
+# The shell that reads the key starts with almost no environment, so nothing of the
+# session reaches the run. The key is typed into that shell: it is on no command line
+# and in no file.
+exec env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 PYTHONPATH=tests:. PYTHONDONTWRITEBYTECODE=1 \
+  UV_CACHE_DIR="$trial/servers/uv_cache" "$@" \
+  bash -c 'printf "Model key: "; IFS= read -r -s POC_MODEL_API_KEY; echo; export POC_MODEL_API_KEY
+set -o pipefail
+uv run --no-sync python "$1/scripts/real_model_run.py" --the-owner-agreed 2>&1 | tee "$1/output/real_model_run.log"' run_real_model "$trial"
+```
+
+### `dry_run_of_the_real_model_script.py`
+
+```python
+"""Runs run_real_model.sh against the stand-in, with a key made now. It reaches no real model and costs nothing.
+
+Written by the main agent on 2026-12-23, to see before the owner types a key that the
+script for the real model works, and to see what the runtime puts into a request.
+
+Run it from the root of the repository:
+  uv run --no-sync --project backend python -B <this file> backend <folder of the trial>
+"""
+
+import json
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+
+backend = Path(sys.argv[1]).resolve()
+trial_folder = Path(sys.argv[2]).resolve()
+sys.path[:0] = [str(trial_folder / "scripts"), str(backend / "tests")]
+
+from trial import ToolStandIn  # noqa: E402
+
+stand_in = ToolStandIn()
+if not stand_in.address.startswith("http://127.0.0.1:"):
+    raise SystemExit("The stand-in is not on this machine.")
+stand_in.start()
+
+usage = {"input_tokens": 900, "output_tokens": 1}
+for text in ("4.", "Jupiter.", "Bonjour."):
+    stand_in.answer_with_usage(text, usage)
+for note, text in (("holidays", "27 days."), ("travel", "No approval."), ("printers", "Otter.")):
+    stand_in.ask_for_tools(("look_up_note", {"name": note}))
+    stand_in.answer_with_usage(text, usage)
+# Two calls in one answer.
+stand_in.ask_for_tools(("look_up_note", {"name": "holidays"}), ("look_up_note", {"name": "printers"}))
+stand_in.answer_with_usage("27 days, and Otter.", usage)
+# Two calls, one after the other.
+stand_in.ask_for_tools(("look_up_note", {"name": "travel"}))
+stand_in.ask_for_tools(("look_up_note", {"name": "holidays"}))
+stand_in.answer_with_usage("No approval, and 27 days.", usage)
+# The two messages with the long start.
+stand_in.answer_with_usage(
+    "Bonjour.",
+    {"input_tokens": 12, "cache_creation_input_tokens": 7000, "cache_read_input_tokens": 0, "output_tokens": 1},
+)
+stand_in.answer_with_usage(
+    "Buenos dias.",
+    {"input_tokens": 20, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 7000, "output_tokens": 1},
+)
+PLANNED = 16
+
+key = "made-up-" + secrets.token_urlsafe(24)
+# The wrapper that the owner starts. It gets the key on its input, as the hidden prompt
+# would give it, and the address of the stand-in in place of the real one.
+done = subprocess.run(
+    [
+        "bash",
+        str(trial_folder / "scripts" / "run_real_model.sh"),
+        str(backend),
+        f"POC_MODEL_PROVIDER_ADDRESS={stand_in.address}",
+    ],
+    input=key + "\n",
+    capture_output=True,
+    text=True,
+    timeout=270,
+    check=False,
+)
+print("exit code of the wrapper:", done.returncode)
+print("--- what it printed")
+print(done.stdout.replace(key, "[key removed]").replace(str(Path.home()), "~"))
+print("--- its error output, the last lines")
+print(done.stderr.replace(key, "[key removed]").replace(str(Path.home()), "~")[-2500:])
+print("--- what the stand-in got")
+print("requests:", len(stand_in.requests), "| planned answers:", PLANNED, "| answers not used:", len(stand_in._plans))
+print("requests with the key in a header:", sum(1 for r in stand_in.requests if key in r.headers.values()))
+print("paths:", sorted({f"{r.method} {r.path}" for r in stand_in.requests}))
+
+# What the runtime put into each request: the headers with the key taken out, and the body.
+output = trial_folder / "output"
+requests = [
+    {
+        "headers": {name: "[key removed]" if key in value else value for name, value in r.headers.items()},
+        "body": r.body,
+    }
+    for r in stand_in.requests
+]
+text = json.dumps(requests, indent=1, ensure_ascii=False)
+if key in text:
+    raise SystemExit("The made-up key is in the requests. Nothing was written.")
+(output / "real_model_run.dry_run_requests.json").write_text(text, encoding="utf-8")
+# The wrapper refuses to start while a result with the plain name is there.
+for ending in ("json", "log"):
+    made = output / f"real_model_run.{ending}"
+    if made.exists():
+        made.replace(output / f"real_model_run.dry_run_against_the_stand_in.{ending}")
+stand_in.stop()
 ```
 
 ### `run.sh`
