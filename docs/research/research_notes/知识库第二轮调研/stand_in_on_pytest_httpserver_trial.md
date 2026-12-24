@@ -121,7 +121,7 @@ The original has 381 lines. The second version has 383. The first version, with 
 - **Added, about 60 lines (counted by hand):** the server object and its one rule, the method that answers a request, the generator around the events, the change of a logged request into `RecordedRequest`, and the handler class that tells a plan about a failed write.
 - **Kept:** the events of the provider, the plans, the hold and the check of the socket. The events moved from methods into generator functions. That makes the diff look larger than the change is.
 
-No piece copies something that `pytest-httpserver` or Werkzeug offers, as far as the parts that were read show. The new server writes a line for each request to the error output. pytest hides it when a test passes.
+No piece copies something that `pytest-httpserver` or Werkzeug offers, as far as the parts that were read show. (Added by the main agent: the check for hand-made parts later named one such piece, the queue of planned answers, for which `pytest-httpserver` has handlers that serve one time. The trial did not try them. See the end of task 4 in `docs/tasks.md`.) The new server writes a line for each request to the error output. pytest hides it when a test passes.
 
 ## 10. What could break at a new version
 
