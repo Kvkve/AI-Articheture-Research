@@ -1,8 +1,10 @@
 # Tests of the stand-in for the model provider itself. The tests of the product
 # rely on it, and most of them would not notice if it broke in the cases below.
 #
-# They talk to it over plain sockets, because a client library would hide when
-# the connection closes and how much of the answer was read.
+# Most of them read whole answers with httpx2. The tests of a closed connection
+# use the socket under http.client, because they must read only a little, choose
+# how the connection closes, and close it. The test of the record uses it too,
+# to send a request without waiting for an answer.
 import json
 import socket
 import struct
@@ -10,8 +12,12 @@ import sys
 import threading
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager
+from http.client import HTTPConnection
+from typing import Any
 from urllib.parse import urlsplit
 
+import httpx2
 import pytest
 from conftest import STAND_IN_WAIT_SECONDS
 from model_stand_in import ModelStandIn
@@ -23,55 +29,59 @@ LONG_ANSWER = ["x" * 100_000] * 400
 REQUESTS_TOGETHER = 8
 ROUNDS = 25
 
-
-def send_request(stand_in: ModelStandIn, message: str = "Hi") -> socket.socket:
-    address = urlsplit(stand_in.address)
-    assert address.hostname is not None and address.port is not None
-    client = socket.create_connection(
-        (address.hostname, address.port), timeout=STAND_IN_WAIT_SECONDS
-    )
-    body = json.dumps(
-        {"model": "made-up", "messages": [{"role": "user", "content": message}]}
-    )
-    client.sendall(
-        (
-            "POST /v1/messages HTTP/1.1\r\n"
-            "Host: 127.0.0.1\r\n"
-            f"Content-Length: {len(body)}\r\n"
-            "\r\n"
-            f"{body}"
-        ).encode()
-    )
-    return client
+ARRIVALS = 300
 
 
-def read_answer(client: socket.socket) -> str:
-    # Reads until the stand-in closes the connection, and returns the text of
-    # the answer. It fails when the stand-in reports an error.
-    received = b""
-    with client:
-        while part := client.recv(65536):
-            received += part
-    reply = received.decode()
-    assert reply.startswith("HTTP/1.1 200 "), reply
+def request_body(message: str) -> dict[str, Any]:
+    return {"model": "made-up", "messages": [{"role": "user", "content": message}]}
+
+
+def open_answer(
+    stand_in: ModelStandIn, message: str = "Hi"
+) -> AbstractContextManager[httpx2.Response]:
+    # Gives the answer as soon as it starts, before it ends.
+    return httpx2.stream(
+        "POST",
+        f"{stand_in.address}/v1/messages",
+        json=request_body(message),
+        timeout=STAND_IN_WAIT_SECONDS,
+        trust_env=False,
+    )
+
+
+def text_of(answer: httpx2.Response) -> str:
+    # Reads the answer to its end and joins the pieces of its text.
+    answer.raise_for_status()
     text = ""
-    for line in reply.splitlines():
-        if line.startswith("data: "):
-            event = json.loads(line.removeprefix("data: "))
-            if event["type"] == "content_block_delta":
-                text += event["delta"]["text"]
+    for event in httpx2.EventSource(answer):
+        if event.event == "content_block_delta":
+            text += json.loads(event.data)["delta"]["text"]
     return text
+
+
+def ask(stand_in: ModelStandIn, message: str = "Hi") -> str:
+    with open_answer(stand_in, message) as answer:
+        return text_of(answer)
+
+
+def send_only(stand_in: ModelStandIn, message: str = "Hi") -> HTTPConnection:
+    # Sends a request and reads nothing of the answer.
+    connection = HTTPConnection(
+        urlsplit(stand_in.address).netloc, timeout=STAND_IN_WAIT_SECONDS
+    )
+    connection.request("POST", "/v1/messages", json.dumps(request_body(message)))
+    return connection
 
 
 def answers_to_requests_together(stand_in: ModelStandIn, count: int) -> list[str]:
     start_together = threading.Barrier(count)
 
-    def ask(_: int) -> str:
+    def ask_with_the_others(_: int) -> str:
         start_together.wait(STAND_IN_WAIT_SECONDS)
-        return read_answer(send_request(stand_in))
+        return ask(stand_in)
 
     with ThreadPoolExecutor(count) as clients:
-        return list(clients.map(ask, range(count)))
+        return list(clients.map(ask_with_the_others, range(count)))
 
 
 @pytest.fixture
@@ -89,12 +99,14 @@ def test_a_connection_that_is_closed_during_a_write_is_noticed(
     stand_in: ModelStandIn, reset: bool
 ) -> None:
     plan = stand_in.answer(*LONG_ANSWER)
-    client = send_request(stand_in)
-    assert client.recv(1000)
+    connection = send_only(stand_in)
+    assert connection.sock.recv(1000)
     if reset:
         # To linger for 0 seconds makes close() reset the connection.
-        client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-    client.close()
+        connection.sock.setsockopt(
+            socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+        )
+    connection.close()
 
     assert plan.connection_closed_early.wait(STAND_IN_WAIT_SECONDS)
     assert plan.finished.wait(STAND_IN_WAIT_SECONDS)
@@ -104,18 +116,17 @@ def test_a_connection_that_is_closed_during_a_write_is_noticed(
 def test_an_answer_that_is_added_later_goes_to_the_next_request(
     stand_in: ModelStandIn,
 ) -> None:
-    assert read_answer(send_request(stand_in)) == "(no plan)"
+    assert ask(stand_in) == "(no plan)"
     stand_in.answer("Added ", "later.")
-    assert read_answer(send_request(stand_in)) == "Added later."
+    assert ask(stand_in) == "Added later."
 
     held = stand_in.answer_and_hold("Held ", "answer.", hold_after=1)
-    held_client = send_request(stand_in)
-    assert held.arrived.wait(STAND_IN_WAIT_SECONDS)
-    stand_in.answer("Added during the hold.")
-    assert read_answer(send_request(stand_in)) == "Added during the hold."
-    assert not held.finished.is_set()
-    held.let_go()
-    assert read_answer(held_client) == "Held answer."
+    with open_answer(stand_in) as held_answer:
+        stand_in.answer("Added during the hold.")
+        assert ask(stand_in) == "Added during the hold."
+        assert not held.finished.is_set()
+        held.let_go()
+        assert text_of(held_answer) == "Held answer."
 
 
 def test_answers_are_given_in_the_order_in_which_they_were_added(
@@ -124,7 +135,7 @@ def test_answers_are_given_in_the_order_in_which_they_were_added(
     texts = ["one", "two", "three", "four"]
     for text in texts:
         stand_in.answer(text)
-    assert [read_answer(send_request(stand_in)) for _ in texts] == texts
+    assert [ask(stand_in) for _ in texts] == texts
 
 
 @pytest.mark.usefixtures("threads_change_often")
@@ -138,12 +149,31 @@ def test_each_plan_serves_one_of_the_requests_that_come_together(
         answers = answers_to_requests_together(stand_in, REQUESTS_TOGETHER)
         assert sorted(answers) == sorted(planned)
     # No plan is left over.
-    assert read_answer(send_request(stand_in)) == "(no plan)"
+    assert ask(stand_in) == "(no plan)"
 
 
 def test_a_request_with_no_plan_gets_a_short_answer_and_is_recorded(
     stand_in: ModelStandIn,
 ) -> None:
-    assert read_answer(send_request(stand_in, "Nobody planned this")) == "(no plan)"
+    assert ask(stand_in, "Nobody planned this") == "(no plan)"
     [request] = stand_in.message_requests()
     assert request.message_texts() == [("user", "Nobody planned this")]
+
+
+@pytest.mark.usefixtures("threads_change_often")
+def test_a_request_is_in_the_record_when_its_plan_has_arrived(
+    stand_in: ModelStandIn,
+) -> None:
+    # The package records a request a few lines after it has found the plan.
+    # One try would seldom fall into that gap, so there are many, with threads
+    # that change often.
+    for arrival in range(ARRIVALS):
+        # A silent plan, so the record cannot be explained by an answer that
+        # came.
+        silent = stand_in.stay_silent()
+        message = f"Is number {arrival} recorded?"
+        connection = send_only(stand_in, message)
+        assert silent.arrived.wait(STAND_IN_WAIT_SECONDS)
+        last_request = stand_in.message_requests()[-1]
+        assert last_request.message_texts() == [("user", message)]
+        connection.close()

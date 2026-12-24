@@ -838,12 +838,12 @@ errors in the output of the server: Counter({'ValueError: list.remove(x): x not 
 
 So the stand-in takes the same lock when it adds a plan.
 
-The size: the second version above, with the project's queue, has 383 lines, 276 of them code. The version with the handlers has 404 lines, 276 of them code. What the queue needed and what the handlers need is the same amount of code; the rest is comments.
+The size: the second version above, with the project's queue, has 383 lines, 276 of them code. The version with the handlers, before the rework below, has 404 lines, 276 of them code. What the queue needed and what the handlers need is the same amount of code; the rest is comments.
 
 ### How the file differs from the second version above
 
 - The list `_plans` from which requests took plans, `_next_plan` and the lock of `ModelStandIn` are gone. The list of all plans stays, now under the name `_plans`, only so that `stop()` can let every held plan go.
-- `ServerThatFindsOneHandlerAtATime` is new: `HTTPServer` with a lock around `dispatch`, which is a public method of the package.
+- `ServerForPlans` is new: `HTTPServer` with a lock around `dispatch`, and with a step after `application` that sets `arrived`. Both are public methods of the package.
 - Comments say where the file differs from the stand-in on `http.server`: the empty answer with status 200 after `let_go()` of a silent plan, the path without the part after `?`, and the names of headers in lower case. Comments at the two details of Werkzeug say why they are needed.
 
 ### The connection that is closed during a write
@@ -852,6 +852,12 @@ The size: the second version above, with the project's queue, has 383 lines, 276
 - 600 closes during a write, half with a plain close and half with a reset, with 400 large pieces and with 200,000 small ones: each was noticed, each plan finished, and each had sent fewer pieces than planned (run).
 - The order of the errors: on macOS Werkzeug's read after the failed write fails too, and the generator is not closed. A run with Werkzeug made to find nothing left to read gave the other order, in which the generator is closed first and `connection_dropped` comes second. The plan learned of it in the same way (run).
 - The new tests are in `backend/tests/test_model_stand_in.py`. With the lock taken away, the test of requests that come together fails. With `connection_dropped` taken away, both tests of the closed connection fail (run).
+
+### The rework after the two reads
+
+- The check for hand-made parts marked the HTTP client that the new tests wrote by hand. The tests that read whole answers now use `httpx2`, with its public reader for server-sent events, `EventSource`. The tests of a closed connection send with `http.client` of the standard library and use its socket.
+- The reviewer found that `arrived` was set before the package put the request into its log. It is now set after that, in `application`. With threads that change often, a test that read the record at once missed the request 99 times in 2,000 before the change, and never after it (run). A new test covers this. The implementer wrote it with one try. The main agent put the fault back in memory, and the test then passed in 5 of 5 runs. So the main agent changed it to 300 tries with threads that change often: with the fault it fails in 8 of 10 runs, and as the file is it passes in 10 of 10 (run by the main agent).
+- A comment says that an error answer whose write fails may or may not set `connection_closed_early` (read, not run).
 
 ### What was not verified
 

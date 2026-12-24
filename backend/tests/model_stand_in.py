@@ -96,6 +96,8 @@ class Plan:
     # When True, accept the request and send nothing at all.
     silent: bool = False
 
+    # Set when the request of this plan has arrived. The request is in the
+    # record then, so a test that waited for this can read it.
     arrived: threading.Event = field(default_factory=threading.Event)
     finished: threading.Event = field(default_factory=threading.Event)
     connection_closed_early: threading.Event = field(default_factory=threading.Event)
@@ -120,7 +122,7 @@ class HandlerThatTellsThePlan(WSGIRequestHandler):
             plan.finished.set()
 
 
-class ServerThatFindsOneHandlerAtATime(HTTPServer):
+class ServerForPlans(HTTPServer):
     # The package finds a handler that serves one time and then removes it,
     # with no lock around the two steps. Without this lock, two requests at
     # the same moment can find the same one, and one of them fails.
@@ -134,11 +136,21 @@ class ServerThatFindsOneHandlerAtATime(HTTPServer):
         with self.handler_lock:
             return super().dispatch(request)
 
+    def application(self, request: Request) -> Response:
+        # The package puts the request into its log here, after dispatch() and
+        # before the first piece of the answer. A plan that said "arrived" in
+        # dispatch() would say it before the request is in the record.
+        response = super().application(request)
+        plan: Plan | None = request.environ.get(PLAN_KEY)
+        if plan is not None:
+            plan.arrived.set()
+        return response
+
 
 class ModelStandIn:
     def __init__(self) -> None:
         self._plans: list[Plan] = []
-        self._server = ServerThatFindsOneHandlerAtATime()
+        self._server = ServerForPlans()
         self._server.no_handler_status_code = 404
         # A request that no test planned for still gets a short answer.
         self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
@@ -203,8 +215,11 @@ class ModelStandIn:
 
     def _respond(self, plan: Plan, request: Request) -> Response:
         request.environ[PLAN_KEY] = plan
-        plan.arrived.set()
         if plan.error_status is not None:
+            # When the runtime closes the connection while this answer is
+            # written, the plan always finishes. Whether it also reports the
+            # connection as closed early depends on the order of the errors in
+            # Werkzeug, so a test must not rely on that.
             response = error_response(plan, request)
             response.call_on_close(plan.finished.set)
             return response
