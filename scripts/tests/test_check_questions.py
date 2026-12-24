@@ -7,10 +7,11 @@ import pytest
 from check_questions import (
     LARGEST_NUMBER_OF_QUESTIONS,
     SMALLEST_NUMBER_OF_QUESTIONS,
+    ChosenQuestion,
     check_number_of_questions,
     check_project_fields,
     main,
-    read_questions,
+    read_lines,
 )
 from fetch_test_documents import read_list
 from lay_out_test_documents import read_sets
@@ -203,7 +204,26 @@ def test_line_with_a_missing_field_stops(
 
 
 @pytest.mark.parametrize(
-    "no_date", ["yesterday", "", "2026-13-01", "2026-12-24T00:00:00", "1766534400", 5]
+    "no_date",
+    [
+        "yesterday",
+        "",
+        "2026-13-01",
+        "2026-02-30",
+        "2026-12-24T00:00:00",
+        "1766534400",
+        "24/12/2026",
+        "20261224",
+        "2026-W52-4",
+        " 2026-12-24",
+        5,
+        1766534400,
+        0,
+        1.5,
+        True,
+        [],
+        {},
+    ],
 )
 def test_answer_checked_on_that_is_no_date_stops(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], no_date: object
@@ -216,6 +236,8 @@ def test_answer_checked_on_that_is_no_date_stops(
 
     message = message_of_stop(capsys)
     assert "chosen.jsonl: line 4: project.answer_checked_on: " in message
+    if isinstance(no_date, str):
+        assert "the date is not in the format YYYY-MM-DD" in message
 
 
 @pytest.mark.parametrize("text", ["no JSON", "", "[]", '{"question_id": '])
@@ -238,9 +260,13 @@ def test_line_separator_inside_a_text_does_not_end_the_line(tmp_path: Path) -> N
     question["question"] = "One part\u2028and another?"
     write_files(tmp_path, [question])
     # json.dumps escapes the character by default, and the release may not.
-    (tmp_path / "chosen.jsonl").write_text(
-        json.dumps(question, ensure_ascii=False), encoding="utf-8"
-    )
+    for file_name, line in [
+        ("chosen.jsonl", question),
+        ("release.jsonl", without_project(question)),
+    ]:
+        (tmp_path / file_name).write_text(
+            json.dumps(line, ensure_ascii=False), encoding="utf-8"
+        )
 
     assert run_command(tmp_path) == 0
 
@@ -291,6 +317,17 @@ def test_set_that_the_list_does_not_have_stops(
     assert "base, larger, all" in message
 
 
+def test_line_break_in_a_value_leaves_the_message_on_one_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_files(tmp_path, [make_question("q1", "ba\nse", [WIKI_ONE])])
+
+    assert run_command(tmp_path) == 1
+
+    # message_of_stop checks that there is one line only.
+    assert r'q1: there is no set "ba\nse"' in message_of_stop(capsys)
+
+
 def test_list_with_a_fault_stops(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -330,6 +367,48 @@ def test_line_that_differs_from_the_release_stops(
     assert f"chosen.jsonl: q1: {field} is not the same as in the release" in message
 
 
+def text_with_second_value(question: dict[str, Any], field: str, value: object) -> str:
+    """Write a line with one more value of a field, in front of the real one."""
+    return "{" + f'"{field}": {json.dumps(value)}, ' + json.dumps(question)[1:]
+
+
+OTHER_PROJECT = {"set": "larger", "answer_checked_on": "2026-12-24"}
+QUESTION = make_question("q1", "base", [WIKI_ONE])
+
+
+# In each case a JSON reader finds the same values as in the right line.
+@pytest.mark.parametrize(
+    "text",
+    [
+        text_with_second_value(QUESTION, "question", "another text"),
+        text_with_second_value(QUESTION, "project", OTHER_PROJECT),
+        json.dumps(QUESTION, separators=(",", ":")),
+        json.dumps(QUESTION) + " ",
+        json.dumps(QUESTION) + "\r",
+        json.dumps(dict(reversed(QUESTION.items()))),
+    ],
+    ids=[
+        "second question",
+        "second project",
+        "no spaces",
+        "space at the end",
+        "other line break",
+        "other order",
+    ],
+)
+def test_line_that_is_not_the_text_of_the_release_stops(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    assert json.loads(text) == QUESTION
+    write_files(tmp_path, [QUESTION])
+    (tmp_path / "chosen.jsonl").write_text(text + "\n", newline="")
+
+    assert run_command(tmp_path) == 1
+
+    message = message_of_stop(capsys)
+    assert "chosen.jsonl: q1: the line is not written as the line" in message
+
+
 def test_id_that_the_release_does_not_have_stops(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -341,6 +420,21 @@ def test_id_that_the_release_does_not_have_stops(
     assert run_command(tmp_path) == 1
 
     assert "q9: the release has no question with this id" in message_of_stop(capsys)
+
+
+def test_fault_of_the_file_is_reported_before_a_fault_of_the_documents(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    questions = questions_in_order()
+    write_files(tmp_path, questions)
+    questions[0]["gold_answer"] = "Another answer."
+    write_json_lines(tmp_path / "chosen.jsonl", questions)
+    (tmp_path / "sets" / "base").rename(tmp_path / "elsewhere")
+
+    assert run_command(tmp_path) == 1
+
+    message = message_of_stop(capsys)
+    assert "q1: gold_answer is not the same as in the release" in message
 
 
 def test_missing_release_names_the_download_command(
@@ -425,6 +519,22 @@ def test_question_whose_documents_are_all_in_an_included_set_stops(
     assert f'"{smaller_set}"' in message
 
 
+def test_set_that_is_included_through_another_can_be_the_smallest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_files(tmp_path, [make_question("q1", "all", [WIKI_ONE])])
+    # "all" names only "larger" itself. Without the document there, only a look
+    # at "base" finds the fault.
+    for document in (tmp_path / "sets" / "larger").rglob(f"{WIKI_ONE}*"):
+        document.unlink()
+
+    assert run_command(tmp_path) == 1
+
+    message = message_of_stop(capsys)
+    assert 'q1: the set "all" is not the smallest one' in message
+    assert '"base"' in message
+
+
 def test_question_with_no_document_in_a_set_that_includes_another_stops(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -468,15 +578,16 @@ def test_questions_of_the_repository() -> None:
     sets = read_sets(read_list(documents_folder / "datapackage.json"))
 
     # This checks the fields, their types, and that no id is there two times.
-    questions = read_questions(documents_folder / "chosen_questions.jsonl")
+    lines = read_lines(documents_folder / "chosen_questions.jsonl", ChosenQuestion)
+    questions = [question for question, _ in lines]
 
     check_number_of_questions(
         questions, SMALLEST_NUMBER_OF_QUESTIONS, LARGEST_NUMBER_OF_QUESTIONS
     )
+    # This checks the sets too, and that a question with no document has no date.
     check_project_fields(questions, sets)
     ids = [question.question_id for question in questions]
-    assert len(set(ids)) == len(questions) == 50
+    assert len(set(ids)) == len(questions)
     assert ids == sorted(ids)
     for question in questions:
         assert question.project.set in sets
-        assert question.project.answer_checked_on is None

@@ -22,9 +22,9 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, ValidationError
 
 from fetch_test_documents import read_list
 from lay_out_test_documents import (
@@ -58,25 +58,53 @@ class ReleaseLine(BaseModel):
     answer_facts: list[str]
 
 
+def read_iso_date(value: object) -> object:
+    """Turn a text in the format YYYY-MM-DD into a date, and refuse any other text.
+
+    pydantic itself also takes a text of digits, such as "1766534400", as a date:
+    it counts the seconds since 1970.
+    """
+    # null does not come here, and pydantic refuses every other type afterwards.
+    if not isinstance(value, str):
+        return value
+    day: date | None
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        day = None
+    # fromisoformat takes other forms too, such as "20261224".
+    if day is None or day.isoformat() != value:
+        raise ValueError("the date is not in the format YYYY-MM-DD")
+    # In strict mode pydantic would refuse the text itself at this point.
+    return day
+
+
 class ProjectFields(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
     set: str
-    answer_checked_on: date | None
+    answer_checked_on: Annotated[date, BeforeValidator(read_iso_date)] | None
 
 
 class ChosenQuestion(ReleaseLine):
     project: ProjectFields
 
 
-def read_lines[Line: ReleaseLine](file_path: Path, shape: type[Line]) -> list[Line]:
-    """Read a file with one JSON object on each line, as objects of the given class."""
-    lines: list[Line] = []
+def read_lines[Line: ReleaseLine](
+    file_path: Path, shape: type[Line]
+) -> list[tuple[Line, str]]:
+    """Read a file with one JSON object on each line.
+
+    Return each line as an object of the given class, together with its text.
+    """
+    lines: list[tuple[Line, str]] = []
     ids: set[str] = set()
-    # Going through the file ends a line at a line break only. str.splitlines
-    # would also cut at other characters, which can stand inside a JSON text.
-    with file_path.open(encoding="utf-8") as file:
-        for number, text in enumerate(file, start=1):
+    # Only "\n" ends a line. str.splitlines would also cut at other characters,
+    # which can stand inside a JSON text, and without "newline" Python would
+    # turn "\r\n" into "\n", so the text would not be that of the file.
+    with file_path.open(encoding="utf-8", newline="\n") as file:
+        for number, text_with_end in enumerate(file, start=1):
+            text = text_with_end.removesuffix("\n")
             try:
                 line = shape.model_validate_json(text)
             except ValidationError as error:
@@ -89,27 +117,8 @@ def read_lines[Line: ReleaseLine](file_path: Path, shape: type[Line]) -> list[Li
                     f"is there two times"
                 )
             ids.add(line.question_id)
-            lines.append(line)
+            lines.append((line, text))
     return lines
-
-
-def read_questions(questions_path: Path) -> list[ChosenQuestion]:
-    questions = read_lines(questions_path, ChosenQuestion)
-
-    # pydantic also takes a text of digits, such as "1766534400", as a date: it
-    # counts the seconds since 1970. So the text itself is compared too.
-    with questions_path.open(encoding="utf-8") as file:
-        for number, (question, text) in enumerate(
-            zip(questions, file, strict=True), start=1
-        ):
-            checked_on = question.project.answer_checked_on
-            written = json.loads(text)["project"]["answer_checked_on"]
-            if checked_on is not None and written != checked_on.isoformat():
-                raise ValueError(
-                    f"line {number}: project.answer_checked_on: "
-                    f'"{written}" is not a date in the format YYYY-MM-DD'
-                )
-    return questions
 
 
 def check_number_of_questions(
@@ -147,29 +156,56 @@ def check_project_fields(
             )
 
 
-def read_release(release_path: Path) -> dict[str, ReleaseLine]:
-    """Return each line of the release by its question_id."""
+def read_release(release_path: Path) -> dict[str, tuple[ReleaseLine, str]]:
+    """Return each line of the release, and its text, by its question_id."""
     if not release_path.is_file():
         raise ValueError(f"the file is not there. {DOWNLOAD_ADVICE}")
-    return {line.question_id: line for line in read_lines(release_path, ReleaseLine)}
+    return {
+        line.question_id: (line, text)
+        for line, text in read_lines(release_path, ReleaseLine)
+    }
 
 
-def check_against_release(
-    questions: list[ChosenQuestion], release: dict[str, ReleaseLine]
+def check_values_against_release(
+    questions: list[ChosenQuestion], release: dict[str, tuple[ReleaseLine, str]]
 ) -> None:
     for question in questions:
         if question.question_id not in release:
             raise ValueError(
                 f"{question.question_id}: the release has no question with this id"
             )
+        released_line, _ = release[question.question_id]
         # The classes allow no other property, so these are all of a line.
-        released_fields = release[question.question_id].model_dump()
+        released_fields = released_line.model_dump()
         chosen_fields = question.model_dump(exclude={"project"})
         for field, released_value in released_fields.items():
             if chosen_fields[field] != released_value:
                 raise ValueError(
                     f"{question.question_id}: {field} is not the same as in the release"
                 )
+
+
+def check_texts_against_release(
+    chosen_lines: list[tuple[ChosenQuestion, str]],
+    release: dict[str, tuple[ReleaseLine, str]],
+) -> None:
+    """Check that each line is the text of the release with "project" after it.
+
+    The values alone do not show this: of a property that is there two times, a
+    JSON reader keeps the last one only. The lines must have passed
+    check_values_against_release.
+    """
+    for question, text in chosen_lines:
+        _, released_text = release[question.question_id]
+        project_text = json.dumps(question.project.model_dump(mode="json"))
+        expected_text = (
+            released_text.removesuffix("}") + f', "project": {project_text}' + "}"
+        )
+        if text != expected_text:
+            raise ValueError(
+                f"{question.question_id}: the line is not written as the line of "
+                f'the release with the property "project" after it'
+            )
 
 
 def count_files_by_document_id(set_folder: Path) -> Counter[str]:
@@ -287,6 +323,17 @@ def make_report(
     return report
 
 
+def on_one_line(message: str) -> str:
+    """Show line breaks and other characters that cannot be printed as escapes.
+
+    A message can hold a value of the file, which is outside data.
+    """
+    return "".join(
+        character if character.isprintable() else repr(character)[1:-1]
+        for character in message
+    )
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     documents_folder = Path(__file__).resolve().parent.parent / "test_documents"
     parser = argparse.ArgumentParser(
@@ -338,14 +385,16 @@ def main(arguments: Sequence[str] | None = None) -> int:
         # Everything that the file shows by itself comes first, then the release,
         # then the documents.
         place = str(options.questions)
-        questions = read_questions(options.questions)
+        chosen_lines = read_lines(options.questions, ChosenQuestion)
+        questions = [question for question, _ in chosen_lines]
         check_number_of_questions(questions, options.smallest, options.largest)
         check_project_fields(questions, sets)
 
         place = str(options.release)
         release = read_release(options.release)
         place = str(options.questions)
-        check_against_release(questions, release)
+        check_values_against_release(questions, release)
+        check_texts_against_release(chosen_lines, release)
 
         place = str(options.sets)
         file_counts = count_files_of_sets(questions, sets, options.sets)
@@ -355,7 +404,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     # OSError. Any other error is not expected here, so it ends the command with
     # Python's own error text.
     except (ValueError, OSError) as error:
-        print(f"Stopped at {place}: {error}", file=sys.stderr)
+        print(on_one_line(f"Stopped at {place}: {error}"), file=sys.stderr)
         return 1
 
     for line in make_report(questions, sets, file_counts):
