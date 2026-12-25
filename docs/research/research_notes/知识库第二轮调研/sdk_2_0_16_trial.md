@@ -1761,3 +1761,258 @@ echo "files of the earlier trial that differ:"; diff "$trial/output/old_trial_be
 echo "processes of the trial:"; pgrep -fl "sdk_newer_trial|server-filesystem/dist/index.js|bin/markdown-vault-mcp" | grep -v state_at_the_end
 echo "end"
 ```
+
+## The move (2026-12-24)
+
+The product moved from 2.0.1 to 2.0.16, and its runtime from 1.0.114 to 1.0.129, as step 2 of task 4 in `docs/tasks.md`. This section says what was found. Everything ran against the stand-in for the model provider. No real model and no real key was used. "The folder of the move" is `sdk_move_build/` in the scratch space of the session, and the file names below are files in its folder `output/`.
+
+### The pin
+
+- `backend/uv.lock` changed only in the entry of the SDK and in the line that asks for it.
+- `./scripts/check.sh` passed on the new version before any code was changed: 373 passed, 27 skipped, 3 left out in the tests of `backend/` and `scripts/`; 75 in the tests of the frontend; 3 in the browser test (`check_before_code.txt`).
+- The list of provider types and the list of error types in `backend/app/agent.py` were compared with the Python source of 2.0.16 (read, not run). Both still hold.
+
+### A stream that breaks off
+
+The release note of 2.0.15 says that the runtime sends the kept text again after a stream that broke off. **That was not seen in any run.** The runtime tries again, and the model starts its answer from the beginning.
+
+The kinds of break that were tried, 15 runs in all. In each, the stand-in sent some pieces and then broke off, and its next answer was another text:
+
+| Kind of break | Output |
+|---|---|
+| The stream ends with no closing events | `end_after_2.txt` |
+| The connection is cut | `cut_after_2.txt` |
+| Both, after two paragraphs of about 2,400 characters each | `long_end.txt`, `long_cut.txt` |
+| Both, after the block of text was closed | `stopped_block_end.txt`, `stopped_block_cut.txt` |
+| An event `error` with `overloaded_error` inside the stream | `error_event.txt` |
+| A cut after a slow stream, 2 seconds between the pieces | `slow_cut.txt` |
+| A cut inside the reasoning | `reasoning_break_in_reasoning.txt` |
+| A cut in the text after a reasoning | `reasoning_break_in_text.txt` |
+| An end after a reasoning and a closed block of text | `reasoning_stopped_block_end.txt` |
+| Two breaks in a row, and eight planned | `two_breaks.txt`, `eight_breaks.txt` |
+| A cut, with the model names `claude-sonnet-4-5` and `claude-opus-4-1` | `other_model_sonnet_4_5.txt`, `other_model_opus_4_1.txt` |
+
+What the runtime did, the same in every run but where it says otherwise:
+
+- **The order of the events.** `assistant.message_start` and `assistant.message_delta` with a first message id; `model.call_failure`; after 0.5 to 1 second `assistant.turn_retry`; `session.info` with "Response was interrupted due to a server error. Retrying..."; `assistant.message_start` and `assistant.message_delta` with a new message id; `assistant.message` with the new id; `session.idle`. The reason in `assistant.turn_retry` is `streaming_error`, and `api_error` for the event `error`. From `cut_after_2.txt`, made shorter:
+
+```
+0.007 assistant.message_delta "One two "     id 80ff0f39
+0.007 assistant.message_delta "three "       id 80ff0f39
+0.008 model.call_failure
+1.009 assistant.turn_retry                   reason streaming_error
+1.012 assistant.message_delta " CONTINUED"   id d5d7a24d
+1.012 assistant.message_delta " END."        id d5d7a24d
+1.013 assistant.message " CONTINUED END."    id d5d7a24d
+1.013 session.idle
+```
+
+- **No kept text.** The new message holds only what the stand-in sent in its next answer.
+- **The second request** holds the same messages as the first. Nothing of the answer that broke off is in it.
+- **Reasoning.** What was sent before the break does not come again. The new attempt sends its own reasoning, under a new `reasoningId`.
+- **The history** of the conversation holds the last attempt only, its text and its reasoning.
+- **The end after five retries.** When every attempt broke off, the runtime sent six requests, and then a `session.error`: "Failed to get response from the AI model; retried 5 times". The history then holds only the message of the user.
+- **2.0.1 does the same.** The main agent ran the same probe with a cut after two pieces on 2.0.1 with the runtime 1.0.114: a retry, a new message id, no kept text, the same second request, and only the last attempt in the history (`old_cut_2.txt` in its folder `sdk_move_main_agent_checks/`). So the move did not bring this.
+
+What it means for the product: `backend/app/agent.py` passes on every piece. So a user sees the start that broke off, and behind it a whole new answer. After a reload the page shows the new answer only. This follows from the events and from the code; it was not run through the API of the product. The release note of 2.0.15 advises a reader to keep the pieces by message id, and to drop an attempt that was given up when `assistant.turn_retry` comes. **The owner chose on 2026-12-24 to handle a retry in this way, in a step of its own: step 3 of task 4 in `docs/tasks.md`.**
+
+### What a request to the provider carries
+
+From the record of the stand-in in `cut_after_2.txt`, and for 2.0.1 in `old_cut_2.txt`:
+
+| Header | 2.0.1 | 2.0.16 |
+|---|---|---|
+| `x-client-session-id` | not there | the id of the conversation |
+| `user-agent` | `Anthropic/JS 0.94.0` | `copilot-agent-runtime/1.0.129` |
+| `anthropic-beta` | `thinking-binding-controls-2026-08-01` | the same, and `mid-conversation-output-config-2026-07-01` |
+
+### The license file
+
+- The release packages for Linux were downloaded once in a build of Docker, only to read their license file: `github-copilot-1.0.129-linux-arm64.tgz`, 184,649,567 bytes, and `github-copilot-1.0.129-linux-x64.tgz`, 190,767,738 bytes. The checksum of each is the one in `SHA256SUMS.txt`. The file `package/LICENSE.md` is the same in both: 2,955 bytes, SHA-256 `b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628` (`compare_license_arm64.txt`, `compare_license_amd64.txt`).
+- The small package of the same release, `github-copilot-1.0.129.tgz`, 6,532 bytes, holds the same file by its checksum. But `SHA256SUMS.txt` does not name this package, so a build could not check it.
+- The file in the repository of the vendor does not serve either, because its part 8 is another text.
+- So the `Dockerfile` takes the file out of the platform package, and downloads that package one time in a build. A stage of its own downloads the package and `SHA256SUMS.txt`. The last stage borrows them for one step. In that step the SDK's own command reads them, through its setting `COPILOT_CLI_DOWNLOAD_BASE_URL` with a `file://` address, compares the checksum and unpacks the runtime. Then `package/LICENSE.md` is taken out of the same package.
+- These steps ran first with a made-up release, in a container with no network (`rehearsal.txt`). A good release passes. A wrong checksum stops the SDK's command, and nothing is unpacked. A package with no license file stops the step.
+- Then the download stage was built for arm64, and the step of the last stage ran on the real package, in a container with no network (`build_download_arm64.txt`, `real_unpack_arm64.txt`). It passed, and the license file has the checksum above.
+
+### The images
+
+Both images were built on 2026-12-24 (`build_arm64.txt`, `build_amd64.txt`). The images of 2.0.1 were there before. They are from older commits, so the comparison also holds other changes. The size is the one of `docker image inspect` (`new_images.txt`, `start_arm64.txt`, `old_images.txt`):
+
+| CPU | Image with 2.0.1 | Image with 2.0.16 | Runtime 1.0.114 | Runtime 1.0.129 |
+|---|---|---|---|---|
+| arm64 | 647,030,970 bytes (`arm64-13301c3`) | 729,755,780 bytes | 202,739,494 bytes | 254,991,418 bytes |
+| amd64 | 637,358,263 bytes (`amd64-0fc5dec`) | 725,627,325 bytes | 204,898,988 bytes | 262,262,772 bytes |
+
+- **The start of the arm64 image**, with a made-up key for the tokens and no model key: `/api/health` answered `{"status":"ok"}` with status 200, and the page came with status 200. `/health` without `/api` answers 404, because the product has its API under `/api`. The image holds the SDK 2.0.16 with the runtime 1.0.129. `COPILOT_CLI_DOWNLOAD_BASE_URL` is not set in the container.
+- **In both images** the license file has the checksum above, and no file of the release package is left.
+- The amd64 image was not started as a product. Only its files were read.
+
+What the builds downloaded:
+
+| What | Size |
+|---|---|
+| `github-copilot-1.0.129-linux-arm64.tgz`, one time for the image | 184,649,567 bytes |
+| `github-copilot-1.0.129-linux-x64.tgz`, one time for the image | 190,767,738 bytes |
+| Debian packages with their lists, for arm64 | 9,324 kB and 953 kB |
+| Debian packages with their lists, for amd64 | 9,427 kB and 982 kB |
+| The npm packages of the page, one time for both images | 298 packages; Docker prints no size |
+| The base image of Node | about 52 MB |
+| The Python packages of the product, once for each image | the six that `uv` names for amd64: about 26 MiB |
+
+Each of the two packages of the runtime was also downloaded one time before, to compare the license files. The Debian packages for arm64 were downloaded before the owner was asked. That was a mistake: the main agent's list of the downloads did not name them, and the build was started without a look at what it would download. The owner agreed to those for amd64 and to the npm packages on the same day, before they were downloaded.
+
+### What was not verified
+
+- In which case the runtime sends kept text again. Other provider types, tools, and a real provider were not tried.
+- How the real provider takes the new headers, and what the prompt cache costs.
+- A start of the amd64 image, and an answer of a model from either image.
+
+### The scripts of the move
+
+`run_probe.sh` starts `probe.py`, and `variations.sh` starts all runs but the first two. Those two were `run_probe.sh end_after_2 end 2` and `run_probe.sh cut_after_2 cut 2`.
+
+#### `probe.py`
+
+```python
+"""Prints what the runtime does when the stream of the provider breaks off.
+
+usage: probe.py <end|cut|none> <text pieces before the break> [reasoning]
+The break is made here, in a copy of the stand-in's stream, not in the repository.
+"""
+import asyncio, json, os, secrets, socket, sys, tempfile, time
+from pathlib import Path
+
+W = Path(os.environ["WORKTREE"])
+sys.path[:0] = [str(W / "backend"), str(W / "backend/tests")]
+import model_stand_in as stand_ins
+from model_stand_in import Plan, running_stand_in
+
+kind, count = sys.argv[1], int(sys.argv[2])
+with_reasoning = "reasoning" in sys.argv[3:]
+breaks = int(os.environ.get("BREAKS", "1"))
+broken_plans = []
+usual_events = stand_ins.answer_events
+
+
+def events_with_a_break(plan, connection, model_name):
+    if id(plan) not in broken_plans:
+        yield from usual_events(plan, connection, model_name)
+        return
+    sent = 0
+    for one in usual_events(plan, connection, model_name):
+        yield one
+        sent += '"text_delta"' in one or '"thinking_delta"' in one
+        if '"text_delta"' in one:
+            time.sleep(float(os.environ.get("PAUSE", "0")))
+        # "stop_" kinds break only after the text block was closed.
+        if sent >= count and (not kind.startswith("stop_") or "content_block_stop" in one):
+            break
+    if kind == "error":
+        yield stand_ins.event("error", {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
+    if kind.endswith("cut"):
+        connection.shutdown(socket.SHUT_RDWR)
+
+
+stand_ins.answer_events = events_with_a_break
+
+
+async def main():
+    folder = tempfile.mkdtemp(dir=Path(__file__).parent)
+    for name in list(os.environ):
+        if name.lower().endswith("_proxy") or name.startswith("POC_"):
+            del os.environ[name]
+    os.environ["NO_PROXY"] = "127.0.0.1"
+    os.environ["POC_MODEL_API_KEY"] = secrets.token_urlsafe(24)
+    os.environ["POC_SESSION_DIRECTORY"] = folder
+    os.environ["POC_ANSWER_WAIT_SECONDS"] = "60"
+    if "MODEL" in os.environ:
+        os.environ["POC_MODEL_NAME"] = os.environ["MODEL"]
+    with running_stand_in() as stand_in:
+        os.environ["POC_MODEL_PROVIDER_ADDRESS"] = stand_in.address
+        from copilot._cli_version import CLI_VERSION
+        from app.agent import Agent
+        from app.config import Settings
+
+        print("runtime", CLI_VERSION, "break:", kind, "after", count, "pieces")
+        thinking = ["Think A. ", "Think B. ", "Think C."] if with_reasoning else None
+        for _ in range(breaks):
+            plan = stand_in.answer(*json.loads(os.environ.get("FIRST", '["One two ", "three ", "four ", "five."]')), reasoning=thinking)
+            if kind != "none":
+                broken_plans.append(id(plan))
+        stand_in.answer(*json.loads(os.environ.get("NEXT", '[" CONTINUED", " END."]')), reasoning=["Again D. ", "Again E."] if with_reasoning else None)
+        agent = Agent(Settings())
+        await agent.start()
+        conversation = await agent.start_conversation()
+        session = await agent._resume(agent._client, conversation)
+        done = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        begin = loop.time()
+
+        def show(event):
+            data = event.data.to_dict() if hasattr(event.data, "to_dict") else str(event.data)
+            print(f"{loop.time() - begin:7.3f} {event.type.value}", json.dumps(data, ensure_ascii=False)[:900])
+            if event.type.value in ("session.idle",):
+                loop.call_soon_threadsafe(done.set)
+
+        session.on(show)
+        await session.send("Please count.")
+        try:
+            await asyncio.wait_for(done.wait(), 60)
+        except TimeoutError:
+            print("NO session.idle in 60 seconds")
+        stored = await session.get_events()
+        print("--- stored events")
+        for event in stored:
+            if event.type.value.startswith(("assistant.", "user.", "session.error", "model.")):
+                print(event.type.value, json.dumps(event.data.to_dict(), ensure_ascii=False)[:700])
+        await session.disconnect()
+        print("--- history of the module")
+        for message in await agent.read_history(conversation):
+            print(message)
+        print("--- requests to the stand-in")
+        for number, request in enumerate(stand_in.message_requests(), 1):
+            print(number, json.dumps(request.body["messages"], ensure_ascii=False))
+            headers = dict(request.headers)
+            print("   headers", {k: headers.get(k) for k in ("x-client-session-id", "user-agent", "anthropic-beta")}, "id is the conversation:", headers.get("x-client-session-id") == conversation)
+        await agent.stop()
+
+
+asyncio.run(main())
+```
+
+#### `run_probe.sh`
+
+```bash
+#!/bin/bash
+# run_probe.sh <name of the output> <arguments of probe.py...>
+S="$(cd "$(dirname "$0")" && pwd)"
+export WORKTREE=<the worktree>
+cd "$WORKTREE"; name="$1"; shift
+uv run --no-sync --project backend python "$S/probe.py" "$@" > "$S/output/$name.txt" 2>&1
+echo "exit $?"; cat "$S/output/$name.txt"
+```
+
+#### `variations.sh`
+
+```bash
+#!/bin/bash
+# Runs many kinds of break and prints only the events that matter.
+S="$(cd "$(dirname "$0")" && pwd)"
+one() { name="$1"; shift; "$S/run_probe.sh" "$name" "$@" > /dev/null
+  echo "=== $name"; /usr/bin/grep -E '^ *[0-9.]+ (assistant\.(message_start|message_delta|reasoning_delta|reasoning|message|turn_retry)|session\.(error|idle)) |^HistoryMessage|^[0-9]+ \[|Traceback|Error' "$S/output/$name.txt" | cut -c1-330; }
+long="$(printf '["%s","%s","%s"]' "$(printf 'A first paragraph with many words in it. %.0s' {1..60})\\n\\n" "$(printf 'A second paragraph follows the first one. %.0s' {1..60})\\n\\n" "$(printf 'And a third. %.0s' {1..60})")"
+FIRST="$long" one long_end end 2
+FIRST="$long" one long_cut cut 2
+one stopped_block_end stop_end 4
+one stopped_block_cut stop_cut 4
+one error_event error 2
+PAUSE=2 one slow_cut cut 3
+one reasoning_break_in_reasoning cut 2 reasoning
+one reasoning_break_in_text cut 5 reasoning
+one reasoning_stopped_block_end stop_end 7 reasoning
+BREAKS=2 one two_breaks cut 2
+BREAKS=8 one eight_breaks cut 2
+MODEL=claude-sonnet-4-5 one other_model_sonnet_4_5 cut 2
+MODEL=claude-opus-4-1 one other_model_opus_4_1 cut 2
+```
