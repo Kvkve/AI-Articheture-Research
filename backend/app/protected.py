@@ -261,7 +261,9 @@ class StreamEnd(BaseModel):
 
 class StreamError(BaseModel):
     """The answer could not be completed. It is the last message of the
-    stream. The pieces of text before it are only part of the answer."""
+    stream. The pieces before it are at most a part of the answer; after a
+    "reset-step" message, only the pieces that follow it count, and there may
+    be none."""
 
     type: Literal["error"] = Field(description='Always "error".')
     message: str = Field(

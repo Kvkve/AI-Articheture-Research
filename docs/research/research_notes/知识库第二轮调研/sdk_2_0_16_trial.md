@@ -2510,5 +2510,5 @@ The tests fail when the thing that they guard is broken. Each fault was made in 
 
 What was not verified:
 
-- In which case the runtime sends kept text again, as the release note of 2.0.15 says it can. No such case was looked for. The product drops the pieces before the event and adds up the pieces after it. So if the pieces under the new message id add up to the whole message, the user sees the kept text one time. This follows from the code and was not run.
+- In which case the runtime sends kept text again, as the release note of 2.0.15 says it can. No such case was looked for. The product drops the pieces before the event and adds up the pieces after it. So if the pieces under the new message id add up to the whole message, and every one of them comes after the event `assistant.turn_retry`, the user sees the kept text one time. A piece that the runtime sent again before that event would be dropped with the attempt. The release note does not state the order. This follows from the code and was not run.
 - A stream of the real provider that breaks off, and an answer that has called a tool.
