@@ -437,3 +437,266 @@ def test_hook_does_not_start_the_check_of_another_repository(
     assert result.returncode == 2
     assert "check of the main checkout" in result.stderr
     assert not started.exists()
+
+
+# From here on: whatever the input is, a check runs.
+
+TOO_LONG_FOLDER = "/" + "a" * 100_000
+
+
+def test_folder_name_that_is_too_long_gives_the_root_of_the_hook(
+    main_checkout: Path,
+) -> None:
+    assert find_folder(Path(TOO_LONG_FOLDER), main_checkout) == main_checkout
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may enter every folder")
+def test_folder_that_may_not_be_entered_gives_the_root_of_the_hook(
+    main_checkout: Path, tmp_path: Path
+) -> None:
+    closed = tmp_path / "closed"
+    (closed / "inside").mkdir(parents=True)
+    closed.chmod(0)
+    try:
+        folder = find_folder(closed / "inside", main_checkout)
+    finally:
+        closed.chmod(0o755)
+
+    assert folder == main_checkout
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("[" * 200_000 + "]" * 200_000, id="nested very deep"),
+        pytest.param("1" * 5_000, id="very long number"),
+    ],
+)
+def test_json_that_python_cannot_read_counts_as_no_input(
+    value: str, main_checkout: Path
+) -> None:
+    input_text = f'{{"stop_hook_active": true, "other": {value}}}'
+
+    folder = stop_hook.find_folder_to_check(input_text, main_checkout)
+
+    assert folder == main_checkout
+    # Code 1 would mean that "stop_hook_active" was read as true.
+    assert main(input_text, FAILING_CHECK) == 2
+
+
+def test_hook_runs_its_own_check_when_the_folder_name_is_too_long(
+    main_checkout: Path,
+) -> None:
+    write_check_script(main_checkout, "check of the main checkout", exit_code=1)
+
+    result = run_hook(main_checkout, {"cwd": TOO_LONG_FOLDER})
+
+    assert result.returncode == 2
+    assert "check of the main checkout" in result.stderr
+
+
+def test_hook_runs_its_own_check_when_the_input_is_not_valid_text(
+    main_checkout: Path,
+) -> None:
+    write_check_script(main_checkout, "check of the main checkout", exit_code=1)
+    hook = main_checkout / "scripts" / "stop_hook.py"
+
+    # The program is this Python, and the script is the copy that the test made.
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, str(hook)], input=b"\xff", capture_output=True, check=False
+    )
+
+    assert result.returncode == 2
+    assert b"check of the main checkout" in result.stderr
+
+
+# From here on: git still lists a path, but the folder there is not, or is no
+# longer, a working tree of the hook's own repository.
+
+
+def write_foreign_check(folder: Path) -> Path:
+    """Write a scripts/check.sh that must not run. Return the file it would make."""
+    started = folder / "started"
+    script = folder / "scripts" / "check.sh"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(f'#!/bin/sh\ntouch "{started}"\n')
+    script.chmod(0o755)
+    return started
+
+
+def assert_hook_checks_only_its_own_root(
+    repository: Path, cwd: Path, started: Path
+) -> None:
+    write_check_script(repository, "check of the hook's own root", exit_code=1)
+
+    result = run_hook(repository, {"cwd": str(cwd)})
+
+    assert not started.exists()
+    assert result.returncode == 2
+    assert "check of the hook's own root" in result.stderr
+
+
+def test_hook_does_not_check_an_ordinary_folder_at_the_path_of_a_worktree(
+    main_checkout: Path, session_worktree: Path
+) -> None:
+    shutil.rmtree(session_worktree)
+    started = write_foreign_check(session_worktree)
+
+    assert_hook_checks_only_its_own_root(main_checkout, session_worktree, started)
+
+
+def test_hook_does_not_check_another_repository_at_the_path_of_a_worktree(
+    git: str, main_checkout: Path, session_worktree: Path
+) -> None:
+    shutil.rmtree(session_worktree)
+    make_repository(git, session_worktree)
+    started = write_foreign_check(session_worktree)
+
+    assert_hook_checks_only_its_own_root(main_checkout, session_worktree, started)
+
+
+@pytest.mark.parametrize("cwd_is_the_link", [True, False])
+def test_hook_does_not_follow_a_link_at_the_path_of_a_worktree(
+    cwd_is_the_link: bool,
+    git: str,
+    main_checkout: Path,
+    session_worktree: Path,
+    tmp_path: Path,
+) -> None:
+    other = make_repository(git, tmp_path / "other")
+    started = write_foreign_check(other)
+    shutil.rmtree(session_worktree)
+    session_worktree.symlink_to(other, target_is_directory=True)
+    cwd = session_worktree if cwd_is_the_link else other
+
+    assert_hook_checks_only_its_own_root(main_checkout, cwd, started)
+
+
+def test_hook_does_not_check_a_repository_at_a_path_cut_at_a_line_break(
+    git: str, main_checkout: Path, tmp_path: Path
+) -> None:
+    add_worktree(git, main_checkout, tmp_path / "victim\nrest")
+    victim = make_repository(git, tmp_path / "victim")
+    started = write_foreign_check(victim)
+
+    assert_hook_checks_only_its_own_root(main_checkout, victim, started)
+
+
+def test_hook_of_a_copied_repository_does_not_check_a_worktree_of_the_original(
+    git: str, main_checkout: Path, tmp_path: Path
+) -> None:
+    worktree = tmp_path / "worktree of the original"
+    add_worktree(git, main_checkout, worktree)
+    started = write_foreign_check(worktree)
+    copy = tmp_path / "copy"
+    shutil.copytree(main_checkout, copy)
+
+    assert_hook_checks_only_its_own_root(copy, worktree, started)
+
+
+def test_hook_does_not_check_an_empty_folder_at_the_path_of_a_worktree(
+    main_checkout: Path, session_worktree: Path
+) -> None:
+    shutil.rmtree(session_worktree)
+    session_worktree.mkdir()
+    write_check_script(main_checkout, "check of the main checkout", exit_code=1)
+
+    result = run_hook(main_checkout, {"cwd": str(session_worktree)})
+
+    assert result.returncode == 2
+    assert "check of the main checkout" in result.stderr
+    assert "could not be started" not in result.stderr
+
+
+def test_main_checkout_that_is_marked_as_bare_is_not_checked(
+    git: str, main_checkout: Path, session_worktree: Path
+) -> None:
+    # Its ".git" does lead back, so only the label "bare" of git keeps it out.
+    run_git(git, main_checkout, "config", "core.bare", "true")
+
+    assert find_folder(main_checkout, session_worktree) == session_worktree
+
+
+def test_broken_worktree_does_not_hide_the_other_worktrees(
+    git: str, main_checkout: Path, session_worktree: Path, tmp_path: Path
+) -> None:
+    broken = tmp_path / "broken"
+    add_worktree(git, main_checkout, broken)
+    (broken / ".git").write_text("gitdir: /no/such/folder\n")
+
+    assert find_folder(broken, main_checkout) == main_checkout
+    assert find_folder(session_worktree, main_checkout) == session_worktree.resolve()
+
+
+def test_worktree_with_a_relative_path_to_its_repository_is_checked(
+    main_checkout: Path, session_worktree: Path
+) -> None:
+    # Newer versions of git write such a path when a setting asks for it.
+    git_file = session_worktree / ".git"
+    target = Path(git_file.read_text().removeprefix("gitdir: ").strip())
+    relative = os.path.relpath(target, session_worktree.resolve())
+    git_file.write_text(f"gitdir: {relative}\n")
+
+    assert find_folder(session_worktree, main_checkout) == session_worktree.resolve()
+
+
+# From here on: one folder with two names, and a git that does not work.
+
+
+def test_worktree_is_found_when_its_name_is_in_another_letter_case(
+    main_checkout: Path, session_worktree: Path
+) -> None:
+    other_case = session_worktree.with_name(session_worktree.name.upper())
+    if not other_case.exists():
+        pytest.skip("this disk treats upper and lower case as different names")
+
+    folder = find_folder(other_case, main_checkout)
+
+    assert folder.samefile(session_worktree)
+    # The name is the one that git has, and not the one of the input.
+    assert folder == session_worktree.resolve()
+
+
+def test_worktree_is_found_when_the_root_of_the_hook_is_a_symbolic_link(
+    main_checkout: Path, session_worktree: Path, tmp_path: Path
+) -> None:
+    link = tmp_path / "link"
+    link.symlink_to(main_checkout, target_is_directory=True)
+
+    assert find_folder(session_worktree, link) == session_worktree.resolve()
+
+
+def put_stand_in_for_git_on_path(
+    text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    programs = tmp_path / "programs"
+    programs.mkdir()
+    stand_in = programs / "git"
+    stand_in.write_text(text)
+    stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", str(programs))
+
+
+def test_answer_of_a_git_that_fails_is_not_used(
+    git: str,
+    main_checkout: Path,
+    session_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # It prints the right answers of the real git, and then reports a failure.
+    text = f'#!/bin/sh\n"{git}" "$@"\nexit 1\n'
+    put_stand_in_for_git_on_path(text, tmp_path, monkeypatch)
+
+    assert find_folder(session_worktree, main_checkout) == main_checkout
+
+
+def test_git_that_cannot_start_gives_the_root_of_the_hook(
+    main_checkout: Path,
+    session_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    put_stand_in_for_git_on_path("#!/no/such/interpreter\n", tmp_path, monkeypatch)
+
+    assert find_folder(session_worktree, main_checkout) == main_checkout
