@@ -31,10 +31,11 @@ COPY frontend/ ./
 RUN npm run build
 
 
-# Stage 2: the image that runs. A slim Debian image with the Python version
-# in backend/.python-version. Not Alpine: the runtime of the SDK needs the C
+# Stage 2: Python with the packages of the backend. The two stages after it
+# start from here. A slim Debian image with the Python version in
+# backend/.python-version. Not Alpine: the runtime of the SDK needs the C
 # library of Debian.
-FROM python:3.13-slim-bookworm
+FROM python:3.13-slim-bookworm AS packages
 
 # The ODBC driver inside the Python package mssql-python, which connects to
 # Azure SQL Database, needs three system libraries that the slim image lacks.
@@ -73,37 +74,72 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     UV_NO_CACHE=1 \
     uv sync --locked --no-dev
 
-# The runtime of the SDK, for the CPU of this image, in the version that the
-# installed SDK names, as scripts/setup.sh does. It goes into a fixed folder
-# and not into the cache folder of a user, because root downloads it here
-# and another user runs the container. The SDK reads the same variable at
-# start and finds it there.
-#
-# The SDK unpacks the runtime into a folder that only the user who unpacked
-# it can enter. So the second command lets every user read the files and
-# enter the folders. Without it the user that runs the container cannot see
-# the runtime, and the product fails at start. It is in the same step as the
-# download, because a step of its own would store every file a second time.
-ENV COPILOT_CLI_EXTRACT_DIR=/product/copilot-runtime
-RUN python -m copilot download-runtime --in-process \
-    && chmod -R a+rX /product/copilot-runtime
 
-# The license of the runtime, from the vendor's repository, at the tag of the
-# runtime version. Its terms ask for a copy wherever the runtime goes. The
-# SDK keeps the version in a module of its own; a missing file stops the
-# build.
+# Stage 3: the release package of the SDK's runtime, for the CPU of this image,
+# in the version that the installed SDK names, with the list of checksums of
+# the release. The package is downloaded one time, and the last stage takes two
+# things from it: the runtime, and the license file, which the SDK leaves out
+# when it unpacks the runtime. The files lie in folders as the SDK expects
+# them below a base address. This stage does not check them. The SDK does, in
+# the last stage.
+FROM packages AS runtime-package
 RUN python - <<'EOF'
 import urllib.request
+from pathlib import Path
 
-from copilot._cli_version import CLI_VERSION
-
-address = (
-    "https://raw.githubusercontent.com/github/copilot-cli/"
-    f"v{CLI_VERSION}/LICENSE.md"
+from copilot._cli_version import (
+    CLI_VERSION,
+    get_checksums_url,
+    get_download_url,
+    get_release_asset_name,
+    get_runtime_platform,
 )
-urllib.request.urlretrieve(address, "/product/copilot-runtime/LICENSE.md")
-print(f"Saved the license of runtime {CLI_VERSION} from {address}")
+
+package_name = get_release_asset_name(CLI_VERSION, get_runtime_platform())
+folder = Path("/release") / f"v{CLI_VERSION}"
+folder.mkdir(parents=True)
+urllib.request.urlretrieve(get_checksums_url(CLI_VERSION), folder / "SHA256SUMS.txt")
+urllib.request.urlretrieve(
+    get_download_url(CLI_VERSION, package_name), folder / package_name
+)
+print(f"Downloaded {package_name}")
 EOF
+
+
+# Stage 4: the image that runs.
+FROM packages
+
+# The runtime of the SDK and its license, from the package of stage 3. The
+# package is lent to this one step, so the image does not hold it. The runtime
+# goes into a fixed folder and not into the cache folder of a user, because
+# root unpacks it here and another user runs the container. The SDK reads
+# COPILOT_CLI_EXTRACT_DIR at start and finds it there.
+#
+# The first command is the one of scripts/setup.sh. The base address points it
+# to the lent folder. It compares the package with the list of checksums, and
+# stops the build when they differ. The address is set for this command only:
+# a container must not see it.
+#
+# The second command takes the license file out of the package that has just
+# been checked, and stops the build when the file is missing. The terms of the
+# runtime ask for a copy wherever it goes. Two other places were weighed. The
+# text in the vendor's repository differs in part 8. The small package of the
+# same release holds the same file, but its version and its checksum would
+# have to be written here by hand, and moved by hand with the SDK.
+#
+# The SDK unpacks the runtime into a folder that only the user who unpacked
+# it can enter. So the last command lets every user read the files and enter
+# the folders. Without it the user that runs the container cannot see the
+# runtime, and the product fails at start. It is in the same step, because a
+# step of its own would store every file a second time.
+ENV COPILOT_CLI_EXTRACT_DIR=/product/copilot-runtime
+RUN --mount=from=runtime-package,source=/release,target=/release \
+    COPILOT_CLI_DOWNLOAD_BASE_URL=file:///release \
+        python -m copilot download-runtime --in-process \
+    && tar --extract --gzip --file /release/*/*.tgz \
+        --directory /product/copilot-runtime --strip-components=1 \
+        package/LICENSE.md \
+    && chmod -R a+rX /product/copilot-runtime
 
 # The code of the backend and the built page. They come last, because they
 # change most often.

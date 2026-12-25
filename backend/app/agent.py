@@ -55,7 +55,7 @@ from copilot.session_events import (
 
 from app.config import Settings
 
-# The provider types that SDK version 2.0.1 accepts. The setting is checked
+# The provider types that SDK version 2.0.16 accepts. The setting is checked
 # against this list when the runtime starts, so a wrong value stops the
 # backend with a clear message instead of failing at the first message.
 ProviderType = Literal["openai", "azure", "anthropic", "google", "winml"]
@@ -64,7 +64,7 @@ ProviderType = Literal["openai", "azure", "anthropic", "google", "winml"]
 # it only to tie the model to the connection.
 PROVIDER_LABEL = "provider"
 
-# The error types that a request of SDK 2.0.1 can raise. They are turned
+# The error types that a request of SDK 2.0.16 can raise. They are turned
 # into errors of this module, so that no type of the SDK leaves it. The SDK
 # also raises a plain RuntimeError, for example "Client disconnected during
 # session initialization" while its client stops. The conversion is used
