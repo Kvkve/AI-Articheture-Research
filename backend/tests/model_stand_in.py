@@ -3,19 +3,29 @@
 # "anthropic" is the provider type the product uses, so the tests take the
 # same path through the SDK's runtime as a real run.
 #
-# The server runs in its own thread. Each request takes the next plan from a
-# queue, so a test says beforehand how the next answers behave. Plans signal
-# with threading.Event objects, so a test waits for "the request arrived" or
-# "the connection was closed" and never for a fixed time.
+# The server is HTTPServer of the package pytest-httpserver, in its threaded
+# mode. It gives the thread, the free port, the reading of requests and the
+# log of requests. This file gives what the package does not have: the events
+# of the provider, and plans that hold an answer.
+#
+# Each plan is a handler of the package that serves one request, and the
+# handlers serve in the order in which a test adds them. So a test says
+# beforehand how the next answers behave. Plans signal with threading.Event
+# objects, so a test waits for "the request arrived" or "the connection was
+# closed" and never for a fixed time.
 import json
+import re
 import select
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+from pytest_httpserver import HTTPServer
+from werkzeug import Request, Response
+from werkzeug.serving import WSGIRequestHandler
 
 # How often a held answer looks whether the runtime has closed the
 # connection. Short, so a test that waits for the close does not wait long.
@@ -24,6 +34,12 @@ CLOSE_CHECK_SECONDS = 0.05
 # A held answer gives up after this long, so a test that forgets to let it go
 # cannot keep a server thread alive for ever.
 LONGEST_HOLD_SECONDS = 30.0
+
+# The requests that ask the model for an answer.
+MESSAGES_PATH = re.compile(r".*/messages$")
+
+# Where a request carries its plan, for the handler of the connection.
+PLAN_KEY = "model_stand_in.plan"
 
 
 @dataclass
@@ -80,6 +96,8 @@ class Plan:
     # When True, accept the request and send nothing at all.
     silent: bool = False
 
+    # Set when the request of this plan has arrived. The request is in the
+    # record then, so a test that waited for this can read it.
     arrived: threading.Event = field(default_factory=threading.Event)
     finished: threading.Event = field(default_factory=threading.Event)
     connection_closed_early: threading.Event = field(default_factory=threading.Event)
@@ -91,31 +109,76 @@ class Plan:
         self._go_on.set()
 
 
+class HandlerThatTellsThePlan(WSGIRequestHandler):
+    def connection_dropped(
+        self, error: BaseException, environ: dict[str, Any] | None = None
+    ) -> None:
+        # Werkzeug calls this when a write fails because the runtime has
+        # closed the connection. It does not always close the generator then,
+        # so the generator cannot tell the plan itself.
+        plan: Plan | None = (environ or {}).get(PLAN_KEY)
+        if plan is not None and not plan.finished.is_set():
+            plan.connection_closed_early.set()
+            plan.finished.set()
+
+
+class ServerForPlans(HTTPServer):
+    # The package finds a handler that serves one time and then removes it,
+    # with no lock around the two steps. Without this lock, two requests at
+    # the same moment can find the same one, and one of them fails.
+    # The lock is not held while an answer is held: Werkzeug asks for the
+    # pieces of an answer after dispatch() has returned.
+    def __init__(self) -> None:
+        super().__init__(host="127.0.0.1", port=0, threaded=True)
+        self.handler_lock = threading.Lock()
+
+    def dispatch(self, request: Request) -> Response:
+        with self.handler_lock:
+            return super().dispatch(request)
+
+    def application(self, request: Request) -> Response:
+        # The package puts the request into its log here, after dispatch() and
+        # before the first piece of the answer. A plan that said "arrived" in
+        # dispatch() would say it before the request is in the record.
+        response = super().application(request)
+        plan: Plan | None = request.environ.get(PLAN_KEY)
+        if plan is not None:
+            plan.arrived.set()
+        return response
+
+
 class ModelStandIn:
     def __init__(self) -> None:
-        self.requests: list[RecordedRequest] = []
         self._plans: list[Plan] = []
-        self._all_plans: list[Plan] = []
-        self._lock = threading.Lock()
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler_class())
-        self._server.daemon_threads = True
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._server = ServerForPlans()
+        self._server.no_handler_status_code = 404
+        # A request that no test planned for still gets a short answer.
+        self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
+            lambda request: self._respond(Plan(pieces=["(no plan)"]), request)
+        )
 
     @property
     def address(self) -> str:
-        host, port = self._server.server_address[:2]
-        return f"http://{host!s}:{port}"
+        # The port is known only after start().
+        return self._server.url_for("/").removesuffix("/")
+
+    @property
+    def requests(self) -> list[RecordedRequest]:
+        return [recorded(request) for request, _ in self._server.log]
 
     def start(self) -> None:
-        self._thread.start()
+        self._server.start()
+        # HTTPServer has no argument for the class that handles a connection,
+        # so the class is set on the server that it has just made. Without it
+        # no plan would learn that a write has failed.
+        assert self._server.server is not None
+        self._server.server.RequestHandlerClass = HandlerThatTellsThePlan
 
     def stop(self) -> None:
         # Let every held answer go, so no server thread stays blocked.
-        for plan in self._all_plans:
+        for plan in self._plans:
             plan.let_go()
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
+        self._server.stop()
 
     def answer(self, *pieces: str, reasoning: list[str] | None = None) -> Plan:
         return self._add(Plan(pieces=list(pieces), reasoning=list(reasoning or [])))
@@ -138,229 +201,204 @@ class ModelStandIn:
         return self._add(Plan(silent=True))
 
     def message_requests(self) -> list[RecordedRequest]:
-        with self._lock:
-            return [r for r in self.requests if r.path.endswith("/messages")]
+        return [r for r in self.requests if r.path.endswith("/messages")]
 
     def _add(self, plan: Plan) -> Plan:
-        with self._lock:
-            self._plans.append(plan)
-            self._all_plans.append(plan)
+        self._plans.append(plan)
+        # The package adds the handler first and its answer second. The lock
+        # keeps a request from finding a handler that has no answer yet.
+        with self._server.handler_lock:
+            self._server.expect_oneshot_request(
+                MESSAGES_PATH, method="POST"
+            ).respond_with_handler(lambda request: self._respond(plan, request))
         return plan
 
-    def _next_plan(self) -> Plan:
-        with self._lock:
-            if self._plans:
-                return self._plans.pop(0)
-        # A request that no test planned for still gets a short answer.
-        plan = Plan(pieces=["(no plan)"])
-        self._all_plans.append(plan)
-        return plan
+    def _respond(self, plan: Plan, request: Request) -> Response:
+        request.environ[PLAN_KEY] = plan
+        if plan.error_status is not None:
+            # When the runtime closes the connection while this answer is
+            # written, the plan always finishes. Whether it also reports the
+            # connection as closed early depends on the order of the errors in
+            # Werkzeug, so a test must not rely on that.
+            response = error_response(plan, request)
+            response.call_on_close(plan.finished.set)
+            return response
+        # The package has no way to say that the runtime has closed the
+        # connection during a hold, so the hold looks at the socket itself.
+        # Werkzeug gives it under this name. Its installed files do not
+        # document the name, so a new version may change it.
+        connection: socket.socket = request.environ["werkzeug.socket"]
+        # Werkzeug sends each piece at once when the generator gives it.
+        return Response(
+            self._stream(plan, connection), content_type="text/event-stream"
+        )
 
-    def _record(self, request: RecordedRequest) -> None:
-        with self._lock:
-            self.requests.append(request)
+    def _stream(self, plan: Plan, connection: socket.socket) -> Iterator[str]:
+        if plan.silent:
+            # Werkzeug sends the status line with the first piece, so nothing
+            # at all is sent while this waits. After let_go() the runtime gets
+            # an empty answer with status 200, because Werkzeug always ends a
+            # request with an answer.
+            wait_for_go_on(plan, connection)
+        else:
+            yield from answer_events(plan, connection, stand_in_model_name(self))
+        # Not reached when a write fails: the handler tells the plan then.
+        plan.finished.set()
 
-    def _handler_class(self) -> type[BaseHTTPRequestHandler]:
-        stand_in = self
 
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, format: str, *args: Any) -> None:
-                # Keep the test output quiet.
-                return
+def recorded(request: Request) -> RecordedRequest:
+    # Werkzeug writes the names of headers in its own way, as in "X-Api-Key",
+    # and the tests look for "x-api-key", so the names are in lower case here.
+    headers = {name.lower(): value for name, value in request.headers.items()}
+    body = json.loads(request.get_data() or b"{}")
+    # Werkzeug's path is without the part after "?".
+    return RecordedRequest(request.method, request.path, headers, body)
 
-            def do_GET(self) -> None:
-                stand_in._record(
-                    RecordedRequest("GET", self.path, dict(self.headers), {})
-                )
-                self.send_response(404)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
 
-            def do_POST(self) -> None:
-                length = int(self.headers.get("Content-Length", "0"))
-                body = json.loads(self.rfile.read(length) or b"{}")
-                stand_in._record(
-                    RecordedRequest("POST", self.path, dict(self.headers), body)
-                )
-                if not self.path.endswith("/messages"):
-                    self.send_response(404)
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return
-                plan = stand_in._next_plan()
-                plan.arrived.set()
-                try:
-                    self._follow(plan)
-                finally:
-                    plan.finished.set()
+def error_response(plan: Plan, request: Request) -> Response:
+    status = plan.error_status or 500
+    message = f"The stand-in answers {status} on purpose."
+    if plan.echo_key:
+        message += f" The key was {request.headers.get('x-api-key')}."
+    body = {"type": "error", "error": {"type": "api_error", "message": message}}
+    return Response(json.dumps(body), status, content_type="application/json")
 
-            def _follow(self, plan: Plan) -> None:
-                if plan.silent:
-                    self._wait_for_go_on(plan)
-                    return
-                if plan.error_status is not None:
-                    self._send_error(plan)
-                    return
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Connection", "close")
-                self.end_headers()
-                try:
-                    self._send_event(
-                        "message_start",
-                        {
-                            "type": "message_start",
-                            "message": {
-                                "id": "msg_stand_in",
-                                "type": "message",
-                                "role": "assistant",
-                                "model": stand_in_model_name(stand_in),
-                                "content": [],
-                                "stop_reason": None,
-                                "stop_sequence": None,
-                                "usage": {"input_tokens": 10, "output_tokens": 1},
-                            },
-                        },
-                    )
-                    text_index = 0
-                    if plan.reasoning:
-                        if not self._send_thinking_block(plan):
-                            return
-                        text_index = 1
-                    self._send_event(
-                        "content_block_start",
-                        {
-                            "type": "content_block_start",
-                            "index": text_index,
-                            "content_block": {"type": "text", "text": ""},
-                        },
-                    )
-                    for piece in plan.pieces:
-                        if not self._hold_here(plan):
-                            return
-                        self._send_event(
-                            "content_block_delta",
-                            {
-                                "type": "content_block_delta",
-                                "index": text_index,
-                                "delta": {"type": "text_delta", "text": piece},
-                            },
-                        )
-                        plan.pieces_sent += 1
-                    self._send_event(
-                        "content_block_stop",
-                        {"type": "content_block_stop", "index": text_index},
-                    )
-                    self._send_event(
-                        "message_delta",
-                        {
-                            "type": "message_delta",
-                            "delta": {"stop_reason": "end_turn", "stop_sequence": None},
-                            "usage": {
-                                "output_tokens": len(plan.reasoning) + len(plan.pieces)
-                            },
-                        },
-                    )
-                    self._send_event("message_stop", {"type": "message_stop"})
-                except (BrokenPipeError, ConnectionResetError):
-                    plan.connection_closed_early.set()
 
-            def _send_thinking_block(self, plan: Plan) -> bool:
-                # The form the real provider sent in task 8: the pieces as
-                # thinking deltas, then one signature delta, then the stop.
-                # Returns False when the runtime closed the connection during
-                # a hold.
-                self._send_event(
-                    "content_block_start",
-                    {
-                        "type": "content_block_start",
-                        "index": 0,
-                        "content_block": {
-                            "type": "thinking",
-                            "thinking": "",
-                            "signature": "",
-                        },
-                    },
-                )
-                for piece in plan.reasoning:
-                    if not self._hold_here(plan):
-                        return False
-                    self._send_event(
-                        "content_block_delta",
-                        {
-                            "type": "content_block_delta",
-                            "index": 0,
-                            "delta": {"type": "thinking_delta", "thinking": piece},
-                        },
-                    )
-                    plan.pieces_sent += 1
-                self._send_event(
-                    "content_block_delta",
-                    {
-                        "type": "content_block_delta",
-                        "index": 0,
-                        "delta": {
-                            "type": "signature_delta",
-                            "signature": "stand-in-signature",
-                        },
-                    },
-                )
-                self._send_event(
-                    "content_block_stop", {"type": "content_block_stop", "index": 0}
-                )
-                return True
+def event(name: str, data: dict[str, Any]) -> str:
+    return f"event: {name}\ndata: {json.dumps(data)}\n\n"
 
-            def _hold_here(self, plan: Plan) -> bool:
-                # Holds when the plan says to hold before the next piece.
-                # Returns False when the runtime closed the connection first.
-                if plan.pieces_sent == plan.hold_after:
-                    return self._wait_for_go_on(plan)
-                return True
 
-            def _send_event(self, name: str, data: dict[str, Any]) -> None:
-                text = f"event: {name}\ndata: {json.dumps(data)}\n\n"
-                self.wfile.write(text.encode())
-                self.wfile.flush()
+def answer_events(
+    plan: Plan, connection: socket.socket, model_name: str
+) -> Iterator[str]:
+    # Ends early when the runtime closed the connection during a hold.
+    yield event(
+        "message_start",
+        {
+            "type": "message_start",
+            "message": {
+                "id": "msg_stand_in",
+                "type": "message",
+                "role": "assistant",
+                "model": model_name,
+                "content": [],
+                "stop_reason": None,
+                "stop_sequence": None,
+                "usage": {"input_tokens": 10, "output_tokens": 1},
+            },
+        },
+    )
+    text_index = 0
+    if plan.reasoning:
+        if not (yield from thinking_block(plan, connection)):
+            return
+        text_index = 1
+    yield event(
+        "content_block_start",
+        {
+            "type": "content_block_start",
+            "index": text_index,
+            "content_block": {"type": "text", "text": ""},
+        },
+    )
+    for piece in plan.pieces:
+        if not hold_here(plan, connection):
+            return
+        yield event(
+            "content_block_delta",
+            {
+                "type": "content_block_delta",
+                "index": text_index,
+                "delta": {"type": "text_delta", "text": piece},
+            },
+        )
+        plan.pieces_sent += 1
+    yield event(
+        "content_block_stop",
+        {"type": "content_block_stop", "index": text_index},
+    )
+    yield event(
+        "message_delta",
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+            "usage": {"output_tokens": len(plan.reasoning) + len(plan.pieces)},
+        },
+    )
+    yield event("message_stop", {"type": "message_stop"})
 
-            def _send_error(self, plan: Plan) -> None:
-                status = plan.error_status or 500
-                message = f"The stand-in answers {status} on purpose."
-                if plan.echo_key:
-                    message += f" The key was {self.headers.get('x-api-key')}."
-                body = json.dumps(
-                    {
-                        "type": "error",
-                        "error": {"type": "api_error", "message": message},
-                    }
-                ).encode()
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Connection", "close")
-                self.end_headers()
-                self.wfile.write(body)
 
-            def _wait_for_go_on(self, plan: Plan) -> bool:
-                # Returns False when the runtime closed the connection first.
-                waited = 0.0
-                while not plan._go_on.wait(CLOSE_CHECK_SECONDS):
-                    waited += CLOSE_CHECK_SECONDS
-                    if self._client_has_closed() or waited > LONGEST_HOLD_SECONDS:
-                        plan.connection_closed_early.set()
-                        return False
-                return True
+def thinking_block(plan: Plan, connection: socket.socket) -> Generator[str, None, bool]:
+    # The form the real provider sent in task 8: the pieces as
+    # thinking deltas, then one signature delta, then the stop.
+    # Returns False when the runtime closed the connection during
+    # a hold.
+    yield event(
+        "content_block_start",
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {
+                "type": "thinking",
+                "thinking": "",
+                "signature": "",
+            },
+        },
+    )
+    for piece in plan.reasoning:
+        if not hold_here(plan, connection):
+            return False
+        yield event(
+            "content_block_delta",
+            {
+                "type": "content_block_delta",
+                "index": 0,
+                "delta": {"type": "thinking_delta", "thinking": piece},
+            },
+        )
+        plan.pieces_sent += 1
+    yield event(
+        "content_block_delta",
+        {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {
+                "type": "signature_delta",
+                "signature": "stand-in-signature",
+            },
+        },
+    )
+    yield event("content_block_stop", {"type": "content_block_stop", "index": 0})
+    return True
 
-            def _client_has_closed(self) -> bool:
-                connection: socket.socket = self.connection
-                readable, _, _ = select.select([connection], [], [], 0)
-                if not readable:
-                    return False
-                try:
-                    return connection.recv(1, socket.MSG_PEEK) == b""
-                except OSError:
-                    return True
 
-        return Handler
+def hold_here(plan: Plan, connection: socket.socket) -> bool:
+    # Holds when the plan says to hold before the next piece.
+    # Returns False when the runtime closed the connection first.
+    if plan.pieces_sent == plan.hold_after:
+        return wait_for_go_on(plan, connection)
+    return True
+
+
+def wait_for_go_on(plan: Plan, connection: socket.socket) -> bool:
+    # Returns False when the runtime closed the connection first.
+    waited = 0.0
+    while not plan._go_on.wait(CLOSE_CHECK_SECONDS):
+        waited += CLOSE_CHECK_SECONDS
+        if client_has_closed(connection) or waited > LONGEST_HOLD_SECONDS:
+            plan.connection_closed_early.set()
+            return False
+    return True
+
+
+def client_has_closed(connection: socket.socket) -> bool:
+    readable, _, _ = select.select([connection], [], [], 0)
+    if not readable:
+        return False
+    try:
+        return connection.recv(1, socket.MSG_PEEK) == b""
+    except OSError:
+        return True
 
 
 def stand_in_model_name(stand_in: ModelStandIn) -> str:

@@ -742,3 +742,126 @@ def running_stand_in() -> Iterator[ModelStandIn]:
     finally:
         stand_in.stop()
 ```
+
+## The build (2026-12-24)
+
+Step 1 of task 4 in `docs/tasks.md`, built in the repository by an `implementer` on Opus in the evening of 2026-12-24 (US Eastern Time). `backend/tests/model_stand_in.py` now runs on `pytest-httpserver` 1.2.1. No existing test and no file of `app` was changed. The words "run", "read" and "inferred" mean the same as above.
+
+### The try of the queue
+
+**Result: the handlers of the package fit, with a small class that takes a lock. The project's queue is gone.**
+
+The question: can `expect_oneshot_request`, one handler for each plan, with one handler of `expect_request` that stays, replace the project's list of plans?
+
+What the source shows (read): `dispatch` takes the first one-time handler that matches, and then removes it from the list, with no lock around the two steps. It calls the function of the handler, which returns the response, and returns that response. Werkzeug asks for the pieces of the response after that. So a lock around `dispatch` is not held during a hold. Case 1 below shows this too: a request is answered while another is held.
+
+Method:
+
+- A script asked the version with the handlers over plain sockets. The server with no lock is the same file with a lock that does nothing.
+- Each was run two times. "Usual" is Python's own setting for how often it changes between threads, 5 milliseconds. "Often" is `sys.setswitchinterval(1e-6)`, which makes a gap easier to hit.
+- Case 1: an answer that is added later, also during a hold. Case 2: 500 rounds, each with 8 plans and 8 requests that start together. Case 3: a request with no plan.
+- One more run, which was not asked for: answers are added while four clients keep asking.
+
+With the lock, usual:
+
+```text
+case 1, a request with no plan, then an answer is added: ['(no plan)', 'later']
+case 1, added while another is held: added during a hold | the held one finished False
+case 1, the held one after let_go: onetwo
+case 3, no plan: (no plan) | in the record: [('POST', '/v1/messages')]
+order: True
+case 2, 500 rounds of 8: bad rounds 0 | {'requests': 4000, 'got a plan': 4000, 'got (no plan)': 0, 'got 500': 0, 'plans served twice': 0, 'plans that served nobody': 0, 'handlers left': 0} | 9.0 s
+1000 answers added while 4 clients keep asking: {'(no plan)': 3, 'added answer': 811}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter()
+```
+
+Without the lock, usual:
+
+```text
+case 1, a request with no plan, then an answer is added: ['(no plan)', 'later']
+case 1, added while another is held: added during a hold | the held one finished False
+case 1, the held one after let_go: onetwo
+case 3, no plan: (no plan) | in the record: [('POST', '/v1/messages')]
+order: True
+case 2, 500 rounds of 8: bad rounds 0 | {'requests': 4000, 'got a plan': 4000, 'got (no plan)': 0, 'got 500': 0, 'plans served twice': 0, 'plans that served nobody': 0, 'handlers left': 0} | 9.0 s
+1000 answers added while 4 clients keep asking: {'added answer': 769, '(no plan)': 3}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter()
+```
+
+With the lock, often:
+
+```text
+case 1, a request with no plan, then an answer is added: ['(no plan)', 'later']
+case 1, added while another is held: added during a hold | the held one finished False
+case 1, the held one after let_go: onetwo
+case 3, no plan: (no plan) | in the record: [('POST', '/v1/messages')]
+order: True
+case 2, 500 rounds of 8: bad rounds 0 | {'requests': 4000, 'got a plan': 4000, 'got (no plan)': 0, 'got 500': 0, 'plans served twice': 0, 'plans that served nobody': 0, 'handlers left': 0} | 18.4 s
+1000 answers added while 4 clients keep asking: {'added answer': 611, '(no plan)': 2}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter()
+```
+
+Without the lock, often:
+
+```text
+case 1, a request with no plan, then an answer is added: ['(no plan)', 'later']
+case 1, added while another is held: added during a hold | the held one finished False
+case 1, the held one after let_go: onetwo
+case 3, no plan: (no plan) | in the record: [('POST', '/v1/messages')]
+order: True
+case 2, 500 rounds of 8: bad rounds 376 | {'requests': 4000, 'got a plan': 3404, 'got (no plan)': 0, 'got 500': 596, 'plans served twice': 0, 'plans that served nobody': 596, 'handlers left': 596} | 17.7 s
+1000 answers added while 4 clients keep asking: {'added answer': 589, '(no plan)': 2, 'HTTP/1.1 500 INTERNAL SERVER ERROR': 26}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter({'ValueError: list.remove(x): x not in list': 622})
+```
+
+- **The gap is real.** Without the lock, and with threads that change often, 376 of 500 rounds went wrong: 596 of 4,000 requests got an error 500, and as many handlers were left. The package raised the error when it removed a handler that another request had removed. No plan served two requests. At the usual setting no round went wrong. With the lock none went wrong at either setting.
+- `handler_errors` and `assertions` of the server stayed empty also in the runs that failed. The errors showed only as status 500 and in the error output.
+- Plans are served in the order in which the test added them (run, and read: the list is searched from its start).
+
+**A second gap, which the lock must cover too.** `expect_oneshot_request` puts the handler into the list, and `respond_with_handler` gives it its answer after that (read). A request between the two finds a handler with no answer. It was seen one time, when 1,500 answers were added slowly while four clients kept asking, with threads that change often:
+
+```text
+with the lock:
+1500 answers, one in 20 ms, added while 4 clients keep asking: {'(no plan)': 4448, 'added answer': 1500}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter()
+
+without the lock:
+1500 answers, one in 20 ms, added while 4 clients keep asking: {'(no plan)': 4477, 'added answer': 1499, 'HTTP/1.1 500 INTERNAL SERVER ERROR': 103}
+handler errors the server reports: 0 | assertions: 0
+errors in the output of the server: Counter({'ValueError: list.remove(x): x not in list': 102, 'pytest_httpserver.httpserver.NoHandlerError: Matching request handler found but no response defined: POST /v1/messages': 1})
+```
+
+So the stand-in takes the same lock when it adds a plan.
+
+The size: the second version above, with the project's queue, has 383 lines, 276 of them code. The version with the handlers, before the rework below, has 404 lines, 276 of them code. What the queue needed and what the handlers need is the same amount of code; the rest is comments.
+
+### How the file differs from the second version above
+
+- The list `_plans` from which requests took plans, `_next_plan` and the lock of `ModelStandIn` are gone. The list of all plans stays, now under the name `_plans`, only so that `stop()` can let every held plan go.
+- `ServerForPlans` is new: `HTTPServer` with a lock around `dispatch`, and with a step after `application` that sets `arrived`. Both are public methods of the package.
+- Comments say where the file differs from the stand-in on `http.server`: the empty answer with status 200 after `let_go()` of a silent plan, the path without the part after `?`, and the names of headers in lower case. Comments at the two details of Werkzeug say why they are needed.
+
+### The connection that is closed during a write
+
+- `probe.py` gave the same results for the new file as for the second version (run).
+- 600 closes during a write, half with a plain close and half with a reset, with 400 large pieces and with 200,000 small ones: each was noticed, each plan finished, and each had sent fewer pieces than planned (run).
+- The order of the errors: on macOS Werkzeug's read after the failed write fails too, and the generator is not closed. A run with Werkzeug made to find nothing left to read gave the other order, in which the generator is closed first and `connection_dropped` comes second. The plan learned of it in the same way (run).
+- The new tests are in `backend/tests/test_model_stand_in.py`. With the lock taken away, the test of requests that come together fails. With `connection_dropped` taken away, both tests of the closed connection fail (run).
+
+### The rework after the two reads
+
+- The check for hand-made parts marked the HTTP client that the new tests wrote by hand. The tests that read whole answers now use `httpx2`, with its public reader for server-sent events, `EventSource`. The tests of a closed connection send with `http.client` of the standard library and use its socket. The test of the record sends with it too, because it must not wait for an answer.
+- The reviewer found that `arrived` was set before the package put the request into its log. It is now set after that, in `application`. With threads that change often, a test that read the record at once missed the request 99 times in 2,000 before the change, and never after it (run). A new test covers this. The implementer wrote it with one try. The main agent put the fault back in memory, and the test then passed in 5 of 5 runs. So the main agent changed it to 300 tries with threads that change often: with the fault it fails in 8 of 10 runs, and as the file is it passes in 10 of 10 (run by the main agent).
+- A comment says that an error answer whose write fails may or may not set `connection_closed_early` (read, not run).
+
+### What was not verified
+
+- Linux was not tried here. The second order above was made by hand on macOS, and is no proof of what Linux does. The checks on GitHub run there.
+- The runs with threads that change often are not how the tests of the product run.
+- The limit of 30 seconds for a hold was not tried.
+- No other version of `pytest-httpserver` or Werkzeug was tried, and their documentation on the web was not read.
