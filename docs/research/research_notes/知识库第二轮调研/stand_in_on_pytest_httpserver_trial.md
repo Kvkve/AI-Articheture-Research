@@ -855,7 +855,7 @@ The size: the second version above, with the project's queue, has 383 lines, 276
 
 ### The rework after the two reads
 
-- The check for hand-made parts marked the HTTP client that the new tests wrote by hand. The tests that read whole answers now use `httpx2`, with its public reader for server-sent events, `EventSource`. The tests of a closed connection send with `http.client` of the standard library and use its socket.
+- The check for hand-made parts marked the HTTP client that the new tests wrote by hand. The tests that read whole answers now use `httpx2`, with its public reader for server-sent events, `EventSource`. The tests of a closed connection send with `http.client` of the standard library and use its socket. The test of the record sends with it too, because it must not wait for an answer.
 - The reviewer found that `arrived` was set before the package put the request into its log. It is now set after that, in `application`. With threads that change often, a test that read the record at once missed the request 99 times in 2,000 before the change, and never after it (run). A new test covers this. The implementer wrote it with one try. The main agent put the fault back in memory, and the test then passed in 5 of 5 runs. So the main agent changed it to 300 tries with threads that change often: with the fault it fails in 8 of 10 runs, and as the file is it passes in 10 of 10 (run by the main agent).
 - A comment says that an error answer whose write fails may or may not set `connection_closed_early` (read, not run).
 
