@@ -113,13 +113,18 @@ class AnswerTimedOutError(AgentError):
 
 @dataclass(frozen=True)
 class AnswerPiece:
-    """One piece of an answer, as the model wrote it.
+    """One piece of an answer, in the order in which it came.
 
     "reasoning" is a piece of the summary of the model's reasoning, and
     "text" is a piece of the answer's text. Many answers have no reasoning.
+
+    "attempt_given_up" says that the runtime gave up this attempt and asks the
+    model again, for example because the stream of the model provider broke
+    off. Every piece before it is void, and the pieces after it give the
+    answer from its beginning. Its text is empty.
     """
 
-    kind: Literal["reasoning", "text"]
+    kind: Literal["reasoning", "text", "attempt_given_up"]
     text: str
 
 
@@ -329,6 +334,8 @@ class Agent:
                 elif event.type is SessionEventType.ASSISTANT_MESSAGE_DELTA:
                     message = cast(AssistantMessageDeltaData, event.data)
                     yield AnswerPiece(kind="text", text=message.delta_content)
+                elif event.type is SessionEventType.ASSISTANT_TURN_RETRY:
+                    yield AnswerPiece(kind="attempt_given_up", text="")
                 elif event.type is SessionEventType.SESSION_ERROR:
                     raise self._provider_error(cast(SessionErrorData, event.data))
                 elif event.type is SessionEventType.SESSION_IDLE:
@@ -563,8 +570,9 @@ class Answer:
     """Step two of sending a message: the pieces of the answer.
 
     Each piece says whether it belongs to the summary of the model's
-    reasoning or to the answer's text. With the models seen so far, the
-    reasoning comes first, but a reader must not count on that.
+    reasoning or to the answer's text, or that the pieces before it are void.
+    With the models seen so far, the reasoning comes first, but a reader must
+    not count on that.
 
     Read it with "async for". It ends when the answer ends. Stopping early,
     by aclose() or by cancelling the task that reads it, stops the model and

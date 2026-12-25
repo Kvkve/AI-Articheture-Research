@@ -2458,3 +2458,57 @@ for ending in ("json", "log"):
 left = [str(f.relative_to(run)) for f in run.rglob("*") if f.is_file() and key.encode() in f.read_bytes()]
 print("files of the run that hold the made-up key:", left or "none")
 ```
+
+## An answer that the runtime tries again
+
+Written on 2026-12-24, with step 3 of task 4 in `docs/tasks.md`. All runs used the stand-in, with no real model and no real key. The outputs are outside the repository, in the folder `step3_build/` of the scratch space of the session.
+
+What was built:
+
+- The stand-in `backend/tests/model_stand_in.py` has a planned answer whose stream breaks off after a chosen number of pieces: it ends with none of the events that close an answer. It can hold right before the break.
+- `backend/app/agent.py` turns each event `assistant.turn_retry` into a piece of the kind "attempt_given_up", with an empty text. The event alone was enough. The message ids are not used.
+- `backend/app/protected.py` sends the message `{"type":"reset-step"}` for it.
+- The page drops the text and the reasoning that the answer has shown, and then shows the new attempt.
+
+The stream to the browser and the stored history, through the API of the product (`show_stream.txt`):
+
+```
+=== a stream that breaks off
+data: {"type":"reasoning","text":"Thought one."}
+data: {"type":"text","text":"Text one "}
+data: {"type":"reset-step"}
+data: {"type":"reasoning","text":"Thought two."}
+data: {"type":"text","text":"Text "}
+data: {"type":"text","text":"two."}
+data: {"type":"end"}
+requests to the stand-in: 2
+history: [{'role': 'assistant', 'text': 'Text two.', 'reasoning': 'Thought two.'}]
+=== a 500 before any piece
+data: {"type":"reset-step"}
+data: {"type":"reasoning","text":"Thought two."}
+data: {"type":"text","text":"Text "}
+data: {"type":"text","text":"two."}
+data: {"type":"end"}
+requests to the stand-in: 2
+history: [{'role': 'assistant', 'text': 'Text two.', 'reasoning': 'Thought two.'}]
+```
+
+The second part shows that the runtime sends `assistant.turn_retry` also when the provider answers with the status 500 and the attempt gave nothing. The reset then removes nothing, because one answer is one call of the model. With tools this case matters: see step 4 of the plan.
+
+When every attempt breaks off, the stand-in gets six requests. The stream holds a piece and a `reset-step` for each of the first five attempts, then the piece of the sixth, and then the "error" message. The test in `backend/tests/test_answer_tried_again.py` compares the whole stream.
+
+The tests fail when the thing that they guard is broken. Each fault was made in memory or in a copy outside the repository:
+
+| Fault | What failed | Output |
+|---|---|---|
+| The module gives no piece for the event | The three tests of `backend/tests/test_answer_tried_again.py`. The first: "At index 2 diff: {'type': 'text', 'text': 'During the day '} != {'type': 'reset-step'}" | `without_the_handling.txt` |
+| The stand-in sends the whole answer and does not break off | The two tests of the break in `backend/tests/test_model_stand_in.py` | `without_the_break.txt` |
+| The reader of the page skips the message | The new unit test of the reader and the two of the chat view | `frontend_reader_skips_it.txt` |
+| The chat view keeps the reasoning, the text, or the note that the text has started | The new test that the chat view drops an attempt, each time | `frontend_keeps_reasoning.txt`, `frontend_keeps_text.txt`, `frontend_keeps_text_started.txt` |
+| The chat view forgets that the user closed the block by hand | The new test of the user's choice | `frontend_forgets_choice.txt` |
+| The reader of the page skips the message, in the browser | The new browser test: the page showed "The sea is a Salt water, and a lot of it." | `browser_faulty_page.txt` |
+
+What was not verified:
+
+- In which case the runtime sends kept text again, as the release note of 2.0.15 says it can. No such case was looked for. The product drops the pieces before the event and adds up the pieces after it. So if the pieces under the new message id add up to the whole message, the user sees the kept text one time. This follows from the code and was not run.
+- A stream of the real provider that breaks off, and an answer that has called a tool.

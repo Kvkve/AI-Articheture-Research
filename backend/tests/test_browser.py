@@ -5,6 +5,9 @@
 # container serves it; it is described where it starts, further down. No
 # real model is called.
 #
+# One more test, of an answer that the runtime tries again, runs in the same
+# way as the first two.
+#
 # It is a test of the whole product, but it lives in the backend folder on
 # purpose: it runs in one process with the stand-in, and steers it with
 # events, as the backend tests do. So it uses the fixtures of conftest.py and
@@ -70,6 +73,12 @@ REASONING_ANSWER = ["Because of ", "the air."]
 REASONING_PIECES_BEFORE_HOLD = 2
 NO_REASONING_MESSAGE = "And the grass?"
 NO_REASONING_ANSWER = ["It is ", "green."]
+
+# An answer whose stream breaks off, and the answer of the new attempt.
+TRIED_AGAIN_MESSAGE = "What is the sea?"
+GIVEN_UP_ANSWER = ["The sea ", "is a ", "never sent"]
+PIECES_BEFORE_BREAK = 2
+NEW_ANSWER = ["Salt water, ", "and a lot ", "of it."]
 
 
 def free_port() -> int:
@@ -383,6 +392,44 @@ def test_the_reasoning_of_an_answer_shows_in_a_block_that_opens_and_closes(
     reasoning_text = block.locator(".reasoning-text")
     expect(reasoning_text).to_be_visible()
     expect(reasoning_text).to_have_text("".join(REASONING))
+
+    requests = stand_in.message_requests()
+    assert len(requests) == 2
+    assert all(request.headers["x-api-key"] == model_key for request in requests)
+
+
+def test_an_answer_that_is_tried_again_shows_the_new_attempt_only(
+    page: Page,
+    stand_in: ModelStandIn,
+    model_key: str,
+    add_user: Callable[[str], SavedUser],
+) -> None:
+    alice = add_user("alice")
+    answers = page.get_by_role("article", name="Answer", exact=True)
+    send_button = page.get_by_role("button", name="Send")
+
+    sign_in(page, alice)
+    page.get_by_role("button", name="New conversation").click()
+    expect(page).to_have_url(re.compile(r"#/conversations/[^/]+$"))
+    expect(send_button).to_be_visible()
+
+    # The stand-in holds right before the break: the page shows the start of
+    # the attempt that will be given up. So the page has something to drop.
+    given_up = stand_in.answer_and_break_off(
+        *GIVEN_UP_ANSWER, break_after=PIECES_BEFORE_BREAK, hold_before_break=True
+    )
+    stand_in.answer(*NEW_ANSWER)
+    send(page, TRIED_AGAIN_MESSAGE)
+    expect(answers).to_have_text(["".join(GIVEN_UP_ANSWER[:PIECES_BEFORE_BREAK])])
+
+    # The stream breaks off, and the runtime asks the model again.
+    given_up.let_go()
+    expect(send_button).to_be_visible()
+    expect(answers).to_have_text(["".join(NEW_ANSWER)])
+
+    # The history holds the same.
+    page.reload()
+    expect(answers).to_have_text(["".join(NEW_ANSWER)])
 
     requests = stand_in.message_requests()
     assert len(requests) == 2

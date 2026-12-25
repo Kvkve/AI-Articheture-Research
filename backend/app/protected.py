@@ -11,7 +11,7 @@
 # thread.
 import logging
 from collections.abc import AsyncIterable, AsyncIterator
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, assert_never
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.exceptions import RequestValidationError
@@ -218,7 +218,8 @@ class NewMessage(BaseModel):
 class StreamReasoning(BaseModel):
     """One piece of the summary of the model's reasoning. The pieces come in
     order, each as soon as the model has written it. Joined in order, they
-    give the summary. Many answers have no reasoning, and then no message of
+    give the summary; after a "reset-step" message, only the pieces that
+    follow it count. Many answers have no reasoning, and then no message of
     this kind comes. With the models seen so far, every piece comes before
     the first "text" message, but this order is not promised: a reader must
     take a "reasoning" message at any place before the end. No message marks
@@ -234,10 +235,22 @@ class StreamReasoning(BaseModel):
 class StreamText(BaseModel):
     """One piece of the answer's text. The pieces come in order, each as soon
     as the model has written it. Joined in order, they give the answer's
-    text."""
+    text; after a "reset-step" message, only the pieces that follow it
+    count."""
 
     type: Literal["text"] = Field(description='Always "text".')
     text: str = Field(description="The piece of text. It may hold line breaks.")
+
+
+class StreamResetStep(BaseModel):
+    """The attempt that gave the pieces so far was given up, and the model is
+    asked again. A reader drops the text and the reasoning that came since the
+    last "start-step" message, and with no such message all that the answer
+    has shown. This backend sends no "start-step" message. The pieces that
+    follow give the new attempt from its beginning. This message can come more
+    than once, and also when the attempt had given nothing."""
+
+    type: Literal["reset-step"] = Field(description='Always "reset-step".')
 
 
 class StreamEnd(BaseModel):
@@ -259,7 +272,7 @@ class StreamError(BaseModel):
 
 
 StreamMessage = Annotated[
-    StreamReasoning | StreamText | StreamEnd | StreamError,
+    StreamReasoning | StreamText | StreamResetStep | StreamEnd | StreamError,
     Field(discriminator="type"),
 ]
 
@@ -284,14 +297,24 @@ its status code, and never a stream:
 
 The stream. Each message is one line that begins with "data:" and holds one
 JSON object, followed by an empty line. The field "type" of the object gives
-the kind of message: "reasoning", "text", "end" or "error". The "event:" line
-of Server-Sent Events is not used.
+the kind of message: "reasoning", "text", "reset-step", "end" or "error". The
+"event:" line of Server-Sent Events is not used.
 
 A "reasoning" message holds a piece of the summary of the model's reasoning.
 Many answers have none. With the models seen so far the reasoning comes
 before the text, but a reader must take a "reasoning" message at any place
 before the end. No message marks the end of the reasoning. A reader that does
 not show reasoning skips these messages.
+
+A "reset-step" message says that the attempt that gave the pieces so far was
+given up, for example because the stream of the model provider broke off, and
+that the model is asked again. A reader drops the text and the reasoning that came
+since the last "start-step" message, and with no such message all that the
+answer has shown. This backend sends no "start-step" message. The pieces that
+follow give the new attempt from its beginning. A reader that does not know
+this kind skips it, and then shows the attempts one behind the other. The
+name and the meaning follow the part "reset-step" of the UI message stream of
+the AI SDK (https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol).
 
 A stream ends with exactly one "end" message or one "error" message, and no
 message follows it. No "end" follows an "error". A stream that closes with
@@ -391,7 +414,7 @@ async def begin_sending(
     description=SEND_MESSAGE_DESCRIPTION,
     response_class=EventSourceResponse,
     response_description=(
-        "The stream of the answer. Each message is one of four kinds, told "
+        "The stream of the answer. Each message is one of five kinds, told "
         'apart by the field "type".'
     ),
     responses={
@@ -447,8 +470,14 @@ async def send_message(
         async for piece in answer:
             if piece.kind == "reasoning":
                 yield StreamReasoning(type="reasoning", text=piece.text)
-            else:
+            elif piece.kind == "text":
                 yield StreamText(type="text", text=piece.text)
+            elif piece.kind == "attempt_given_up":
+                yield StreamResetStep(type="reset-step")
+            else:
+                # mypy reports this line when the agent module gets a kind
+                # that is not handled above. So no such piece goes out as text.
+                assert_never(piece.kind)
     except AgentError as error:
         # Only an error of the agent module becomes an error message. Any
         # other error is a fault of the backend's own code and must not be
