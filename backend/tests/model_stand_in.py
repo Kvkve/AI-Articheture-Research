@@ -88,6 +88,10 @@ class Plan:
     # holds inside the reasoning, and 3 holds after the reasoning and before
     # the first piece of text.
     hold_after: int | None = None
+    # When set, send this many pieces, counted as for hold_after, and then end
+    # the stream with none of the events that close an answer. With the same
+    # number in hold_after, the break comes only after let_go().
+    break_after: int | None = None
     # When set, answer with this status and an error body instead.
     error_status: int | None = None
     # When True, the error body repeats the key that the request carried, as
@@ -194,6 +198,27 @@ class ModelStandIn:
             )
         )
 
+    def answer_and_break_off(
+        self,
+        *pieces: str,
+        break_after: int,
+        hold_before_break: bool = False,
+        reasoning: list[str] | None = None,
+    ) -> Plan:
+        reasoning = list(reasoning or [])
+        # The break takes the place of a piece. With no piece left for it, the
+        # stand-in would send a whole answer, and a test would not notice.
+        if not 0 <= break_after < len(reasoning) + len(pieces):
+            raise ValueError("break_after must leave at least one piece unsent.")
+        return self._add(
+            Plan(
+                pieces=list(pieces),
+                reasoning=reasoning,
+                hold_after=break_after if hold_before_break else None,
+                break_after=break_after,
+            )
+        )
+
     def fail(self, status: int, echo_key: bool = False) -> Plan:
         return self._add(Plan(error_status=status, echo_key=echo_key))
 
@@ -271,7 +296,8 @@ def event(name: str, data: dict[str, Any]) -> str:
 def answer_events(
     plan: Plan, connection: socket.socket, model_name: str
 ) -> Iterator[str]:
-    # Ends early when the runtime closed the connection during a hold.
+    # Ends early when the runtime closed the connection during a hold, and
+    # when the plan says that the stream breaks off.
     yield event(
         "message_start",
         {
@@ -304,6 +330,8 @@ def answer_events(
     for piece in plan.pieces:
         if not hold_here(plan, connection):
             return
+        if plan.pieces_sent == plan.break_after:
+            return
         yield event(
             "content_block_delta",
             {
@@ -332,7 +360,7 @@ def thinking_block(plan: Plan, connection: socket.socket) -> Generator[str, None
     # The form the real provider sent in task 8: the pieces as
     # thinking deltas, then one signature delta, then the stop.
     # Returns False when the runtime closed the connection during
-    # a hold.
+    # a hold, and when the plan says that the stream breaks off here.
     yield event(
         "content_block_start",
         {
@@ -347,6 +375,8 @@ def thinking_block(plan: Plan, connection: socket.socket) -> Generator[str, None
     )
     for piece in plan.reasoning:
         if not hold_here(plan, connection):
+            return False
+        if plan.pieces_sent == plan.break_after:
             return False
         yield event(
             "content_block_delta",

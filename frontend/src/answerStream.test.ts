@@ -63,6 +63,22 @@ describe('readAnswerStream', () => {
     ])
   })
 
+  it('reads the message that an attempt was given up', async () => {
+    const messages = await readAll([
+      'data: {"type":"text","text":"Hel"}\n\n',
+      'data: {"type":"reset-step"}\n\n',
+      'data: {"type":"text","text":"Hello"}\n\n',
+      'data: {"type":"end"}\n\n',
+    ])
+
+    expect(messages).toEqual([
+      { type: 'text', text: 'Hel' },
+      { type: 'reset-step' },
+      { type: 'text', text: 'Hello' },
+      { type: 'end' },
+    ])
+  })
+
   it('reads a message cut in two chunks', async () => {
     const messages = await readAll(['data: {"type":"te', 'xt","text":"Hello"}\n\n'])
 
