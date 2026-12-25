@@ -122,9 +122,10 @@ FROM packages
 #
 # The second command takes the license file out of the package that has just
 # been checked, and stops the build when the file is missing. The terms of the
-# runtime ask for a copy wherever it goes. Two other places do not serve: the
-# text in the vendor's repository differs in part 8, and the small package of
-# the same release is not in the list of checksums.
+# runtime ask for a copy wherever it goes. Two other places were weighed. The
+# text in the vendor's repository differs in part 8. The small package of the
+# same release holds the same file, but its version and its checksum would
+# have to be written here by hand, and moved by hand with the SDK.
 #
 # The SDK unpacks the runtime into a folder that only the user who unpacked
 # it can enter. So the last command lets every user read the files and enter

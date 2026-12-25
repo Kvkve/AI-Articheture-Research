@@ -1794,7 +1794,7 @@ The kinds of break that were tried, 15 runs in all. In each, the stand-in sent s
 
 What the runtime did, the same in every run but where it says otherwise:
 
-- **The order of the events.** `assistant.message_start` and `assistant.message_delta` with a first message id; `model.call_failure`; after 0.5 to 1 second `assistant.turn_retry`; `session.info` with "Response was interrupted due to a server error. Retrying..."; `assistant.message_start` and `assistant.message_delta` with a new message id; `assistant.message` with the new id; `session.idle`. The reason in `assistant.turn_retry` is `streaming_error`, and `api_error` for the event `error`. From `cut_after_2.txt`, made shorter:
+- **The order of the events.** `assistant.message_start` and `assistant.message_delta` with a first message id; `model.call_failure`; after 0.5 to 1 second `assistant.turn_retry`; `session.info` with "Response was interrupted due to a server error. Retrying...", and in the run with the event `error` with "Request failed due to a transient API error. Retrying..."; `assistant.message_start` and `assistant.message_delta` with a new message id; `assistant.message` with the new id; `session.idle`. The reason in `assistant.turn_retry` is `streaming_error`, and `api_error` for the event `error`. From `cut_after_2.txt`, made shorter:
 
 ```
 0.007 assistant.message_delta "One two "     id 80ff0f39
@@ -1829,9 +1829,9 @@ From the record of the stand-in in `cut_after_2.txt`, and for 2.0.1 in `old_cut_
 ### The license file
 
 - The release packages for Linux were downloaded once in a build of Docker, only to read their license file: `github-copilot-1.0.129-linux-arm64.tgz`, 184,649,567 bytes, and `github-copilot-1.0.129-linux-x64.tgz`, 190,767,738 bytes. The checksum of each is the one in `SHA256SUMS.txt`. The file `package/LICENSE.md` is the same in both: 2,955 bytes, SHA-256 `b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628` (`compare_license_arm64.txt`, `compare_license_amd64.txt`).
-- The small package of the same release, `github-copilot-1.0.129.tgz`, 6,532 bytes, holds the same file by its checksum. But `SHA256SUMS.txt` does not name this package, so a build could not check it.
+- The small package of the same release, `github-copilot-1.0.129.tgz`, 6,532 bytes, holds the same file by its checksum. `SHA256SUMS.txt` does not name this package. This note first said that a build could therefore not check it. That was wrong: the release API of GitHub gives the digest `sha256:a44f833ff0cf993597f69d7162720859822534a656259f4576bba36b23fdda72` for it, which is the checksum of the file that was fetched, and a build could pin it with `ADD --checksum` of Docker. The check for hand-made parts found this after the build. The way was then weighed and not taken: the `Dockerfile` would hold a version and a digest that a person must move by hand with the SDK.
 - The file in the repository of the vendor does not serve either, because its part 8 is another text.
-- So the `Dockerfile` takes the file out of the platform package, and downloads that package one time in a build. A stage of its own downloads the package and `SHA256SUMS.txt`. The last stage borrows them for one step. In that step the SDK's own command reads them, through its setting `COPILOT_CLI_DOWNLOAD_BASE_URL` with a `file://` address, compares the checksum and unpacks the runtime. Then `package/LICENSE.md` is taken out of the same package.
+- The `Dockerfile` takes the file out of the platform package, and downloads that package one time in a build. A stage of its own downloads the package and `SHA256SUMS.txt`. The last stage borrows them for one step. In that step the SDK's own command reads them, through its setting `COPILOT_CLI_DOWNLOAD_BASE_URL` with a `file://` address, compares the checksum and unpacks the runtime. Then `package/LICENSE.md` is taken out of the same package.
 - These steps ran first with a made-up release, in a container with no network (`rehearsal.txt`). A good release passes. A wrong checksum stops the SDK's command, and nothing is unpacked. A package with no license file stops the step.
 - Then the download stage was built for arm64, and the step of the last stage ran on the real package, in a container with no network (`build_download_arm64.txt`, `real_unpack_arm64.txt`). It passed, and the license file has the checksum above.
 
@@ -1862,10 +1862,34 @@ What the builds downloaded:
 
 Each of the two packages of the runtime was also downloaded one time before, to compare the license files. The Debian packages for arm64 were downloaded before the owner was asked. That was a mistake: the main agent's list of the downloads did not name them, and the build was started without a look at what it would download. The owner agreed to those for amd64 and to the npm packages on the same day, before they were downloaded.
 
+### The conversation with the real model
+
+The owner agreed on 2026-12-24 and typed the key at a hidden prompt of a terminal tab. `real_conversation.py` uses the product's own `Agent` with the settings of the product, and sends two messages in one conversation. The first is long: 400 lines of made-up rules and the question for "good morning" in French, 24,951 characters, so that the prompt cache has something to keep. The second asks for the same in Spanish. A forwarder on this computer stands between the runtime and the provider. It records each request and lets through 6 at most. A second listener takes the place of a proxy: it records every request to another address and refuses it. Before the run with the key, `dry_run.py` ran the same script against the stand-in with a made-up key.
+
+- **The provider accepts the requests.** Both got the status 200. They carried the headers of the table above: the user agent `copilot-agent-runtime/1.0.129`, both values of `anthropic-beta`, and the id of the conversation in `x-client-session-id`, the same id in both. `anthropic-version` was `2023-06-01`. The answers were "Bonjour !" and "Buenos días.", the second inside quote marks. The model of both answers is `claude-haiku-5-5`.
+- **Requests:** 2 were sent, and none to another address. The key was in the header `x-api-key` of both, and in no file of the run.
+- **The settings of a request,** as the runtime chose them: `max_tokens` 128000, `temperature` 1, `thinking` of type `adaptive` with `display` `summarized` and `block_binding.prefix_mismatch_behavior` `drop_block`, `output_config.effort` `medium`, and `stream` true.
+- **The counts of tokens,** by the provider:
+
+| | Request 1 | Request 2 |
+|---|---|---|
+| Input tokens that are not from the cache and not written to it | 4 | 4 |
+| Written to the cache | 11,210 | 158 |
+| Read from the cache | 0 | 11,210 |
+| Output tokens | 114, of which 106 for thinking | 9, none for thinking |
+
+- **The usage event of the SDK** gives the same counts: `cacheWriteTokens` 11,210 and 158, `cacheReadTokens` 0 and 11,210, `outputTokens` 114 and 9. Its `inputTokens` is 11,214 and 11,372, the sum of the first three rows. Its `cost` is 0.0 in both, so the SDK counts no money for a key of the user's own.
+- **The prompt cache.** The runtime puts two marks into each request, `cache_control` of type `ephemeral` with no lifetime: one on the first block of the system prompt, and one on the last message. With no lifetime named, the provider keeps a marked part for five minutes, and each use starts the five minutes again (https://platform.claude.com/docs/en/build-with-claude/prompt-caching, read on 2026-12-24). Both sides say the same of this run: the provider counted every written token under `ephemeral_5m_input_tokens` and none under `ephemeral_1h_input_tokens`, and the usage event of the SDK has `cachePolicyTtlSeconds` 300. The second request, sent seconds after the first, read from the cache all that the first had written. What happens after five minutes was not tried.
+- **The cost,** an estimate and not a bill: about 0.0016 US dollars for both requests. It uses the list price of the model, 0.10 US dollars for a million input tokens and 0.50 for a million output tokens, and the factors of the page above: 1.25 for a write of five minutes and 0.1 for a read. Without the cache the same two requests would cost about 0.0023 US dollars. Each further message inside the five minutes pays a tenth of the input price for all that was said before.
+- **The events:** message 1 had 17 events `assistant.reasoning_delta` and 2 events `assistant.message_delta`. Message 2 had no reasoning. In each message the script counted one event under the type `unknown`. The same came in the run against the stand-in. What event it is was not looked into.
+- **The history** of the conversation holds four entries afterwards: user, assistant, user, assistant.
+
+The outputs are `real_conversation.json` and `real_conversation.log`, and for the run against the stand-in `real_conversation.dry_run_against_the_stand_in.json` and its log. They are outside the repository.
+
 ### What was not verified
 
 - In which case the runtime sends kept text again. Other provider types, tools, and a real provider were not tried.
-- How the real provider takes the new headers, and what the prompt cache costs.
+- What the prompt cache does after its five minutes. A conversation with a tool or with a file, with the real provider. A stream of the real provider that breaks off.
 - A start of the amd64 image, and an answer of a model from either image.
 
 ### The scripts of the move
@@ -2015,4 +2039,422 @@ BREAKS=2 one two_breaks cut 2
 BREAKS=8 one eight_breaks cut 2
 MODEL=claude-sonnet-4-5 one other_model_sonnet_4_5 cut 2
 MODEL=claude-opus-4-1 one other_model_opus_4_1 cut 2
+```
+
+The three scripts of the conversation with the real model follow. `run_real_conversation.sh` asks for the key at a hidden prompt, in a shell with an almost empty environment, and starts `real_conversation.py`. `dry_run.py` starts the same script against the stand-in with a made-up key.
+
+#### `run_real_conversation.sh`
+
+```bash
+#!/usr/bin/env bash
+# Asks for the model key at a hidden prompt and runs real_conversation.py. It costs money.
+# Start it only when the owner has agreed.
+#   run_real_conversation.sh <folder backend/ of the repository> [NAME=value ...]
+# A setting of the product can follow, for a run against the stand-in:
+#   POC_MODEL_PROVIDER_ADDRESS=http://127.0.0.1:<port>
+set -euo pipefail
+run="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$1"
+shift
+# Both are looked at before the key is asked for, so that no key is typed for nothing.
+if ! command -v uv >/dev/null; then
+  echo "uv is not on the PATH of this shell."
+  exit 1
+fi
+if [ -e "$run/output/real_conversation.json" ]; then
+  echo "output/real_conversation.json is there already. Give it another name first."
+  exit 1
+fi
+# The shell that reads the key starts with almost no environment, so nothing of the
+# session reaches the run. The key is typed into that shell: it is on no command line
+# and in no file.
+exec env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 PYTHONPATH=tests:. PYTHONDONTWRITEBYTECODE=1 "$@" \
+  bash -c 'printf "Model key: "; IFS= read -r -s POC_MODEL_API_KEY; echo; export POC_MODEL_API_KEY
+set -o pipefail
+uv run --no-sync python "$1/scripts/real_conversation.py" "$1" --the-owner-agreed 2>&1 | tee "$1/output/real_conversation.log"' run_real_conversation "$run"
+```
+
+#### `real_conversation.py`
+
+```python
+"""One short conversation with the REAL model, through the product's agent module. It costs money.
+
+Step 2 of task 4, after the move of the SDK to 2.0.16. It answers three things: does
+the provider accept the requests of the runtime 1.0.129; what are the counts of tokens,
+with those of the cache; and what is seen of the lifetime of the prompt cache, which
+this version of the runtime chooses by itself.
+
+Run it only when the owner has agreed, from backend/:
+  PYTHONPATH=tests:. uv run --no-sync python <this file> <folder of the run> --the-owner-agreed
+
+The key comes from the variable POC_MODEL_API_KEY. It is never printed or written. The
+model, the provider type and the address come from the settings of the product.
+
+A small forwarder on 127.0.0.1 stands between the runtime and the provider, as in the
+run of 2026-12-23 (sdk_2_0_1_tool_trial.md). It refuses every request after the highest
+number. Of each request it notes the headers that are new with this runtime and every
+mark for the cache. Of each answer it notes the provider's own count of tokens.
+
+Without the last argument it prints the estimate of the cost and stops.
+"""
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import httpx
+from app.agent import Agent
+from app.config import Settings
+from copilot._cli_download import get_cache_dir
+from copilot._cli_version import CLI_VERSION
+
+RUN = Path(sys.argv[1]).resolve()
+EXPECTED_REQUESTS = 2
+HIGHEST_NUMBER_OF_REQUESTS = 6
+LONGEST_WAIT_FOR_AN_ANSWER_SECONDS = 90
+
+# A provider caches only a long start of a request. The system prompt of the product is
+# short and is not changed here, so the first message is long. How long a start must be
+# for this model was not checked.
+RULES = "".join(
+    f"\nRule {number}: shelf {number} of the store holds kites of the kind {number * 7}."
+    for number in range(400)
+)
+MESSAGES = [
+    "Here are the rules of a made-up store. You need not use them." + RULES
+    + "\n\nNow the question: say good morning in French, in one short sentence.",
+    "And in Spanish?",
+]
+
+# For the estimate: dollars for a million tokens of claude-haiku-5-5, as the earlier
+# runs read them. Input is counted at two times the plain price, the price of a token
+# that is written to a cache of one hour, by the provider's page on prompt caching.
+PRICE_OF_INPUT = 0.10 * 2
+PRICE_OF_OUTPUT = 0.50
+CHARACTERS_OF_A_TOKEN = 3
+OUTPUT_TOKENS_OF_A_REQUEST = 2_000
+
+
+def print_the_estimate() -> None:
+    input_tokens = sum(len(message) for message in MESSAGES) * 2 // CHARACTERS_OF_A_TOKEN + 2_000
+    dollars = HIGHEST_NUMBER_OF_REQUESTS * (
+        input_tokens * PRICE_OF_INPUT + OUTPUT_TOKENS_OF_A_REQUEST * PRICE_OF_OUTPUT
+    ) / 1_000_000
+    print(f"Requests expected: {EXPECTED_REQUESTS}. The forwarder lets through {HIGHEST_NUMBER_OF_REQUESTS} at most.")
+    print(f"Highest cost, if all {HIGHEST_NUMBER_OF_REQUESTS} were sent and each one long: about {dollars:.3f} US dollars.")
+
+
+def cache_marks(value: Any, place: str = "") -> list[dict[str, Any]]:
+    """Every "cache_control" in a request, with the place where it stands."""
+    found: list[dict[str, Any]] = []
+    if isinstance(value, dict):
+        if "cache_control" in value:
+            found.append({"place": place, "cache_control": value["cache_control"]})
+        for name, inner in value.items():
+            found += cache_marks(inner, f"{place}.{name}" if place else name)
+    elif isinstance(value, list):
+        for number, inner in enumerate(value):
+            found += cache_marks(inner, f"{place}[{number}]")
+    return found
+
+
+class Forwarder:
+    """Passes a request on to the provider. Notes what the request carries and what the answer cost."""
+
+    def __init__(self, provider_address: str, key: str) -> None:
+        self.records: list[dict[str, Any]] = []
+        self.requests = 0
+        forwarder = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def do_POST(self) -> None:
+                body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                forwarder.requests += 1
+                record: dict[str, Any] = {"number": forwarder.requests, "path": self.path}
+                forwarder.records.append(record)
+                if forwarder.requests > HIGHEST_NUMBER_OF_REQUESTS:
+                    record["refused_by_the_forwarder"] = True
+                    self.send_response(400)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                sent = json.loads(body or b"{}")
+                record["headers"] = {
+                    name: self.headers.get(name)
+                    for name in ("user-agent", "anthropic-beta", "anthropic-version", "x-client-session-id")
+                }
+                record["key_is_in_the_header_x_api_key"] = self.headers.get("x-api-key") == key
+                # Everything of the body but the texts: the settings of the request.
+                record["settings_of_the_request"] = {
+                    name: value for name, value in sent.items() if name not in ("messages", "system", "tools")
+                }
+                record["messages"] = len(sent.get("messages", []))
+                record["cache_marks"] = cache_marks(sent)
+                # The key travels on in its header and is noted nowhere.
+                left_out = {"host", "content-length", "accept-encoding", "connection"}
+                headers = {k: v for k, v in self.headers.items() if k.lower() not in left_out}
+                headers["accept-encoding"] = "identity"
+                usage: dict[str, Any] = {}
+                record["usage_by_the_provider"] = usage
+                try:
+                    with (
+                        httpx.Client(timeout=60, trust_env=False) as http,
+                        http.stream(
+                            "POST", provider_address.rstrip("/") + self.path, headers=headers, content=body
+                        ) as response,
+                    ):
+                        record["status"] = response.status_code
+                        self.send_response(response.status_code)
+                        self.send_header("Content-Type", response.headers.get("content-type", "text/plain"))
+                        self.send_header("Connection", "close")
+                        self.end_headers()
+                        other_lines: list[str] = []
+                        for line in response.iter_lines():
+                            if line.startswith("data:"):
+                                event = json.loads(line[5:])
+                                usage.update(event.get("message", {}).get("usage", {}))
+                                usage.update(event.get("usage") or {})
+                                if event.get("type") == "message_start":
+                                    record["model_of_the_answer"] = event.get("message", {}).get("model")
+                                if event.get("type") == "error":
+                                    record["error_event"] = event.get("error")
+                            elif response.status_code != 200 and line:
+                                other_lines.append(line)
+                            self.wfile.write(line.encode() + b"\n")
+                            self.wfile.flush()
+                        if other_lines:
+                            record["body_of_the_error"] = "\n".join(other_lines).replace(key, "[key removed]")[:2000]
+                except (httpx.HTTPError, OSError) as error:
+                    record["error"] = type(error).__name__
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server.daemon_threads = True
+        self.address = f"http://127.0.0.1:{self._server.server_address[1]}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+class ProxyRecorder:
+    """A proxy that writes down each request and lets none through."""
+
+    def __init__(self) -> None:
+        self.requests: list[str] = []
+        recorder = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def refuse(self) -> None:
+                recorder.requests.append(f"{self.command} {self.path}")
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            do_CONNECT = do_GET = do_POST = do_HEAD = do_PUT = refuse
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server.daemon_threads = True
+        self.address = f"http://127.0.0.1:{self._server.server_address[1]}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def clean_environment(recorder_address: str) -> None:
+    """Takes the key and every setting of the product out of the environment, before the runtime starts."""
+    # The place of the installed runtime is taken before HOME changes.
+    os.environ["COPILOT_CLI_EXTRACT_DIR"] = str(get_cache_dir(CLI_VERSION))
+    os.environ["COPILOT_SKIP_CLI_DOWNLOAD"] = "1"
+    for name in list(os.environ):
+        if name.startswith("POC_") or name.lower().endswith("_proxy"):
+            del os.environ[name]
+    # Everything that the runtime writes by itself stays in the folder of the run.
+    for name in ("home", "tmp", "sessions", "output"):
+        (RUN / name).mkdir(exist_ok=True)
+    os.environ["HOME"] = str(RUN / "home")
+    os.environ["TMPDIR"] = str(RUN / "tmp")
+    tempfile.tempdir = None
+    # A request of the runtime to any other address goes to the recorder, which refuses it.
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        os.environ[name] = recorder_address
+        os.environ[name.lower()] = recorder_address
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1"
+
+
+async def ask(agent: Agent, conversation: str, text: str, key: str) -> dict[str, Any]:
+    """Sends one message with the options of the product, and notes the events of the SDK."""
+    session = await agent._resume(agent._client, conversation)  # noqa: SLF001
+    done = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    seen: dict[str, Any] = {"events": {}, "usage_by_the_sdk": [], "errors": [], "answer": None}
+
+    def receive(event: Any) -> None:
+        kind = event.type.value
+        seen["events"][kind] = seen["events"].get(kind, 0) + 1
+        data = event.data.to_dict() if hasattr(event.data, "to_dict") else {}
+        if kind == "assistant.usage":
+            seen["usage_by_the_sdk"].append(data)
+        elif kind == "assistant.message":
+            seen["answer"] = data.get("content")
+        elif kind in ("session.error", "model.call_failure", "assistant.turn_retry"):
+            seen["errors"].append({"event": kind, "data": json.loads(json.dumps(data).replace(key, "[key removed]"))})
+        if kind == "session.idle":
+            loop.call_soon_threadsafe(done.set)
+
+    session.on(receive)
+    await session.send(text)
+    try:
+        await asyncio.wait_for(done.wait(), LONGEST_WAIT_FOR_AN_ANSWER_SECONDS)
+    except TimeoutError:
+        seen["errors"].append({"event": "no session.idle in time"})
+    await session.disconnect()
+    return seen
+
+
+async def main() -> None:
+    print_the_estimate()
+    if sys.argv[2:] != ["--the-owner-agreed"]:
+        raise SystemExit("This sends requests to the real model. Start it only with --the-owner-agreed.")
+    settings = Settings()
+    if settings.model_api_key is None:
+        raise SystemExit("POC_MODEL_API_KEY is not set.")
+    key = settings.model_api_key.get_secret_value()
+    print(f"Model: {settings.model_name}")
+    print(f"Address: {settings.model_provider_address}")
+    print(f"Runtime: {CLI_VERSION}")
+
+    recorder = ProxyRecorder()
+    clean_environment(recorder.address)
+    forwarder = Forwarder(settings.model_provider_address, key)
+    # The forwarder takes the place of the provider: the product needs only its address.
+    agent = Agent(
+        settings.model_copy(
+            update={"model_provider_address": forwarder.address, "session_directory": RUN / "sessions"}
+        )
+    )
+    result: dict[str, Any] = {
+        "model": settings.model_name,
+        "provider_address": settings.model_provider_address,
+        "runtime": CLI_VERSION,
+        "messages": [],
+    }
+    await agent.start()
+    try:
+        conversation = await agent.start_conversation()
+        result["conversation_id_is_in_the_header"] = None
+        for text in MESSAGES:
+            first = len(forwarder.records)
+            seen = await ask(agent, conversation, text, key)
+            seen["characters_of_the_message"] = len(text)
+            seen["requests"] = forwarder.records[first:]
+            result["messages"].append(seen)
+        result["conversation_id_is_in_the_header"] = all(
+            record.get("headers", {}).get("x-client-session-id") == conversation for record in forwarder.records
+        )
+        result["history"] = [
+            {"role": message.role, "characters": len(message.text)} for message in await agent.read_history(conversation)
+        ]
+    finally:
+        # The file comes first, so that an error while stopping loses nothing.
+        result["requests_sent"] = min(forwarder.requests, HIGHEST_NUMBER_OF_REQUESTS)
+        result["requests_to_other_addresses"] = recorder.requests
+        text = json.dumps(result, indent=1, ensure_ascii=False)
+        if key in text:
+            print("The key is in the result. Nothing was written.")
+        else:
+            (RUN / "output" / "real_conversation.json").write_text(text, encoding="utf-8")
+        await agent.stop()
+        forwarder.stop()
+        recorder.stop()
+        with_key = [
+            str(f.relative_to(RUN)) for f in RUN.rglob("*") if f.is_file() and key.encode() in f.read_bytes()
+        ]
+        print("Files of the run that hold the key:", with_key or "none")
+
+    for number, message in enumerate(result["messages"], 1):
+        print(f"--- message {number}: answer {message['answer']!r}")
+        for record in message["requests"]:
+            print("   status", record.get("status"), "| usage by the provider:", record.get("usage_by_the_provider"))
+            print("   cache marks:", record.get("cache_marks"))
+        print("   usage by the SDK:", message["usage_by_the_sdk"])
+        print("   errors:", message["errors"] or "none")
+    print("Requests sent:", result["requests_sent"], "| to other addresses:", result["requests_to_other_addresses"] or "none")
+
+
+asyncio.run(main())
+```
+
+#### `dry_run.py`
+
+```python
+"""Runs run_real_conversation.sh against the stand-in, with a key made now. It reaches no real model and costs nothing.
+
+It shows, before the owner types a key, that the script for the real model works.
+
+Run it from the root of the repository:
+  uv run --no-sync --project backend python -B <this file> backend <folder of the run>
+"""
+
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+
+backend = Path(sys.argv[1]).resolve()
+run = Path(sys.argv[2]).resolve()
+sys.path[:0] = [str(backend / "tests")]
+
+from model_stand_in import running_stand_in  # noqa: E402
+
+key = "made-up-" + secrets.token_urlsafe(24)
+with running_stand_in() as stand_in:
+    if not stand_in.address.startswith("http://127.0.0.1:"):
+        raise SystemExit("The stand-in is not on this machine.")
+    stand_in.answer("Bonjour.")
+    stand_in.answer("Buenos dias.")
+    # The wrapper that the owner starts. It gets the key on its input, as the hidden prompt
+    # would give it, and the address of the stand-in in place of the real one.
+    done = subprocess.run(
+        ["bash", str(run / "scripts" / "run_real_conversation.sh"), str(backend), f"POC_MODEL_PROVIDER_ADDRESS={stand_in.address}"],
+        input=key + "\n",
+        capture_output=True,
+        text=True,
+        timeout=270,
+        check=False,
+    )
+    print("exit code of the wrapper:", done.returncode)
+    print("--- what it printed")
+    print(done.stdout.replace(key, "[key removed]").replace(str(Path.home()), "~"))
+    print("--- its error output, the last lines")
+    print(done.stderr.replace(key, "[key removed]").replace(str(Path.home()), "~")[-2500:])
+    requests = stand_in.message_requests()
+    print("--- what the stand-in got")
+    print("requests:", len(requests))
+    print("requests with the key in the header x-api-key:", sum(1 for r in requests if r.headers.get("x-api-key") == key))
+
+# The wrapper refuses to start while a result with the plain name is there.
+for ending in ("json", "log"):
+    made = run / "output" / f"real_conversation.{ending}"
+    if made.exists():
+        text = made.read_text(encoding="utf-8")
+        if key in text:
+            raise SystemExit(f"The made-up key is in {made.name}.")
+        made.replace(run / "output" / f"real_conversation.dry_run_against_the_stand_in.{ending}")
+left = [str(f.relative_to(run)) for f in run.rglob("*") if f.is_file() and key.encode() in f.read_bytes()]
+print("files of the run that hold the made-up key:", left or "none")
 ```
