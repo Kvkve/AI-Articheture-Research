@@ -1764,7 +1764,7 @@ echo "end"
 
 ## The move (2026-12-24)
 
-The product moved from 2.0.1 to 2.0.16, and its runtime from 1.0.114 to 1.0.129, as step 2 of task 4 in `docs/tasks.md`. This section says what was found. Everything ran against the stand-in for the model provider. No real model and no real key was used. "The folder of the move" is `sdk_move_build/` in the scratch space of the session, and the file names below are files in its folder `output/`.
+The product moved from 2.0.1 to 2.0.16, and its runtime from 1.0.114 to 1.0.129, as step 2 of task 4 in `docs/tasks.md`. This section says what was found. Everything but one conversation ran against the stand-in for the model provider, with no real model and no real key. The one conversation with the real model has a sub-section of its own, below. "The folder of the move" is `sdk_move_build/` in the scratch space of the session, and the file names below are files in its folder `output/`, with two exceptions. `old_cut_2.txt` and `new_cut_2.txt` are the main agent's own runs, in `sdk_move_main_agent_checks/`. The files of the conversation with the real model are in `sdk_move_real_run/output/`.
 
 ### The pin
 
@@ -1880,11 +1880,11 @@ The owner agreed on 2026-12-24 and typed the key at a hidden prompt of a termina
 
 - **The usage event of the SDK** gives the same counts: `cacheWriteTokens` 11,210 and 158, `cacheReadTokens` 0 and 11,210, `outputTokens` 114 and 9. Its `inputTokens` is 11,214 and 11,372, the sum of the first three rows. Its `cost` is 0.0 in both, so the SDK counts no money for a key of the user's own.
 - **The prompt cache.** The runtime puts two marks into each request, `cache_control` of type `ephemeral` with no lifetime: one on the first block of the system prompt, and one on the last message. With no lifetime named, the provider keeps a marked part for five minutes, and each use starts the five minutes again (https://platform.claude.com/docs/en/build-with-claude/prompt-caching, read on 2026-12-24). Both sides say the same of this run: the provider counted every written token under `ephemeral_5m_input_tokens` and none under `ephemeral_1h_input_tokens`, and the usage event of the SDK has `cachePolicyTtlSeconds` 300. The second request, sent seconds after the first, read from the cache all that the first had written. What happens after five minutes was not tried.
-- **The cost,** an estimate and not a bill: about 0.0016 US dollars for both requests. It uses the list price of the model, 0.10 US dollars for a million input tokens and 0.50 for a million output tokens, and the factors of the page above: 1.25 for a write of five minutes and 0.1 for a read. Without the cache the same two requests would cost about 0.0023 US dollars. Each further message inside the five minutes pays a tenth of the input price for all that was said before.
+- **The cost,** an estimate and not a bill: about 0.0016 US dollars for both requests. It uses the list price of the model, 0.10 US dollars for a million input tokens and 0.50 for a million output tokens, for prompts up to 100,000 tokens (https://platform.claude.com/docs/en/about-claude/pricing, read on 2026-12-24), and the factors of the page above: 1.25 for a write of five minutes and 0.1 for a read. Without the cache the same two requests would cost about 0.0023 US dollars. Each further message inside the five minutes pays a tenth of the input price for all that was said before.
 - **The events:** message 1 had 17 events `assistant.reasoning_delta` and 2 events `assistant.message_delta`. Message 2 had no reasoning. In each message the script counted one event under the type `unknown`. The same came in the run against the stand-in. What event it is was not looked into.
 - **The history** of the conversation holds four entries afterwards: user, assistant, user, assistant.
 
-The outputs are `real_conversation.json` and `real_conversation.log`, and for the run against the stand-in `real_conversation.dry_run_against_the_stand_in.json` and its log. They are outside the repository.
+The outputs are `real_conversation.json` and `real_conversation.log`, and for the run against the stand-in `real_conversation.dry_run_against_the_stand_in.json` and its log. They are outside the repository, in `sdk_move_real_run/output/` of the scratch space.
 
 ### What was not verified
 
