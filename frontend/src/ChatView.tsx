@@ -229,6 +229,13 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
             textStarted = true
           }
           answer += message.text
+        } else if (message.type === 'reset-step') {
+          // The attempt so far was given up, and the new one starts from the
+          // beginning. The open state of the block needs no reset: the first
+          // piece of the new attempt sets it, unless the user has chosen.
+          reasoning = ''
+          answer = ''
+          textStarted = false
         } else if (message.type === 'end') {
           ending = 'end'
         } else {

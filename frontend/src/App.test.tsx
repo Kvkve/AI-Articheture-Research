@@ -570,6 +570,55 @@ describe('App', () => {
     expect(reasoningBlock().textContent).toBe('ReasoningFirst thought.\n\nSecond thought.')
   })
 
+  it('drops the text and the reasoning of an attempt that was given up, and shows the new attempt', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'reasoning', text: 'Old thought' })
+    answer.send({ type: 'text', text: 'Old start' })
+    await vi.waitFor(() =>
+      expect(screen.getByRole('article', { name: 'Answer' }).textContent).toBe('Old start'),
+    )
+    expect(reasoningBlock().textContent).toBe('ReasoningOld thought')
+
+    // The page is as it was before the first piece of the answer.
+    answer.send({ type: 'reset-step' })
+    expect(await screen.findByText('The model is working…')).toBeDefined()
+    expect(screen.queryByRole('article', { name: 'Answer' })).toBeNull()
+    expect(document.querySelector('details')).toBeNull()
+    expect(screen.getByRole('article', { name: 'Your message' }).textContent).toBe('Hi')
+
+    // The block of the new attempt opens and closes as that of any answer.
+    answer.send({ type: 'reasoning', text: 'New thought' })
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningNew thought'))
+    expect(reasoningBlock().open).toBe(true)
+    answer.send({ type: 'text', text: 'New answer' })
+    await vi.waitFor(() =>
+      expect(screen.getByRole('article', { name: 'Answer' }).textContent).toBe('New answer'),
+    )
+    expect(reasoningBlock().open).toBe(false)
+
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+    expect(screen.getByRole('article', { name: 'Answer' }).textContent).toBe('New answer')
+    expect(reasoningBlock().textContent).toBe('ReasoningNew thought')
+  })
+
+  it("keeps the user's own choice for the block after an attempt was given up", async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    const user = userEvent.setup()
+    answer.send({ type: 'reasoning', text: 'Old thought' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+
+    answer.send({ type: 'reset-step' })
+    await screen.findByText('The model is working…')
+    answer.send({ type: 'reasoning', text: 'New thought' })
+
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe('ReasoningNew thought'))
+    expect(reasoningBlock().open).toBe(false)
+  })
+
   it('shows no reasoning block for an answer that has no reasoning', async () => {
     const answer = await sendHiWithControlledAnswer(() => [])
 

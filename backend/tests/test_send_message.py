@@ -854,7 +854,7 @@ def test_the_api_documentation_describes_the_endpoint_and_the_format(
     content_schema = stream["itemSchema"]["properties"]["data"]["contentSchema"]
     mapping = content_schema["discriminator"]["mapping"]
     assert content_schema["discriminator"]["propertyName"] == "type"
-    assert set(mapping) == {"reasoning", "text", "end", "error"}
+    assert set(mapping) == {"reasoning", "text", "reset-step", "end", "error"}
     for kind, reference in mapping.items():
         model = components[reference.rsplit("/", 1)[-1]]
         assert model["description"], kind

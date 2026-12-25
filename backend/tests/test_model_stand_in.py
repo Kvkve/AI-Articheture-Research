@@ -177,3 +177,58 @@ def test_a_request_is_in_the_record_when_its_plan_has_arrived(
         last_request = stand_in.message_requests()[-1]
         assert last_request.message_texts() == [("user", message)]
         connection.close()
+
+
+def test_a_stream_that_breaks_off_ends_with_no_closing_events(
+    stand_in: ModelStandIn,
+) -> None:
+    plan = stand_in.answer_and_break_off(
+        "One ", "two ", "never sent", break_after=2, hold_before_break=True
+    )
+    with open_answer(stand_in) as answer:
+        answer.raise_for_status()
+        events = iter(httpx2.EventSource(answer))
+        before_the_break = [next(events) for _ in range(4)]
+        # The plan holds, so a test can look at the attempt before the break.
+        assert not plan.finished.is_set()
+        plan.let_go()
+        after_the_break = list(events)
+
+    assert [event.event for event in before_the_break] == [
+        "message_start",
+        "content_block_start",
+        "content_block_delta",
+        "content_block_delta",
+    ]
+    assert [json.loads(event.data)["delta"] for event in before_the_break[2:]] == [
+        {"type": "text_delta", "text": "One "},
+        {"type": "text_delta", "text": "two "},
+    ]
+    # The stream ends, but no event says that the answer is complete.
+    assert after_the_break == []
+    assert plan.finished.wait(STAND_IN_WAIT_SECONDS)
+    assert plan.pieces_sent == 2
+
+
+def test_a_stream_can_break_off_inside_the_reasoning(stand_in: ModelStandIn) -> None:
+    stand_in.answer_and_break_off(
+        "Never sent.", break_after=1, reasoning=["Think. ", "never sent"]
+    )
+    with open_answer(stand_in) as answer:
+        answer.raise_for_status()
+        events = list(httpx2.EventSource(answer))
+
+    assert [event.event for event in events] == [
+        "message_start",
+        "content_block_start",
+        "content_block_delta",
+    ]
+    assert json.loads(events[-1].data)["delta"] == {
+        "type": "thinking_delta",
+        "thinking": "Think. ",
+    }
+
+
+def test_a_break_must_leave_a_piece_unsent(stand_in: ModelStandIn) -> None:
+    with pytest.raises(ValueError, match="at least one piece"):
+        stand_in.answer_and_break_off("One ", "two.", break_after=2)
