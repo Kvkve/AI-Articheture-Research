@@ -217,7 +217,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.165.0" },
-    { name = "microsoft-copilot-sdk", specifier = "==2.0.1" },
+    { name = "microsoft-copilot-sdk", specifier = "==2.0.16" },
     { name = "mssql-python", specifier = ">=1.19.0" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.4.2" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
@@ -873,7 +873,7 @@ wheels = [
 
 [[package]]
 name = "microsoft-copilot-sdk"
-version = "2.0.1"
+version = "2.0.16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -881,7 +881,7 @@ dependencies = [
     { name = "python-dateutil" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/6f/ec7f61e1b2f55f046012b46d13661cb58ff51bc9678934eebcbc15a8012b/microsoft_copilot_sdk-2.0.1-py3-none-any.whl", hash = "sha256:beb3a37d64947700b39761187409cf2104e711328db517e3d070837da89e6a77", size = 1119194, upload-time = "2026-11-18T06:13:04.036Z" },
+    { url = "https://files.pythonhosted.org/packages/80/1e/93d9e6ba6044aee59fe99777df68995e62d25027e25aa6a8f8f17ec3bcc7/microsoft_copilot_sdk-2.0.16-py3-none-any.whl", hash = "sha256:749e14f6dd9b8611abcd5c6cfcb9421e17c6e498779c0615687ac9ee3e9846cf", size = 1460921, upload-time = "2026-12-18T16:36:25.462Z" },
 ]
 
 [[package]]
