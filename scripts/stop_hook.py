@@ -22,7 +22,9 @@ things must agree on that: git lists the working tree, and the ".git" in the
 folder leads back to this repository. The list alone is not enough, because
 git keeps a path in it after the folder there was deleted or replaced
 (https://git-scm.com/docs/gitrepository-layout and
-https://git-scm.com/docs/git-worktree, both read 2026-12-25).
+https://git-scm.com/docs/git-worktree, both read 2026-12-25). Git also says
+where a ".git" leads, with "git rev-parse --resolve-git-dir"
+(https://git-scm.com/docs/git-rev-parse, read 2026-12-25).
 
 In every other case the checks run in the repository root of this file. The
 same holds for any error on the way: a crash would let the agent end its turn
@@ -60,10 +62,6 @@ MAX_MESSAGE_CHARACTERS = 8000
 # of a real folder is never cut, and there is always room for the output.
 MAX_FOLDER_CHARACTERS = 4096
 
-# How much of a file named ".git" is read. It holds one path, and no path that
-# the system can open is this long, so a real one is never cut.
-MAX_GIT_FILE_BYTES = 8192
-
 EXIT_ALLOW_STOP = 0
 EXIT_SHOW_TO_USER = 1
 EXIT_BLOCK_STOP = 2
@@ -98,7 +96,8 @@ def ask_git(repository_root: Path, arguments: list[str]) -> str | None:
     git = shutil.which("git")
     if git is None:
         return None
-    # The callers fix the arguments, and the folder is never taken from input.
+    # The callers fix the arguments, except for one: a path that git itself
+    # listed. No argument and no folder is taken from the input.
     result = subprocess.run(  # noqa: S603
         [git, *arguments],
         cwd=repository_root,
@@ -110,30 +109,23 @@ def ask_git(repository_root: Path, arguments: list[str]) -> str | None:
     return os.fsdecode(result.stdout).removesuffix("\n")
 
 
-def leads_back_to(common_git_folder: Path, folder: Path) -> bool:
+def leads_back_to(repository_root: Path, common_git_folder: Path, folder: Path) -> bool:
     """Say whether the ".git" in the folder leads to this repository.
 
-    The folder is not trusted yet, so no program is started in it, and only a
-    small part of one file is read.
+    The folder is not trusted yet, so git is started in the hook's own root and
+    only gets the path. Git accepts every valid repository there, also a foreign
+    one, so its answer is compared with the git folder of this repository.
     """
-    git_entry = folder / ".git"
     try:
-        if git_entry.is_dir():
-            return git_entry.samefile(common_git_folder)
-        # Anything but a regular file, such as a pipe, could block the reading.
-        if not git_entry.is_file():
+        answer = ask_git(
+            repository_root, ["rev-parse", "--resolve-git-dir", str(folder / ".git")]
+        )
+        if answer is None:
             return False
-        with git_entry.open("rb") as git_file:
-            first_line = os.fsdecode(git_file.read(MAX_GIT_FILE_BYTES)).split("\n")[0]
-        if not first_line.startswith("gitdir: "):
-            return False
-        # A relative path is taken from the folder; an absolute one replaces it.
-        target = (folder / first_line.removeprefix("gitdir: ")).resolve(strict=True)
-        if not target.is_dir():
-            return False
-        if target.samefile(common_git_folder):
+        git_folder = Path(answer)
+        if git_folder.samefile(common_git_folder):
             return True
-        return target.parent.samefile(common_git_folder / "worktrees")
+        return git_folder.parent.samefile(common_git_folder / "worktrees")
     except (OSError, ValueError):
         # One broken folder must not hide the other working trees.
         return False
@@ -161,7 +153,7 @@ def list_working_trees(repository_root: Path) -> list[Path]:
         if not lines[0].startswith("worktree ") or "bare" in lines:
             continue
         folder = Path(lines[0].removeprefix("worktree "))
-        if leads_back_to(repository_root / common_git_folder, folder):
+        if leads_back_to(repository_root, repository_root / common_git_folder, folder):
             working_trees.append(folder)
 
     # Git looks for a repository in the folders above too, and a variable such

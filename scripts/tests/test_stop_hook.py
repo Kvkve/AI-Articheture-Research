@@ -500,10 +500,17 @@ def test_hook_runs_its_own_check_when_the_input_is_not_valid_text(
 ) -> None:
     write_check_script(main_checkout, "check of the main checkout", exit_code=1)
     hook = main_checkout / "scripts" / "stop_hook.py"
+    # In some locales Python reads any byte as text. This makes it strict in all
+    # of them, so that a hook that reads its input as text always fails here.
+    environment = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}
 
     # The program is this Python, and the script is the copy that the test made.
     result = subprocess.run(  # noqa: S603
-        [sys.executable, str(hook)], input=b"\xff", capture_output=True, check=False
+        [sys.executable, str(hook)],
+        input=b"\xff",
+        capture_output=True,
+        check=False,
+        env=environment,
     )
 
     assert result.returncode == 2
@@ -608,6 +615,36 @@ def test_hook_does_not_check_an_empty_folder_at_the_path_of_a_worktree(
     assert "could not be started" not in result.stderr
 
 
+@pytest.mark.skipif(
+    not hasattr(os, "mkfifo"), reason="this system cannot make a pipe with a name"
+)
+def test_hook_does_not_wait_for_a_pipe_at_the_path_of_a_worktree(
+    main_checkout: Path, session_worktree: Path
+) -> None:
+    shutil.rmtree(session_worktree)
+    session_worktree.mkdir()
+    try:
+        os.mkfifo(session_worktree / ".git")
+    except OSError as error:
+        pytest.skip(f"this disk cannot hold a pipe with a name: {error}")
+    write_check_script(main_checkout, "check of the main checkout", exit_code=1)
+    hook = main_checkout / "scripts" / "stop_hook.py"
+
+    # Nobody writes into the pipe, so a program that reads it waits for ever.
+    # The program is this Python, and the script is the copy that the test made.
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, str(hook)],
+        input=json.dumps({"cwd": str(session_worktree)}),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert result.returncode == 2
+    assert "check of the main checkout" in result.stderr
+
+
 def test_main_checkout_that_is_marked_as_bare_is_not_checked(
     git: str, main_checkout: Path, session_worktree: Path
 ) -> None:
@@ -686,6 +723,23 @@ def test_answer_of_a_git_that_fails_is_not_used(
 ) -> None:
     # It prints the right answers of the real git, and then reports a failure.
     text = f'#!/bin/sh\n"{git}" "$@"\nexit 1\n'
+    put_stand_in_for_git_on_path(text, tmp_path, monkeypatch)
+
+    assert find_folder(session_worktree, main_checkout) == main_checkout
+
+
+def test_way_back_from_a_git_that_fails_is_not_used(
+    git: str,
+    main_checkout: Path,
+    session_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The list is right. Only the look at the way back prints the right answer
+    # and then reports a failure.
+    text = (
+        f'#!/bin/sh\n"{git}" "$@"\ncase "$*" in *--resolve-git-dir*) exit 1 ;; esac\n'
+    )
     put_stand_in_for_git_on_path(text, tmp_path, monkeypatch)
 
     assert find_folder(session_worktree, main_checkout) == main_checkout
