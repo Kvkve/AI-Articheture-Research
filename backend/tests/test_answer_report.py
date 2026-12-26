@@ -389,3 +389,4 @@ def test_a_request_that_a_stop_cut_short_has_no_tokens_of_its_own(
     assert len(stand_in.message_requests()) == 3
     assert report.tokens_of_each_request == [FIRST_COUNTS, SECOND_COUNTS]
     assert report.tokens == SUM_OF_BOTH
+    assert report.model_requests == 2

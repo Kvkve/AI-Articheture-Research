@@ -6,6 +6,7 @@
 # plain function that runs its steps with asyncio.run().
 import asyncio
 import contextlib
+import importlib.metadata
 import re
 import secrets
 import threading
@@ -748,9 +749,13 @@ def test_a_started_agent_gives_the_version_of_its_runtime() -> None:
         async with started_agent() as agent:
             return await agent.runtime_version()
 
+    version = asyncio.run(steps())
     # The number itself is not compared, because it moves with the SDK. A
     # version may have a further part after a hyphen, as in "1.0.64-1".
-    assert re.fullmatch(r"\d+\.\d+\.\d+(-\S+)?", asyncio.run(steps()))
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-\S+)?", version)
+    # The package of the SDK has a number of its own, in the same form. A
+    # method that gave that number would pass the line above.
+    assert version != importlib.metadata.version("microsoft-copilot-sdk")
 
 
 def test_an_agent_that_is_not_started_gives_no_version() -> None:
