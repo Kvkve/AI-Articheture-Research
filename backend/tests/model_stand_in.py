@@ -113,6 +113,40 @@ class ToolCall:
         return [text[:middle], text[middle:]]
 
 
+@dataclass(frozen=True)
+class Usage:
+    # The counts of tokens that an answer reports, under the names of the
+    # provider. None leaves a count out of the answer.
+    input_tokens: int
+    output_tokens: int
+    cache_creation_input_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
+    # The part of the output tokens that went to thinking.
+    thinking_tokens: int | None = None
+
+    def figures(self, output_tokens: int) -> dict[str, int]:
+        figures = {"input_tokens": self.input_tokens}
+        if self.cache_creation_input_tokens is not None:
+            figures["cache_creation_input_tokens"] = self.cache_creation_input_tokens
+        if self.cache_read_input_tokens is not None:
+            figures["cache_read_input_tokens"] = self.cache_read_input_tokens
+        figures["output_tokens"] = output_tokens
+        return figures
+
+    def at_the_start(self) -> dict[str, int]:
+        # The provider has written almost nothing yet when an answer starts.
+        return self.figures(output_tokens=1)
+
+    def at_the_end(self) -> dict[str, Any]:
+        # The counts at the end are those of the whole answer, and not what
+        # is added to the counts at the start.
+        figures: dict[str, Any] = self.figures(self.output_tokens)
+        if self.thinking_tokens is not None:
+            # The provider sends this count at the end only.
+            figures["output_tokens_details"] = {"thinking_tokens": self.thinking_tokens}
+        return figures
+
+
 @dataclass
 class Plan:
     # The pieces of text to send, in order.
@@ -123,6 +157,9 @@ class Plan:
     # When set, the answer asks for this tool, after the pieces of text. Its
     # arguments go out in two pieces, which count after the pieces of text.
     tool_call: ToolCall | None = None
+    # The counts of tokens that the answer reports. When None, the answer
+    # reports a fixed count of input tokens and its pieces as output tokens.
+    usage: Usage | None = None
     # When set, send this many pieces, then wait until the test calls
     # let_go(), then send the rest. The pieces of reasoning count first and
     # the pieces of text after them. So with three pieces of reasoning, 1
@@ -226,8 +263,15 @@ class ModelStandIn:
             plan.let_go()
         self._server.stop()
 
-    def answer(self, *pieces: str, reasoning: list[str] | None = None) -> Plan:
-        return self._add(Plan(pieces=list(pieces), reasoning=list(reasoning or [])))
+    def answer(
+        self,
+        *pieces: str,
+        reasoning: list[str] | None = None,
+        usage: Usage | None = None,
+    ) -> Plan:
+        return self._add(
+            Plan(pieces=list(pieces), reasoning=list(reasoning or []), usage=usage)
+        )
 
     def answer_and_hold(
         self, *pieces: str, hold_after: int, reasoning: list[str] | None = None
@@ -246,6 +290,7 @@ class ModelStandIn:
         break_after: int,
         hold_before_break: bool = False,
         reasoning: list[str] | None = None,
+        usage: Usage | None = None,
     ) -> Plan:
         reasoning = list(reasoning or [])
         # The break takes the place of a piece. With no piece left for it, the
@@ -256,13 +301,19 @@ class ModelStandIn:
             Plan(
                 pieces=list(pieces),
                 reasoning=reasoning,
+                usage=usage,
                 hold_after=break_after if hold_before_break else None,
                 break_after=break_after,
             )
         )
 
     def ask_for_tool(
-        self, name: str, arguments: dict[str, Any], *, text: str | None = None
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        text: str | None = None,
+        usage: Usage | None = None,
     ) -> Plan:
         # A plan for the request after it says what the model does with the
         # result of the tool.
@@ -270,6 +321,7 @@ class ModelStandIn:
             Plan(
                 pieces=[] if text is None else [text],
                 tool_call=self._new_tool_call(name, arguments),
+                usage=usage,
             )
         )
 
@@ -376,6 +428,10 @@ def answer_events(
 ) -> Iterator[str]:
     # Ends early when the runtime closed the connection during a hold, and
     # when the plan says that the stream breaks off.
+    if plan.usage is None:
+        usage_at_the_start = {"input_tokens": 10, "output_tokens": 1}
+    else:
+        usage_at_the_start = plan.usage.at_the_start()
     yield event(
         "message_start",
         {
@@ -388,7 +444,7 @@ def answer_events(
                 "content": [],
                 "stop_reason": None,
                 "stop_sequence": None,
-                "usage": {"input_tokens": 10, "output_tokens": 1},
+                "usage": usage_at_the_start,
             },
         },
     )
@@ -407,12 +463,16 @@ def answer_events(
     ):
         return
     stop_reason = "end_turn" if plan.tool_call is None else "tool_use"
+    if plan.usage is None:
+        usage_at_the_end: dict[str, Any] = {"output_tokens": plan.pieces_sent}
+    else:
+        usage_at_the_end = plan.usage.at_the_end()
     yield event(
         "message_delta",
         {
             "type": "message_delta",
             "delta": {"stop_reason": stop_reason, "stop_sequence": None},
-            "usage": {"output_tokens": plan.pieces_sent},
+            "usage": usage_at_the_end,
         },
     )
     yield event("message_stop", {"type": "message_stop"})

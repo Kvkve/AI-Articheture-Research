@@ -52,10 +52,13 @@ from copilot.session_events import (
     AssistantMessageData,
     AssistantMessageDeltaData,
     AssistantReasoningDeltaData,
+    AssistantUsageData,
     PermissionRequestCustomTool,
     SessionErrorData,
     SessionEvent,
     SessionEventType,
+    ToolExecutionCompleteData,
+    ToolExecutionStartData,
     UserMessageData,
 )
 from pydantic import BaseModel
@@ -138,6 +141,51 @@ class AnswerPiece:
 
     kind: Literal["reasoning", "text", "attempt_given_up"]
     text: str
+
+
+@dataclass(frozen=True)
+class ReportedToolCall:
+    """One tool call of an answer."""
+
+    name: str
+    # As the model sent them, so without the default values of the tool.
+    arguments: Any
+    # False when the function raised an error, and also when it never ran,
+    # for example because no tool has this name. None when the call had not
+    # ended when the answer did, for example after a stop.
+    worked: bool | None
+
+
+@dataclass(frozen=True)
+class TokenCounts:
+    """The tokens of an answer, summed over its requests to the model.
+
+    A count that the provider does not report is 0. The tokens of a request
+    that failed, broke off or was stopped are missing, because the SDK reports
+    none for it.
+    """
+
+    # All input tokens. The SDK counts those of the cache in, so the next two
+    # are parts of this number and must not be added to it.
+    input: int
+    read_from_cache: int
+    written_to_cache: int
+    # All output tokens. Those of the reasoning are a part of them.
+    output: int
+    reasoning: int
+
+
+@dataclass(frozen=True)
+class AnswerReport:
+    """What one answer used."""
+
+    # In the order in which the calls started.
+    tool_calls: list[ReportedToolCall]
+    tokens: TokenCounts
+    # The requests that ended, well or with a failure, so also each attempt
+    # that was given up. A request that was still open when the answer was
+    # stopped is not counted, because the SDK says nothing about its end.
+    model_requests: int
 
 
 @dataclass(frozen=True)
@@ -332,7 +380,11 @@ class Agent:
         return _history_from(events)
 
     async def _produce_pieces(
-        self, conversation_id: str, text: str, in_use: _ConversationInUse
+        self,
+        conversation_id: str,
+        text: str,
+        in_use: _ConversationInUse,
+        seen_events: list[SessionEvent],
     ) -> AsyncGenerator[AnswerPiece]:
         if self._in_use.get(conversation_id) is not in_use:
             # Step two came so late that the conversation was given free.
@@ -352,10 +404,16 @@ class Agent:
             session = await self._resume(client, conversation_id)
             loop = asyncio.get_running_loop()
 
+            def take(event: SessionEvent) -> None:
+                # Kept here and not when the reader gets to the event, so that
+                # the report also has what a reader that stopped never read.
+                seen_events.append(event)
+                events.put_nowait(event)
+
             def receive(event: SessionEvent) -> None:
                 # The runtime may call this from another thread, so the event
                 # is handed to the event loop instead of put in the queue here.
-                loop.call_soon_threadsafe(events.put_nowait, event)
+                loop.call_soon_threadsafe(take, event)
 
             with self._sdk_errors():
                 session.on(receive)
@@ -629,6 +687,9 @@ class Answer:
     Read it with "async for". It ends when the answer ends. Stopping early,
     by aclose() or by cancelling the task that reads it, stops the model and
     frees the conversation.
+
+    When the pieces have ended, "report" says what the answer used. After a
+    stop or an error it holds what was seen until then.
     """
 
     def __init__(
@@ -641,7 +702,10 @@ class Answer:
         self._agent = agent
         self._conversation_id = conversation_id
         self._in_use = in_use
-        self._pieces = agent._produce_pieces(conversation_id, text, in_use)
+        self._seen_events: list[SessionEvent] = []
+        self._pieces = agent._produce_pieces(
+            conversation_id, text, in_use, self._seen_events
+        )
 
     def __aiter__(self) -> "Answer":
         return self
@@ -649,11 +713,53 @@ class Answer:
     async def __anext__(self) -> AnswerPiece:
         return await anext(self._pieces)
 
+    @property
+    def report(self) -> AnswerReport:
+        return _report_from(self._seen_events)
+
     async def aclose(self) -> None:
         if not self._in_use.started:
             # Nothing was sent, so there is nothing to stop.
             self._agent._free(self._conversation_id, self._in_use)
         await self._pieces.aclose()
+
+
+def _report_from(events: list[SessionEvent]) -> AnswerReport:
+    usages: list[AssistantUsageData] = []
+    failed_requests = 0
+    started_calls: list[ToolExecutionStartData] = []
+    # Whether a call worked, by the id of the call.
+    worked: dict[str, bool] = {}
+    for event in events:
+        if event.type is SessionEventType.ASSISTANT_USAGE:
+            usages.append(cast(AssistantUsageData, event.data))
+        elif event.type is SessionEventType.MODEL_CALL_FAILURE:
+            # A request that fails, or whose stream breaks off, sends this
+            # event in the place of its usage.
+            failed_requests += 1
+        elif event.type is SessionEventType.TOOL_EXECUTION_START:
+            started_calls.append(cast(ToolExecutionStartData, event.data))
+        elif event.type is SessionEventType.TOOL_EXECUTION_COMPLETE:
+            ended_call = cast(ToolExecutionCompleteData, event.data)
+            worked[ended_call.tool_call_id] = ended_call.success
+    return AnswerReport(
+        tool_calls=[
+            ReportedToolCall(
+                name=call.tool_name,
+                arguments=call.arguments,
+                worked=worked.get(call.tool_call_id),
+            )
+            for call in started_calls
+        ],
+        tokens=TokenCounts(
+            input=sum(usage.input_tokens or 0 for usage in usages),
+            read_from_cache=sum(usage.cache_read_tokens or 0 for usage in usages),
+            written_to_cache=sum(usage.cache_write_tokens or 0 for usage in usages),
+            output=sum(usage.output_tokens or 0 for usage in usages),
+            reasoning=sum(usage.reasoning_tokens or 0 for usage in usages),
+        ),
+        model_requests=len(usages) + failed_requests,
+    )
 
 
 def _history_from(events: list[SessionEvent]) -> list[HistoryMessage]:
