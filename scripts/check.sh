@@ -6,8 +6,9 @@ set -euo pipefail
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 backend="$repository_root/backend"
 frontend="$repository_root/frontend"
+evaluation="$repository_root/evaluation"
 
-if [[ ! -d "$backend/.venv" || ! -d "$frontend/node_modules" ]]; then
+if [[ ! -d "$backend/.venv" || ! -d "$frontend/node_modules" || ! -d "$evaluation/.venv" ]]; then
   echo "check.sh: dependencies are not installed. Run scripts/setup.sh first." >&2
   exit 1
 fi
@@ -52,6 +53,29 @@ step "Python: mypy (backend and scripts)"
 
 step "Python: pytest (backend and scripts)"
 (cd "$backend" && uv run --no-sync pytest)
+
+# The project evaluation/ has an environment of its own, because the product
+# does not hold Inspect. So its tools run from its folder, with its Python. Its
+# tests call no real model.
+cd "$evaluation"
+
+step "Evaluation: the lock file fits pyproject.toml"
+uv lock --check
+
+step "Evaluation: same package versions as the backend"
+"${python_tool[@]}" python "$repository_root/scripts/compare_lock_files.py"
+
+step "Evaluation: ruff lint"
+uv run --no-sync ruff check .
+
+step "Evaluation: ruff format check"
+uv run --no-sync ruff format --check .
+
+step "Evaluation: mypy"
+uv run --no-sync mypy .
+
+step "Evaluation: pytest"
+uv run --no-sync pytest
 
 cd "$frontend"
 

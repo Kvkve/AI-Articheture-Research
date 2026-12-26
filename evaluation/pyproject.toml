@@ -1,0 +1,51 @@
+[project]
+name = "evaluation"
+version = "0.1.0"
+description = "Runs the test questions through the agent of the backend and keeps a log of each run."
+requires-python = ">=3.13"
+dependencies = [
+    # The packages of the backend, from its own pyproject.toml.
+    "backend",
+    # A new release comes about every four days, so the version is pinned.
+    "inspect-ai==0.3.298",
+]
+
+[tool.uv.sources]
+# "package = false": the backend has no build system, so uv installs its
+# packages and not its code. The code comes in by the import path.
+backend = { path = "../backend", package = false }
+
+[dependency-groups]
+# uv cannot take a group of another project, so these lines repeat lines of
+# ../backend/pyproject.toml.
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-httpserver==1.2.1",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+# One set of rules for the whole project. Among them is the rule that only
+# backend/app/agent.py may import the Copilot SDK.
+extend = "../backend/pyproject.toml"
+
+[tool.ruff.lint.isort]
+# This list takes the place of the backend's list.
+known-first-party = ["app", "runner"]
+
+[tool.ruff.lint.extend-per-file-ignores]
+# As in the backend's file. There, ruff takes the pattern for a path below
+# backend/, so it does not reach the tests here.
+"**/tests/*.py" = ["S101"]
+
+[tool.mypy]
+# mypy cannot take over the settings file of another project.
+strict = true
+mypy_path = ["../backend", "../backend/tests"]
+
+[tool.pytest.ini_options]
+# The code of the backend, and the stand-in for the model provider, which is
+# with the tests of the backend.
+pythonpath = [".", "../backend", "../backend/tests"]
+testpaths = ["tests"]
