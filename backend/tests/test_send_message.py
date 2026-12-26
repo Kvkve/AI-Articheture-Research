@@ -169,6 +169,33 @@ def test_the_pieces_arrive_as_separate_messages_in_order(
 
 
 @pytest.mark.usefixtures("model_key")
+def test_a_start_step_comes_before_the_model_goes_on_after_a_cut_answer(
+    stand_in: ModelStandIn,
+    client: TestClient,
+    add_user: Callable[[str], SavedUser],
+    sign_in: Callable[[SavedUser], str],
+) -> None:
+    # The product gives its agent no tool. The runtime calls the model a second
+    # time by itself, because the first answer was cut.
+    stand_in.answer_cut_at_the_token_limit("The sky ", "is ")
+    stand_in.answer("blue.")
+    token = sign_in(add_user("alice"))
+    conversation_id = start_conversation(client, token)["id"]
+
+    messages = send(client, token, conversation_id, "What colour is the sky?")
+
+    assert messages == [
+        text("The sky "),
+        text("is "),
+        {"type": "start-step"},
+        text("blue."),
+        END,
+    ]
+    requests = stand_in.message_requests()
+    assert [request.offered_tools() for request in requests] == [[], []]
+
+
+@pytest.mark.usefixtures("model_key")
 def test_the_pieces_are_delivered_while_the_answer_is_written(
     stand_in: ModelStandIn,
     client: TestClient,

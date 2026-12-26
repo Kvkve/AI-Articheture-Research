@@ -205,8 +205,10 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     let answer = ''
     let textStarted = false
     // What the answer held when the current call of the model began. An answer
-    // has several calls when the model asks for a tool. The first call begins
-    // with nothing, and the stream sends no "start-step" for it.
+    // can have several calls: when the model asks for a tool, and, which is
+    // rare, when the answer was cut at the limit of output tokens and the model
+    // is asked to go on. So this can happen with no tool too. The first call
+    // begins with nothing, and the stream sends no "start-step" for it.
     let beforeThisCall = { reasoning: '', answer: '', textStarted: false }
     let ending: 'end' | 'error' | 'cut' = 'cut'
     // Opens or closes the block of the arriving answer, unless the user has

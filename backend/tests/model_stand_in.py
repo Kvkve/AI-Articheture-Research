@@ -161,6 +161,9 @@ class Plan:
     # The counts of tokens that the answer reports. When None, the answer
     # reports a fixed count of input tokens and its pieces as output tokens.
     usage: Usage | None = None
+    # When True, the answer ends as one that was cut at the limit of output
+    # tokens. The runtime then asks the model to go on by itself.
+    cut_at_the_token_limit: bool = False
     # When set, send this many pieces, then wait until the test calls
     # let_go(), then send the rest. The pieces of reasoning count first and
     # the pieces of text after them. So with three pieces of reasoning, 1
@@ -278,6 +281,10 @@ class ModelStandIn:
         return self._add(
             Plan(pieces=list(pieces), reasoning=list(reasoning or []), usage=usage)
         )
+
+    def answer_cut_at_the_token_limit(self, *pieces: str) -> Plan:
+        # A plan for the request after it says how the model goes on.
+        return self._add(Plan(pieces=list(pieces), cut_at_the_token_limit=True))
 
     def answer_and_hold(
         self, *pieces: str, hold_after: int, reasoning: list[str] | None = None
@@ -485,7 +492,10 @@ def answer_events(
         if not (yield from tool_use_block(plan, tool_call, connection, next_index)):
             return
         next_index += 1
-    stop_reason = "tool_use" if plan.tool_calls else "end_turn"
+    if plan.cut_at_the_token_limit:
+        stop_reason = "max_tokens"
+    else:
+        stop_reason = "tool_use" if plan.tool_calls else "end_turn"
     if plan.usage is None:
         usage_at_the_end: dict[str, Any] = {"output_tokens": plan.pieces_sent}
     else:

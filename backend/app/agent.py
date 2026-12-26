@@ -103,9 +103,12 @@ RESULT_CUT_TEXT = (
     "\n\n[The result was longer than {limit} characters and was cut here.]"
 )
 
-# How many turns an answer gets on top of its tool calls. A turn is one
-# request to the model. A model that asks for one tool at a time needs a turn
-# for each call, one in which a call is refused, and one for its text.
+# How many turns an answer gets on top of its tool calls. A turn is one call
+# of the model. A request that the runtime tries again uses no turn of its own.
+# A model that asks for one tool at a time needs a turn for each tool call, one
+# in which a tool call is refused, and one for its text. When a text is cut at
+# the limit of output tokens, the call in which the model goes on uses a turn
+# too. So an answer can use up its turns with no tool call refused.
 TURNS_BEYOND_THE_TOOL_CALLS = 2
 
 # The type of the error with which the runtime ends an answer that has used
@@ -149,10 +152,13 @@ class ModelProviderError(AgentError):
 
 
 class TooManyTurnsError(AgentError):
-    """The model kept asking for tools, so the answer was ended.
+    """The answer used up its turns, so it was ended.
 
-    The model provider did not fail. The pieces before this error are what the
-    model wrote between its calls, and not an answer.
+    A turn is one call of the model. The model may have kept asking for tools.
+    Or it stayed within the limit of tool calls, and its text was cut at the
+    limit of output tokens, because each call in which it goes on uses a turn
+    too. The model provider did not fail. The pieces before this error are what
+    the model wrote until then, and not a complete answer.
     """
 
 
@@ -168,8 +174,11 @@ class AnswerPiece:
     "text" is a piece of the answer's text. Many answers have no reasoning.
 
     "further_model_call" says that the model is called once more for the same
-    answer, after it asked for a tool. It comes before any piece of that call.
-    The first call of an answer has none. Its text is empty.
+    answer. It comes before any piece of that call, whatever caused the call.
+    Two causes are known: the model asked for a tool; or, which is rare, the
+    answer was cut at the limit of output tokens, and the runtime asks the
+    model to go on. So an answer with no tool can have this piece too. The
+    first call of an answer has none. Its text is empty.
 
     "attempt_given_up" says that the runtime gave up this attempt and makes
     the same call of the model again, for example because the stream of the
@@ -187,7 +196,8 @@ class ReportedToolCall:
     """One tool call of an answer."""
 
     name: str
-    # As the model sent them, so without the default values of the tool.
+    # As the model sent them, so without the default values of the tool. When
+    # the model sent something that is not valid JSON, this is an empty dict.
     arguments: Any
     # False when the function raised an error, and also when it never ran,
     # because no tool has this name, or because the answer had used up its
@@ -267,7 +277,10 @@ def _sdk_tool(tool: AgentTool[Any], longest_result: int) -> Tool:
             # The SDK would take a raised error too, but it logs nothing, and
             # the runtime then gives the model a text of its own that repeats
             # the arguments. So the cause is logged here, and the model gets
-            # the fixed text.
+            # the fixed text. This covers the function only. The SDK checks the
+            # arguments before it calls run, so an error of a validator of
+            # their class does not come here: it is not logged, and the model
+            # gets a text of the SDK or of the runtime.
             logger.exception(
                 "The tool %s failed in the conversation %s.",
                 tool.name,
@@ -484,8 +497,9 @@ class Agent:
                     message = cast(AssistantMessageDeltaData, event.data)
                     yield AnswerPiece(kind="text", text=message.delta_content)
                 elif event.type is SessionEventType.ASSISTANT_TURN_START:
-                    # Comes one time for each call of the model, and not again
-                    # when the runtime tries that call again.
+                    # Comes one time for each call of the model, whatever
+                    # caused the call, and not again when the runtime tries
+                    # that call again.
                     if first_call_began:
                         yield AnswerPiece(kind="further_model_call", text="")
                     first_call_began = True
@@ -585,8 +599,9 @@ class Agent:
             )
         except TimeoutError:
             raise AnswerTimedOutError(
-                "The model sent nothing for "
-                f"{self._settings.answer_wait_seconds:g} seconds."
+                "No event of the answer came for "
+                f"{self._settings.answer_wait_seconds:g} seconds. The model sent "
+                "nothing, or a tool did not end."
             ) from None
         if event is None:
             raise AgentError("The agent was stopped while the answer was open.")
@@ -672,7 +687,9 @@ class Agent:
 
     def _answer_error(self, data: SessionErrorData) -> AgentError:
         if data.error_type == TURNS_USED_UP:
-            return TooManyTurnsError(f"The model kept asking for tools: {data.message}")
+            return TooManyTurnsError(
+                self._without_key(f"The answer used up its turns: {data.message}")
+            )
         return ModelProviderError(
             self._without_key(f"The model provider failed: {data.message}"),
             status_code=data.status_code,
@@ -756,7 +773,8 @@ class Agent:
         return {"handlers": {"on_pre_tool_use": count_call}}
 
     def _execution(self) -> SessionExecutionOptions:
-        # The last stop, for a model that goes on asking after each refusal.
+        # The last stop, for a model that goes on asking after each refusal. It
+        # counts every call of the model, so also one after a cut text.
         return {
             "max_tool_turns": self._settings.most_tool_calls_per_answer
             + TURNS_BEYOND_THE_TOOL_CALLS

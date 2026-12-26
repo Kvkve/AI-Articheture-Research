@@ -117,7 +117,9 @@ class Settings(BaseSettings):
 
     # How many tool calls one answer may make. A further call is refused, and
     # the model is told to answer with what it has. The largest number of
-    # requests to the model in one answer follows from this one.
+    # turns of one answer follows from this one. A turn is one call of the
+    # model. A request that is tried again uses no turn, so an answer can send
+    # more requests than it has turns.
     most_tool_calls_per_answer: int = Field(default=10, gt=0)
 
     # The longest result of a tool that reaches the model, in characters. A

@@ -8,8 +8,8 @@
 # An error that comes while an answer streams cannot change the status code
 # any more, which has gone out with the start of the stream. The endpoint in
 # backend/app/protected.py then ends the stream with an error message that
-# holds ANSWER_FAILED_TEXT, or TOO_MANY_TURNS_TEXT when the model did not stop
-# asking for tools.
+# holds ANSWER_FAILED_TEXT, or TOO_MANY_TURNS_TEXT when the answer used up its
+# turns.
 import logging
 
 from fastapi import FastAPI, Request, status

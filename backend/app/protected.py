@@ -244,9 +244,12 @@ class StreamText(BaseModel):
 class StreamStartStep(BaseModel):
     """A further call of the model begins, in the same answer. It comes before
     the second call of the model and before each later one, ahead of every
-    piece of that call. The first call has none, so an answer with one call of
-    the model has no message of this kind. A reader remembers this place for a
-    "reset-step" message, and shows nothing for it."""
+    piece of that call, whatever caused the call. Two causes are known: the
+    model asked for a tool; or, which is rare, the answer was cut at the limit
+    of output tokens, and the model is asked to go on. So an answer with no
+    tool can have this message too. The first call has none, so an answer with
+    one call of the model has no message of this kind. A reader remembers this
+    place for a "reset-step" message, and shows nothing for it."""
 
     type: Literal["start-step"] = Field(description='Always "start-step".')
 
@@ -323,11 +326,13 @@ before the end. No message marks the end of the reasoning. A reader that does
 not show reasoning skips these messages.
 
 A "start-step" message says that a further call of the model begins in the same
-answer, after the model has asked for a tool. It comes before the second call
-of the model and before each later one, ahead of every piece of that call. It
-does not come before the first call, so an answer with one call of the model
-has no "start-step" message. A reader remembers the place, for the next kind of
-message, and shows nothing for it.
+answer. It comes before the second call of the model and before each later one,
+ahead of every piece of that call, whatever caused the call. Two causes are
+known: the model asked for a tool; or, which is rare, the answer was cut at the
+limit of output tokens, and the model is asked to go on. So an answer with no
+tool can have a "start-step" message too. It does not come before the first
+call, so an answer with one call of the model has none. A reader remembers the
+place, for the next kind of message, and shows nothing for it.
 
 A "reset-step" message says that an attempt at a call of the model was given
 up, for example because the stream of the model provider broke off, and that

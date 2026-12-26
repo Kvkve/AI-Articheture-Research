@@ -15,6 +15,14 @@ class AgentTool[Arguments: BaseModel]:
     against the class of the arguments, and returns the text for the model.
     It runs on the event loop of the backend, so it must not block. It can run
     twice at the same time, and it is cancelled when the answer is stopped.
+
+    A function that runs longer than POC_ANSWER_WAIT_SECONDS ends the answer
+    with an error, because no event of the answer comes while it runs.
+
+    An error that the function raises is logged, and the model gets a fixed
+    text. This does not hold for a validator of the class of the arguments: the
+    text of an error that it raises can reach the model, and nothing is logged.
+    So such a text must hold nothing that the model must not see.
     """
 
     name: str
