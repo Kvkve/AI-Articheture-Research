@@ -13,9 +13,9 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, cast, get_args
+from typing import Any, Literal, cast, get_args
 
 from copilot import (
     CopilotClient,
@@ -24,6 +24,11 @@ from copilot import (
     PermissionRequest,
     PermissionRequestResult,
     RuntimeConnection,
+    Tool,
+    ToolInvocation,
+    ToolResult,
+    ToolSet,
+    define_tool,
 )
 
 # ProcessExitedError is what a request raises when the runtime has stopped.
@@ -32,27 +37,37 @@ from copilot import (
 from copilot._jsonrpc import ProcessExitedError
 from copilot.client import (
     SessionEventOptions,
+    SessionExecutionOptions,
     SessionGitHubOptions,
+    SessionHookOptions,
     SessionInferenceOptions,
     SessionPermissionOptions,
     SessionToolOptions,
 )
-from copilot.rpc import PermissionDecisionReject
+from copilot.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
 from copilot.session import (
     NamedProviderConfig,
     PermissionInvocation,
+    PreToolUseHookInput,
+    PreToolUseHookOutput,
     SystemMessageReplaceConfig,
 )
 from copilot.session_events import (
     AssistantMessageData,
     AssistantMessageDeltaData,
     AssistantReasoningDeltaData,
+    AssistantUsageData,
+    PermissionRequestCustomTool,
     SessionErrorData,
     SessionEvent,
     SessionEventType,
+    ToolExecutionCompleteData,
+    ToolExecutionStartData,
     UserMessageData,
 )
+from pydantic import BaseModel
 
+from app.agent_tool import AgentTool
 from app.config import Settings
 
 # The provider types that SDK version 2.0.16 accepts. The setting is checked
@@ -70,6 +85,35 @@ PROVIDER_LABEL = "provider"
 # session initialization" while its client stops. The conversion is used
 # around calls on the SDK only, so it cannot hide a fault of this module.
 SDK_ERRORS = (JsonRpcError, ProcessExitedError, RuntimeError)
+
+# What the model gets when the function of a tool raises an error. It says
+# nothing about the cause, which can name inner details.
+TOOL_FAILED_TEXT = "The tool failed. No details are available."
+
+# What the model gets in the place of a result when an answer has used up its
+# tool calls. It asks for an answer, so that the user gets one.
+TOOL_CALL_REFUSED_TEXT = (
+    "The tool did not run: this answer has used up its tool calls. "
+    "Do not call another tool. Answer now with what you have."
+)
+
+# What follows a result that was cut, so that the model does not take it for
+# the whole.
+RESULT_CUT_TEXT = (
+    "\n\n[The result was longer than {limit} characters and was cut here.]"
+)
+
+# How many turns an answer gets on top of its tool calls. A turn is one call
+# of the model. A request that the runtime tries again uses no turn of its own.
+# A model that asks for one tool at a time needs a turn for each tool call, one
+# in which a tool call is refused, and one for its text. When a text is cut at
+# the limit of output tokens, the call in which the model goes on uses a turn
+# too. So an answer can use up its turns with no tool call refused.
+TURNS_BEYOND_THE_TOOL_CALLS = 2
+
+# The type of the error with which the runtime ends an answer that has used
+# up its turns. The error has no status code, so only this tells it apart.
+TURNS_USED_UP = "max_tool_turns"
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +151,17 @@ class ModelProviderError(AgentError):
         self.status_code = status_code
 
 
+class TooManyTurnsError(AgentError):
+    """The answer used up its turns, so it was ended.
+
+    A turn is one call of the model. The model may have kept asking for tools.
+    Or it stayed within the limit of tool calls, and its text was cut at the
+    limit of output tokens, because each call in which it goes on uses a turn
+    too. The model provider did not fail. The pieces before this error are what
+    the model wrote until then, and not a complete answer.
+    """
+
+
 class AnswerTimedOutError(AgentError):
     """No event of the answer arrived within the wait setting."""
 
@@ -118,14 +173,69 @@ class AnswerPiece:
     "reasoning" is a piece of the summary of the model's reasoning, and
     "text" is a piece of the answer's text. Many answers have no reasoning.
 
-    "attempt_given_up" says that the runtime gave up this attempt and asks the
-    model again, for example because the stream of the model provider broke
-    off. Every piece before it is void, and the pieces after it give the
-    answer from its beginning. Its text is empty.
+    "further_model_call" says that the model is called once more for the same
+    answer. It comes before any piece of that call, whatever caused the call.
+    Two causes are known: the model asked for a tool; or, which is rare, the
+    answer was cut at the limit of output tokens, and the runtime asks the
+    model to go on. So an answer with no tool can have this piece too. The
+    first call of an answer has none. Its text is empty.
+
+    "attempt_given_up" says that the runtime gave up this attempt and makes
+    the same call of the model again, for example because the stream of the
+    model provider broke off. Every piece after the last "further_model_call"
+    is void, or every piece of the answer when none came. The pieces that
+    follow give that call from its beginning. Its text is empty.
     """
 
-    kind: Literal["reasoning", "text", "attempt_given_up"]
+    kind: Literal["reasoning", "text", "further_model_call", "attempt_given_up"]
     text: str
+
+
+@dataclass(frozen=True)
+class ReportedToolCall:
+    """One tool call of an answer."""
+
+    name: str
+    # As the model sent them, so without the default values of the tool. When
+    # the model sent something that is not valid JSON, this is an empty dict.
+    arguments: Any
+    # False when the function raised an error, and also when it never ran,
+    # because no tool has this name, or because the answer had used up its
+    # calls. None when the call had not ended when the answer did, for example
+    # after a stop.
+    worked: bool | None
+
+
+@dataclass(frozen=True)
+class TokenCounts:
+    """The tokens of an answer, summed over its requests to the model.
+
+    A count that the provider does not report is 0. The tokens of a request
+    that failed, broke off or was stopped are missing, because the SDK reports
+    none for it.
+    """
+
+    # All input tokens. The SDK counts those of the cache in, so the next two
+    # are parts of this number and must not be added to it.
+    input: int
+    read_from_cache: int
+    written_to_cache: int
+    # All output tokens. Those of the reasoning are a part of them.
+    output: int
+    reasoning: int
+
+
+@dataclass(frozen=True)
+class AnswerReport:
+    """What one answer used."""
+
+    # In the order in which the calls started.
+    tool_calls: list[ReportedToolCall]
+    tokens: TokenCounts
+    # The requests that ended, well or with a failure, so also each attempt
+    # that was given up. A request that was still open when the answer was
+    # stopped is not counted, because the SDK says nothing about its end.
+    model_requests: int
 
 
 @dataclass(frozen=True)
@@ -153,19 +263,59 @@ def check_conversation_id(conversation_id: str) -> None:
         raise InvalidConversationIdError("This is not a valid conversation id.")
 
 
-def _refuse_every_permission(
-    request: PermissionRequest, invocation: PermissionInvocation
-) -> PermissionRequestResult:
-    # The sessions have no tools, so nothing should ask. If the runtime asks
-    # anyway, the answer is no.
-    return PermissionDecisionReject(feedback="This application allows no tools.")
+def _cut_result(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit] + RESULT_CUT_TEXT.format(limit=limit)
+
+
+def _sdk_tool(tool: AgentTool[Any], longest_result: int) -> Tool:
+    async def run(arguments: BaseModel, invocation: ToolInvocation) -> ToolResult:
+        try:
+            text = await tool.function(arguments)
+        except Exception:
+            # The SDK would take a raised error too, but it logs nothing, and
+            # the runtime then gives the model a text of its own that repeats
+            # the arguments. So the cause is logged here, and the model gets
+            # the fixed text. This covers the function only. The SDK checks the
+            # arguments before it calls run, so an error of a validator of
+            # their class does not come here: it is not logged, and the model
+            # gets a text of the SDK or of the runtime.
+            logger.exception(
+                "The tool %s failed in the conversation %s.",
+                tool.name,
+                invocation.session_id,
+            )
+            return ToolResult(
+                text_result_for_llm=TOOL_FAILED_TEXT, result_type="failure"
+            )
+        return ToolResult(
+            text_result_for_llm=_cut_result(text, longest_result),
+            # The SDK would write a result over 20,480 bytes into a file and
+            # give the model its first 500 characters. The model has no tool
+            # that opens the file, so the limit of the settings is the only one.
+            skip_large_output_processing=True,
+        )
+
+    return define_tool(
+        tool.name,
+        description=tool.description,
+        handler=run,
+        params_type=tool.arguments,
+    )
 
 
 class Agent:
     """The link to the SDK. One object serves one backend process."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, tools: Sequence[AgentTool[Any]] = ()
+    ) -> None:
         self._settings = settings
+        self._tool_names = [tool.name for tool in tools]
+        self._sdk_tools = [
+            _sdk_tool(tool, settings.longest_tool_result_characters) for tool in tools
+        ]
         self._client: CopilotClient | None = None
         # Which conversations are answering or being read. A dict in memory
         # fits one backend process only.
@@ -240,6 +390,7 @@ class Agent:
                 permissions=self._permissions(),
                 inference=self._inference(),
                 tools=self._tools(),
+                execution=self._execution(),
                 github=self._github(),
                 events=self._events(),
             )
@@ -297,7 +448,11 @@ class Agent:
         return _history_from(events)
 
     async def _produce_pieces(
-        self, conversation_id: str, text: str, in_use: _ConversationInUse
+        self,
+        conversation_id: str,
+        text: str,
+        in_use: _ConversationInUse,
+        seen_events: list[SessionEvent],
     ) -> AsyncGenerator[AnswerPiece]:
         if self._in_use.get(conversation_id) is not in_use:
             # Step two came so late that the conversation was given free.
@@ -312,15 +467,22 @@ class Agent:
         events: asyncio.Queue[SessionEvent | None] = asyncio.Queue()
         sent = False
         finished = False
+        first_call_began = False
         self._open_answers.add(events)
         try:
             session = await self._resume(client, conversation_id)
             loop = asyncio.get_running_loop()
 
+            def take(event: SessionEvent) -> None:
+                # Kept here and not when the reader gets to the event, so that
+                # the report also has what a reader that stopped never read.
+                seen_events.append(event)
+                events.put_nowait(event)
+
             def receive(event: SessionEvent) -> None:
                 # The runtime may call this from another thread, so the event
                 # is handed to the event loop instead of put in the queue here.
-                loop.call_soon_threadsafe(events.put_nowait, event)
+                loop.call_soon_threadsafe(take, event)
 
             with self._sdk_errors():
                 session.on(receive)
@@ -334,10 +496,17 @@ class Agent:
                 elif event.type is SessionEventType.ASSISTANT_MESSAGE_DELTA:
                     message = cast(AssistantMessageDeltaData, event.data)
                     yield AnswerPiece(kind="text", text=message.delta_content)
+                elif event.type is SessionEventType.ASSISTANT_TURN_START:
+                    # Comes one time for each call of the model, whatever
+                    # caused the call, and not again when the runtime tries
+                    # that call again.
+                    if first_call_began:
+                        yield AnswerPiece(kind="further_model_call", text="")
+                    first_call_began = True
                 elif event.type is SessionEventType.ASSISTANT_TURN_RETRY:
                     yield AnswerPiece(kind="attempt_given_up", text="")
                 elif event.type is SessionEventType.SESSION_ERROR:
-                    raise self._provider_error(cast(SessionErrorData, event.data))
+                    raise self._answer_error(cast(SessionErrorData, event.data))
                 elif event.type is SessionEventType.SESSION_IDLE:
                     finished = True
                     return
@@ -430,8 +599,9 @@ class Agent:
             )
         except TimeoutError:
             raise AnswerTimedOutError(
-                "The model sent nothing for "
-                f"{self._settings.answer_wait_seconds:g} seconds."
+                "No event of the answer came for "
+                f"{self._settings.answer_wait_seconds:g} seconds. The model sent "
+                "nothing, or a tool did not end."
             ) from None
         if event is None:
             raise AgentError("The agent was stopped while the answer was open.")
@@ -448,7 +618,9 @@ class Agent:
         self._check_still_held(client)
         with self._sdk_errors():
             # The provider settings and the key are given again on every
-            # resume, because the runtime does not store the key on disk.
+            # resume, because the runtime does not store the key on disk. The
+            # limit on turns is given again for another reason: the runtime
+            # stores it, and would go on with the one it has stored.
             return await client.resume_session(
                 conversation_id,
                 model=self._settings.model_name,
@@ -456,6 +628,8 @@ class Agent:
                 permissions=self._permissions(),
                 inference=self._inference(),
                 tools=self._tools(),
+                hooks=self._hooks(),
+                execution=self._execution(),
                 github=self._github(),
                 events=self._events(),
             )
@@ -511,7 +685,11 @@ class Agent:
             del self._in_use[conversation_id]
         in_use.freed.set()
 
-    def _provider_error(self, data: SessionErrorData) -> ModelProviderError:
+    def _answer_error(self, data: SessionErrorData) -> AgentError:
+        if data.error_type == TURNS_USED_UP:
+            return TooManyTurnsError(
+                self._without_key(f"The answer used up its turns: {data.message}")
+            )
         return ModelProviderError(
             self._without_key(f"The model provider failed: {data.message}"),
             status_code=data.status_code,
@@ -541,7 +719,19 @@ class Agent:
         return {"mode": "replace", "content": self._settings.system_prompt}
 
     def _permissions(self) -> SessionPermissionOptions:
-        return {"on_request": _refuse_every_permission}
+        return {"on_request": self._decide_permission}
+
+    def _decide_permission(
+        self, request: PermissionRequest, invocation: PermissionInvocation
+    ) -> PermissionRequestResult:
+        # Only a call of one of the application's own tools is let through.
+        # Nothing else should ask. If the runtime asks anyway, the answer is no.
+        if (
+            isinstance(request, PermissionRequestCustomTool)
+            and request.tool_name in self._tool_names
+        ):
+            return PermissionDecisionApproveOnce()
+        return PermissionDecisionReject(feedback="This application does not allow it.")
 
     def _inference(self) -> SessionInferenceOptions:
         provider: NamedProviderConfig = {
@@ -554,7 +744,41 @@ class Agent:
         return {"default_provider": PROVIDER_LABEL, "providers": [provider]}
 
     def _tools(self) -> SessionToolOptions:
-        return {"available_tools": []}
+        # The list of allowed tools names each tool as one of the application,
+        # so no tool of the runtime can come in under the same name.
+        allowed = ToolSet()
+        for name in self._tool_names:
+            allowed.add_custom(name)
+        return {"definitions": self._sdk_tools, "available_tools": allowed}
+
+    def _hooks(self) -> SessionHookOptions:
+        # The count begins at 0 each time this runs. Each answer resumes its
+        # conversation once, so the count is that of one answer.
+        calls = 0
+
+        def count_call(
+            call: PreToolUseHookInput, context: dict[str, str]
+        ) -> PreToolUseHookOutput | None:
+            nonlocal calls
+            calls += 1
+            if calls > self._settings.most_tool_calls_per_answer:
+                return {
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": TOOL_CALL_REFUSED_TEXT,
+                }
+            # Not "allow", which would let the call go past the handler for
+            # permission requests.
+            return None
+
+        return {"handlers": {"on_pre_tool_use": count_call}}
+
+    def _execution(self) -> SessionExecutionOptions:
+        # The last stop, for a model that goes on asking after each refusal. It
+        # counts every call of the model, so also one after a cut text.
+        return {
+            "max_tool_turns": self._settings.most_tool_calls_per_answer
+            + TURNS_BEYOND_THE_TOOL_CALLS
+        }
 
     def _github(self) -> SessionGitHubOptions:
         # Switches off GitHub's own model service, so only the project's
@@ -570,13 +794,17 @@ class Answer:
     """Step two of sending a message: the pieces of the answer.
 
     Each piece says whether it belongs to the summary of the model's
-    reasoning or to the answer's text, or that the pieces before it are void.
-    With the models seen so far, the reasoning comes first, but a reader must
-    not count on that.
+    reasoning or to the answer's text, or that a further call of the model
+    begins, or that the pieces of the last call are void. With the models seen
+    so far, the reasoning of a call comes first, but a reader must not count
+    on that.
 
     Read it with "async for". It ends when the answer ends. Stopping early,
     by aclose() or by cancelling the task that reads it, stops the model and
     frees the conversation.
+
+    When the pieces have ended, "report" says what the answer used. After a
+    stop or an error it holds what was seen until then.
     """
 
     def __init__(
@@ -589,7 +817,10 @@ class Answer:
         self._agent = agent
         self._conversation_id = conversation_id
         self._in_use = in_use
-        self._pieces = agent._produce_pieces(conversation_id, text, in_use)
+        self._seen_events: list[SessionEvent] = []
+        self._pieces = agent._produce_pieces(
+            conversation_id, text, in_use, self._seen_events
+        )
 
     def __aiter__(self) -> "Answer":
         return self
@@ -597,11 +828,53 @@ class Answer:
     async def __anext__(self) -> AnswerPiece:
         return await anext(self._pieces)
 
+    @property
+    def report(self) -> AnswerReport:
+        return _report_from(self._seen_events)
+
     async def aclose(self) -> None:
         if not self._in_use.started:
             # Nothing was sent, so there is nothing to stop.
             self._agent._free(self._conversation_id, self._in_use)
         await self._pieces.aclose()
+
+
+def _report_from(events: list[SessionEvent]) -> AnswerReport:
+    usages: list[AssistantUsageData] = []
+    failed_requests = 0
+    started_calls: list[ToolExecutionStartData] = []
+    # Whether a call worked, by the id of the call.
+    worked: dict[str, bool] = {}
+    for event in events:
+        if event.type is SessionEventType.ASSISTANT_USAGE:
+            usages.append(cast(AssistantUsageData, event.data))
+        elif event.type is SessionEventType.MODEL_CALL_FAILURE:
+            # A request that fails, or whose stream breaks off, sends this
+            # event in the place of its usage.
+            failed_requests += 1
+        elif event.type is SessionEventType.TOOL_EXECUTION_START:
+            started_calls.append(cast(ToolExecutionStartData, event.data))
+        elif event.type is SessionEventType.TOOL_EXECUTION_COMPLETE:
+            ended_call = cast(ToolExecutionCompleteData, event.data)
+            worked[ended_call.tool_call_id] = ended_call.success
+    return AnswerReport(
+        tool_calls=[
+            ReportedToolCall(
+                name=call.tool_name,
+                arguments=call.arguments,
+                worked=worked.get(call.tool_call_id),
+            )
+            for call in started_calls
+        ],
+        tokens=TokenCounts(
+            input=sum(usage.input_tokens or 0 for usage in usages),
+            read_from_cache=sum(usage.cache_read_tokens or 0 for usage in usages),
+            written_to_cache=sum(usage.cache_write_tokens or 0 for usage in usages),
+            output=sum(usage.output_tokens or 0 for usage in usages),
+            reasoning=sum(usage.reasoning_tokens or 0 for usage in usages),
+        ),
+        model_requests=len(usages) + failed_requests,
+    )
 
 
 def _history_from(events: list[SessionEvent]) -> list[HistoryMessage]:

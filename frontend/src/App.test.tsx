@@ -619,6 +619,157 @@ describe('App', () => {
     expect(reasoningBlock().open).toBe(false)
   })
 
+  // Waits until the answer on the page is exactly this text.
+  async function waitForAnswerText(text: string) {
+    await vi.waitFor(() => expect(screen.getByRole('article', { name: 'Answer' }).textContent).toBe(text))
+  }
+
+  async function waitForReasoning(text: string) {
+    await vi.waitFor(() => expect(reasoningBlock().textContent).toBe(`Reasoning${text}`))
+  }
+
+  // Ends the answer and waits until it stands in the list of messages.
+  async function endAnswer(answer: ControlledAnswer) {
+    answer.send({ type: 'end' })
+    answer.close()
+    await screen.findByRole('button', { name: 'Send' })
+  }
+
+  it('drops only the text of the call that is tried again, and shows nothing for a "start-step"', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'text', text: 'First. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Old start' })
+    // One answer, with no mark and no line break between the two calls.
+    await waitForAnswerText('First. Old start')
+
+    answer.send({ type: 'reset-step' })
+    await waitForAnswerText('First.')
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('First. New answer')
+
+    await endAnswer(answer)
+    await waitForAnswerText('First. New answer')
+  })
+
+  it('drops only the reasoning of the call that is tried again', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'reasoning', text: 'First thought. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'reasoning', text: 'Old thought' })
+    await waitForReasoning('First thought. Old thought')
+
+    answer.send({ type: 'reset-step' })
+    await waitForReasoning('First thought.')
+    answer.send({ type: 'reasoning', text: 'New thought' })
+    await waitForReasoning('First thought. New thought')
+
+    answer.send({ type: 'text', text: 'Tea.' })
+    await endAnswer(answer)
+    await waitForReasoning('First thought. New thought')
+  })
+
+  it('keeps the first text when a call is tried again that had given nothing', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'text', text: 'First. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'reset-step' })
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('First. New answer')
+
+    await endAnswer(answer)
+    await waitForAnswerText('First. New answer')
+  })
+
+  it('drops all that the answer has shown when no "start-step" came', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'text', text: 'Old start' })
+    answer.send({ type: 'reset-step' })
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('New answer')
+
+    await endAnswer(answer)
+    await waitForAnswerText('New answer')
+  })
+
+  it('drops only what came after the second of two "start-step" messages', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'text', text: 'First. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Second. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Old start' })
+    answer.send({ type: 'reset-step' })
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('First. Second. New answer')
+
+    await endAnswer(answer)
+    await waitForAnswerText('First. Second. New answer')
+  })
+
+  it('keeps the first text when one call is tried again two times', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'text', text: 'First. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Old start' })
+    answer.send({ type: 'reset-step' })
+    answer.send({ type: 'text', text: 'Second start' })
+    // The place of the "start-step" holds for every reset of this call.
+    answer.send({ type: 'reset-step' })
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('First. New answer')
+
+    await endAnswer(answer)
+    await waitForAnswerText('First. New answer')
+  })
+
+  it('opens the reasoning block again when the text that closed it is dropped', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'reasoning', text: 'First thought.' })
+    answer.send({ type: 'start-step' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    answer.send({ type: 'text', text: 'Old start' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+
+    answer.send({ type: 'reset-step' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    expect(reasoningBlock().textContent).toBe('ReasoningFirst thought.')
+
+    // The text of the new attempt closes the block, as that of any answer.
+    answer.send({ type: 'text', text: 'New answer' })
+    await waitForAnswerText('New answer')
+    expect(reasoningBlock().open).toBe(false)
+  })
+
+  it('leaves the reasoning block closed when an earlier call had closed it', async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    answer.send({ type: 'reasoning', text: 'First thought.' })
+    answer.send({ type: 'text', text: 'First. ' })
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Old start' })
+    await waitForAnswerText('First. Old start')
+
+    answer.send({ type: 'reset-step' })
+    await waitForAnswerText('First.')
+    expect(reasoningBlock().open).toBe(false)
+  })
+
+  it("keeps the user's own choice for the block when a later call is tried again", async () => {
+    const answer = await sendHiWithControlledAnswer(() => [])
+    const user = userEvent.setup()
+    answer.send({ type: 'reasoning', text: 'First thought.' })
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(true))
+    await user.click(screen.getByText('Reasoning'))
+    await vi.waitFor(() => expect(reasoningBlock().open).toBe(false))
+    answer.send({ type: 'start-step' })
+    answer.send({ type: 'text', text: 'Old start' })
+    await waitForAnswerText('Old start')
+
+    answer.send({ type: 'reset-step' })
+    await vi.waitFor(() => expect(screen.queryByRole('article', { name: 'Answer' })).toBeNull())
+    expect(reasoningBlock().open).toBe(false)
+  })
+
   it('shows no reasoning block for an answer that has no reasoning', async () => {
     const answer = await sendHiWithControlledAnswer(() => [])
 

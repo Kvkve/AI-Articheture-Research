@@ -204,6 +204,12 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     let reasoning = ''
     let answer = ''
     let textStarted = false
+    // What the answer held when the current call of the model began. An answer
+    // can have several calls: when the model asks for a tool, and, which is
+    // rare, when the answer was cut at the limit of output tokens and the model
+    // is asked to go on. So this can happen with no tool too. The first call
+    // begins with nothing, and the stream sends no "start-step" for it.
+    let beforeThisCall = { reasoning: '', answer: '', textStarted: false }
     let ending: 'end' | 'error' | 'cut' = 'cut'
     // Opens or closes the block of the arriving answer, unless the user has
     // chosen by hand.
@@ -229,13 +235,18 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
             textStarted = true
           }
           answer += message.text
+        } else if (message.type === 'start-step') {
+          beforeThisCall = { reasoning, answer, textStarted }
         } else if (message.type === 'reset-step') {
-          // The attempt so far was given up, and the new one starts from the
-          // beginning. The open state of the block needs no reset: the first
-          // piece of the new attempt sets it, unless the user has chosen.
-          reasoning = ''
-          answer = ''
-          textStarted = false
+          // This attempt at the call was given up, and the new one starts from
+          // the beginning of the call. What the calls before it gave stays.
+          reasoning = beforeThisCall.reasoning
+          answer = beforeThisCall.answer
+          textStarted = beforeThisCall.textStarted
+          // The dropped attempt may have closed the block with its text. The
+          // block of an earlier call is still on the page then, so no first
+          // piece of reasoning would open it again.
+          setBlockOpen(!textStarted)
         } else if (message.type === 'end') {
           ending = 'end'
         } else {

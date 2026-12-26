@@ -9,6 +9,7 @@
 export type StreamMessage =
   | { type: 'reasoning'; text: string }
   | { type: 'text'; text: string }
+  | { type: 'start-step' }
   | { type: 'reset-step' }
   | { type: 'end' }
   | { type: 'error'; message: string }
@@ -104,6 +105,8 @@ function parseMessage(data: string): StreamMessage | null {
         throw new StreamFormatError()
       }
       return { type: 'text', text: parsed.text }
+    case 'start-step':
+      return { type: 'start-step' }
     case 'reset-step':
       return { type: 'reset-step' }
     case 'end':

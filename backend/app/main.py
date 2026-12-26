@@ -25,8 +25,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         connection.close()
     # One agent object serves the whole process. Starting it starts the SDK's
     # runtime inside this process. Endpoints reach it through get_agent in
-    # backend/app/dependencies.py.
-    agent = Agent(settings)
+    # backend/app/dependencies.py. The product gives the agent no tool yet.
+    agent = Agent(settings, tools=[])
     await agent.start()
     app.state.agent = agent
     try:

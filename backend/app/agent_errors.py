@@ -8,7 +8,8 @@
 # An error that comes while an answer streams cannot change the status code
 # any more, which has gone out with the start of the stream. The endpoint in
 # backend/app/protected.py then ends the stream with an error message that
-# holds ANSWER_FAILED_TEXT.
+# holds ANSWER_FAILED_TEXT, or TOO_MANY_TURNS_TEXT when the answer used up its
+# turns.
 import logging
 
 from fastapi import FastAPI, Request, status
@@ -25,6 +26,11 @@ NO_MODEL_KEY_TEXT = (
     "The person who runs the backend must set one."
 )
 ANSWER_FAILED_TEXT = "The answer could not be completed. Try again later."
+# Nothing failed here, and to try the same again later would not help.
+TOO_MANY_TURNS_TEXT = (
+    "The answer was stopped because it needed too many steps. "
+    "Try a smaller or more exact question."
+)
 
 
 async def answer_conversation_busy(request: Request, error: Exception) -> JSONResponse:
