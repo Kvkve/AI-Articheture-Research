@@ -74,6 +74,44 @@ class RecordedRequest:
             texts.append((message["role"], text))
         return texts
 
+    def offered_tools(self) -> list[str]:
+        # The names of the tools that the model may ask for.
+        return [tool["name"] for tool in self.body.get("tools", [])]
+
+    def tool_results(self) -> list["ToolResult"]:
+        # Every result of a tool in the conversation that the request carries,
+        # so also those of earlier messages.
+        results = []
+        for message in self.body.get("messages", []):
+            if isinstance(message["content"], str):
+                continue
+            for part in message["content"]:
+                if part["type"] == "tool_result":
+                    results.append(ToolResult(part["tool_use_id"], part["content"]))
+        return results
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    # The id of the tool call that this result answers.
+    call_id: str
+    content: Any
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    call_id: str
+    name: str
+    arguments: dict[str, Any]
+
+    def argument_pieces(self) -> list[str]:
+        # The provider sends the arguments as pieces of one JSON text, and a
+        # piece alone need not be valid JSON. Two pieces are enough for a
+        # break in the middle.
+        text = json.dumps(self.arguments)
+        middle = len(text) // 2
+        return [text[:middle], text[middle:]]
+
 
 @dataclass
 class Plan:
@@ -82,6 +120,9 @@ class Plan:
     # The pieces of reasoning to send, in order, in a thinking block before
     # the text block, as the provider does. Empty means no thinking block.
     reasoning: list[str] = field(default_factory=list)
+    # When set, the answer asks for this tool, after the pieces of text. Its
+    # arguments go out in two pieces, which count after the pieces of text.
+    tool_call: ToolCall | None = None
     # When set, send this many pieces, then wait until the test calls
     # let_go(), then send the rest. The pieces of reasoning count first and
     # the pieces of text after them. So with three pieces of reasoning, 1
@@ -106,7 +147,8 @@ class Plan:
     finished: threading.Event = field(default_factory=threading.Event)
     connection_closed_early: threading.Event = field(default_factory=threading.Event)
     _go_on: threading.Event = field(default_factory=threading.Event)
-    # Counts the pieces of reasoning and of text, as hold_after does.
+    # Counts the pieces of reasoning, of text and of the arguments of a tool
+    # call, as hold_after does.
     pieces_sent: int = 0
 
     def let_go(self) -> None:
@@ -219,6 +261,38 @@ class ModelStandIn:
             )
         )
 
+    def ask_for_tool(
+        self, name: str, arguments: dict[str, Any], *, text: str | None = None
+    ) -> Plan:
+        # A plan for the request after it says what the model does with the
+        # result of the tool.
+        return self._add(
+            Plan(
+                pieces=[] if text is None else [text],
+                tool_call=self._new_tool_call(name, arguments),
+            )
+        )
+
+    def ask_for_tool_and_break_off(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        text: str | None = None,
+        hold_before_break: bool = False,
+    ) -> Plan:
+        # Breaks off between the two pieces of the arguments.
+        pieces = [] if text is None else [text]
+        break_after = len(pieces) + 1
+        return self._add(
+            Plan(
+                pieces=pieces,
+                tool_call=self._new_tool_call(name, arguments),
+                hold_after=break_after if hold_before_break else None,
+                break_after=break_after,
+            )
+        )
+
     def fail(self, status: int, echo_key: bool = False) -> Plan:
         return self._add(Plan(error_status=status, echo_key=echo_key))
 
@@ -227,6 +301,10 @@ class ModelStandIn:
 
     def message_requests(self) -> list[RecordedRequest]:
         return [r for r in self.requests if r.path.endswith("/messages")]
+
+    def _new_tool_call(self, name: str, arguments: dict[str, Any]) -> ToolCall:
+        # Each call has an id of its own, as with the real provider.
+        return ToolCall(f"toolu_stand_in_{len(self._plans) + 1}", name, arguments)
 
     def _add(self, plan: Plan) -> Plan:
         self._plans.append(plan)
@@ -314,43 +392,27 @@ def answer_events(
             },
         },
     )
-    text_index = 0
+    next_index = 0
     if plan.reasoning:
         if not (yield from thinking_block(plan, connection)):
             return
-        text_index = 1
-    yield event(
-        "content_block_start",
-        {
-            "type": "content_block_start",
-            "index": text_index,
-            "content_block": {"type": "text", "text": ""},
-        },
-    )
-    for piece in plan.pieces:
-        if not hold_here(plan, connection):
+        next_index += 1
+    # An answer that is only a request for a tool has no text block.
+    if plan.pieces or plan.tool_call is None:
+        if not (yield from text_block(plan, connection, next_index)):
             return
-        if plan.pieces_sent == plan.break_after:
-            return
-        yield event(
-            "content_block_delta",
-            {
-                "type": "content_block_delta",
-                "index": text_index,
-                "delta": {"type": "text_delta", "text": piece},
-            },
-        )
-        plan.pieces_sent += 1
-    yield event(
-        "content_block_stop",
-        {"type": "content_block_stop", "index": text_index},
-    )
+        next_index += 1
+    if plan.tool_call is not None and not (
+        yield from tool_use_block(plan, plan.tool_call, connection, next_index)
+    ):
+        return
+    stop_reason = "end_turn" if plan.tool_call is None else "tool_use"
     yield event(
         "message_delta",
         {
             "type": "message_delta",
-            "delta": {"stop_reason": "end_turn", "stop_sequence": None},
-            "usage": {"output_tokens": len(plan.reasoning) + len(plan.pieces)},
+            "delta": {"stop_reason": stop_reason, "stop_sequence": None},
+            "usage": {"output_tokens": plan.pieces_sent},
         },
     )
     yield event("message_stop", {"type": "message_stop"})
@@ -399,6 +461,72 @@ def thinking_block(plan: Plan, connection: socket.socket) -> Generator[str, None
         },
     )
     yield event("content_block_stop", {"type": "content_block_stop", "index": 0})
+    return True
+
+
+def text_block(
+    plan: Plan, connection: socket.socket, index: int
+) -> Generator[str, None, bool]:
+    # Returns False in the same two cases as thinking_block.
+    yield event(
+        "content_block_start",
+        {
+            "type": "content_block_start",
+            "index": index,
+            "content_block": {"type": "text", "text": ""},
+        },
+    )
+    for piece in plan.pieces:
+        if not hold_here(plan, connection):
+            return False
+        if plan.pieces_sent == plan.break_after:
+            return False
+        yield event(
+            "content_block_delta",
+            {
+                "type": "content_block_delta",
+                "index": index,
+                "delta": {"type": "text_delta", "text": piece},
+            },
+        )
+        plan.pieces_sent += 1
+    yield event("content_block_stop", {"type": "content_block_stop", "index": index})
+    return True
+
+
+def tool_use_block(
+    plan: Plan, tool_call: ToolCall, connection: socket.socket, index: int
+) -> Generator[str, None, bool]:
+    # The block starts with an empty input, and the arguments follow as pieces
+    # of one JSON text. Returns False in the same two cases as thinking_block.
+    yield event(
+        "content_block_start",
+        {
+            "type": "content_block_start",
+            "index": index,
+            "content_block": {
+                "type": "tool_use",
+                "id": tool_call.call_id,
+                "name": tool_call.name,
+                "input": {},
+            },
+        },
+    )
+    for piece in tool_call.argument_pieces():
+        if not hold_here(plan, connection):
+            return False
+        if plan.pieces_sent == plan.break_after:
+            return False
+        yield event(
+            "content_block_delta",
+            {
+                "type": "content_block_delta",
+                "index": index,
+                "delta": {"type": "input_json_delta", "partial_json": piece},
+            },
+        )
+        plan.pieces_sent += 1
+    yield event("content_block_stop", {"type": "content_block_stop", "index": index})
     return True
 
 

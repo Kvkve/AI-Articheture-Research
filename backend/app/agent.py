@@ -13,9 +13,9 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, cast, get_args
+from typing import Any, Literal, cast, get_args
 
 from copilot import (
     CopilotClient,
@@ -24,6 +24,11 @@ from copilot import (
     PermissionRequest,
     PermissionRequestResult,
     RuntimeConnection,
+    Tool,
+    ToolInvocation,
+    ToolResult,
+    ToolSet,
+    define_tool,
 )
 
 # ProcessExitedError is what a request raises when the runtime has stopped.
@@ -37,7 +42,7 @@ from copilot.client import (
     SessionPermissionOptions,
     SessionToolOptions,
 )
-from copilot.rpc import PermissionDecisionReject
+from copilot.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
 from copilot.session import (
     NamedProviderConfig,
     PermissionInvocation,
@@ -47,12 +52,15 @@ from copilot.session_events import (
     AssistantMessageData,
     AssistantMessageDeltaData,
     AssistantReasoningDeltaData,
+    PermissionRequestCustomTool,
     SessionErrorData,
     SessionEvent,
     SessionEventType,
     UserMessageData,
 )
+from pydantic import BaseModel
 
+from app.agent_tool import AgentTool
 from app.config import Settings
 
 # The provider types that SDK version 2.0.16 accepts. The setting is checked
@@ -70,6 +78,10 @@ PROVIDER_LABEL = "provider"
 # session initialization" while its client stops. The conversion is used
 # around calls on the SDK only, so it cannot hide a fault of this module.
 SDK_ERRORS = (JsonRpcError, ProcessExitedError, RuntimeError)
+
+# What the model gets when the function of a tool raises an error. It says
+# nothing about the cause, which can name inner details.
+TOOL_FAILED_TEXT = "The tool failed. No details are available."
 
 logger = logging.getLogger(__name__)
 
@@ -153,19 +165,42 @@ def check_conversation_id(conversation_id: str) -> None:
         raise InvalidConversationIdError("This is not a valid conversation id.")
 
 
-def _refuse_every_permission(
-    request: PermissionRequest, invocation: PermissionInvocation
-) -> PermissionRequestResult:
-    # The sessions have no tools, so nothing should ask. If the runtime asks
-    # anyway, the answer is no.
-    return PermissionDecisionReject(feedback="This application allows no tools.")
+def _sdk_tool(tool: AgentTool[Any]) -> Tool:
+    async def run(arguments: BaseModel, invocation: ToolInvocation) -> ToolResult:
+        try:
+            text = await tool.function(arguments)
+        except Exception:
+            # The SDK would take a raised error too, but it logs nothing, and
+            # the runtime then gives the model a text of its own that repeats
+            # the arguments. So the cause is logged here, and the model gets
+            # the fixed text.
+            logger.exception(
+                "The tool %s failed in the conversation %s.",
+                tool.name,
+                invocation.session_id,
+            )
+            return ToolResult(
+                text_result_for_llm=TOOL_FAILED_TEXT, result_type="failure"
+            )
+        return ToolResult(text_result_for_llm=text)
+
+    return define_tool(
+        tool.name,
+        description=tool.description,
+        handler=run,
+        params_type=tool.arguments,
+    )
 
 
 class Agent:
     """The link to the SDK. One object serves one backend process."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: Settings, tools: Sequence[AgentTool[Any]] = ()
+    ) -> None:
         self._settings = settings
+        self._tool_names = [tool.name for tool in tools]
+        self._sdk_tools = [_sdk_tool(tool) for tool in tools]
         self._client: CopilotClient | None = None
         # Which conversations are answering or being read. A dict in memory
         # fits one backend process only.
@@ -541,7 +576,19 @@ class Agent:
         return {"mode": "replace", "content": self._settings.system_prompt}
 
     def _permissions(self) -> SessionPermissionOptions:
-        return {"on_request": _refuse_every_permission}
+        return {"on_request": self._decide_permission}
+
+    def _decide_permission(
+        self, request: PermissionRequest, invocation: PermissionInvocation
+    ) -> PermissionRequestResult:
+        # Only a call of one of the application's own tools is let through.
+        # Nothing else should ask. If the runtime asks anyway, the answer is no.
+        if (
+            isinstance(request, PermissionRequestCustomTool)
+            and request.tool_name in self._tool_names
+        ):
+            return PermissionDecisionApproveOnce()
+        return PermissionDecisionReject(feedback="This application does not allow it.")
 
     def _inference(self) -> SessionInferenceOptions:
         provider: NamedProviderConfig = {
@@ -554,7 +601,12 @@ class Agent:
         return {"default_provider": PROVIDER_LABEL, "providers": [provider]}
 
     def _tools(self) -> SessionToolOptions:
-        return {"available_tools": []}
+        # The list of allowed tools names each tool as one of the application,
+        # so no tool of the runtime can come in under the same name.
+        allowed = ToolSet()
+        for name in self._tool_names:
+            allowed.add_custom(name)
+        return {"definitions": self._sdk_tools, "available_tools": allowed}
 
     def _github(self) -> SessionGitHubOptions:
         # Switches off GitHub's own model service, so only the project's
