@@ -507,9 +507,26 @@ time.
 
 Which of the packages the image of the product holds, by
 `backend/pyproject.toml`: `secure`, and `mssql-python` with the packages
-that it brings. `playwright`, `pytest-httpserver` with `werkzeug`, `ruff`
-and `mypy` are tools of the checks. The `Dockerfile` installs with
-`uv sync --locked --no-dev`, so the image does not hold them.
+that it brings. `typing_extensions` too: `fastapi`, `pydantic`,
+`pydantic_core` and others require it with no condition, so row 9 of the
+first table is about a package of the product. `playwright`,
+`pytest-httpserver` with `werkzeug`, `ruff` and `mypy` are tools of the
+checks. The `Dockerfile` installs with `uv sync --locked --no-dev`, so the
+image does not hold them.
+
+The image is built for Linux. Everything in this note was seen in installs
+for macOS. No wheel for Linux was read.
+
+What `reviewer` found on 2026-12-26, when it checked this note against the
+installed files:
+
+- One miss. `aiohappyeyeballs` 2.7.1, in the environment of the trial,
+  holds the agreements of BeOpen and of CWI in its license file, as
+  `typing_extensions` does. Row 9 does not list it. So the search was not
+  complete even for words that it looked for. The main agent saw both
+  agreements in that file.
+- The line of `textual/demo/game.py` with the link to CC BY-SA 4.0 is 166,
+  and not 165.
 
 No workflow of this repository builds or pushes an image. The owner builds
 the image and puts it into the owner's own registry.
