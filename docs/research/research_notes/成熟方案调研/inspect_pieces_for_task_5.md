@@ -433,6 +433,8 @@ On 2026-12-26 the main agent checked a sample of this note against the installed
 - The Anthropic provider only warns for `temperature`, `top_p` and `top_k`: the lines are in `model/_providers/anthropic.py`.
 - `inspect score --help` lists `--scorer`, `--action`, `--overwrite` and `--output-file`, and no `--model-cost-config`. `inspect eval --help` lists `--model-cost-config`, `--limit`, `--sample-id`, `--epochs-reducer`, `--max-samples`, `--time-limit`, `--working-limit`, `--fail-on-error`, `--no-fail-on-error` and `--log-dir`.
 
+Trap 7 and part J say that `krippendorff_alpha` cannot join the scores of two passes. That holds for the metric as a part of one scorer. The check for hand-made parts of 2026-12-26 read that the metric is a plain function over scores whose value is a list, so the two kept verdicts can be paired from a table and passed in. The main agent did not try this. The plan does not take the metric, for another reason: it is not Cohen's kappa.
+
 Nothing else in the note was checked by the main agent. The note says itself that nothing was run: each statement marked "inference" needs a trial in the build.
 
 ## Sources
