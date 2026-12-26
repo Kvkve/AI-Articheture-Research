@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Worked out from this file's place, as in backend/app/config.py, so that the
@@ -14,7 +14,10 @@ class EvaluationSettings(BaseSettings):
     # of the product, in backend/app/config.py, so that a run measures the
     # product as it is set. Every field is read from an environment variable
     # named EVALUATION_ plus the field name in capitals.
-    model_config = SettingsConfigDict(env_prefix="EVALUATION_")
+    # hide_input_in_errors keeps a refused key out of error messages.
+    model_config = SettingsConfigDict(
+        env_prefix="EVALUATION_", hide_input_in_errors=True
+    )
 
     # One question for each line, in the form of EnterpriseRAG-Bench.
     questions_file: Path = (
@@ -39,3 +42,30 @@ class EvaluationSettings(BaseSettings):
     # The agent module has no limit for this call, so a runtime that hangs
     # would hold the run for ever.
     runtime_version_wait_seconds: float = Field(default=30, gt=0)
+
+    # The model that scores the answers, with the name of the provider in front,
+    # as Inspect names a model. One run has one judge.
+    judge_model_name: str = "anthropic/claude-sonnet-5-6"
+    judge_provider_address: str = "https://api.anthropic.com"
+
+    # A key of its own, so that the judge can be paid from another account than
+    # the agent. SecretStr keeps it out of printed settings.
+    judge_api_key: SecretStr | None = None
+
+    # The limit covers the thinking of the judge and its reply together. The
+    # check of the expected answers of 2026-12-24 ran with this value, and with
+    # the retries and the connections below.
+    judge_max_output_tokens: int = Field(default=8000, gt=0)
+
+    # How often Inspect sends a request again that failed for a passing reason,
+    # such as a full provider. The package of the provider tries up to three
+    # times inside each of these tries.
+    judge_max_retries: int = Field(default=3, ge=0)
+
+    # The longest time for one try, in whole seconds. With the retries above, a
+    # request stays below the time that Inspect gives the scoring of a question:
+    # half of question_time_limit_seconds.
+    judge_try_time_limit_seconds: int = Field(default=180, gt=0)
+
+    # How many requests to the judge may be open at once.
+    judge_max_connections: int = Field(default=8, gt=0)

@@ -4,8 +4,9 @@ Start it from the folder evaluation/, for example for the first five questions:
 
     PYTHONPATH=../backend uv run --no-sync python -m runner.run_questions --number 5
 
-It calls the model that the settings of the product name, so with a real key
-and the real address it costs money. It scores nothing.
+It calls the model that the settings of the product name, and then a judge, the
+model that scores the answers. So with real keys and the real addresses it costs
+money. The argument --no-judge leaves the scores of the judge out.
 """
 
 import argparse
@@ -23,13 +24,16 @@ from typing import Any
 from inspect_ai import Task, eval_async, task
 from inspect_ai.dataset import Dataset, FieldSpec, json_dataset
 from inspect_ai.log import EvalLog
+from inspect_ai.model import Model
 
 from app.agent import Agent
 from app.agent_tool import AgentTool
 from app.config import Settings, get_settings
 from runner.agent_solver import ask_the_agent
 from runner.config import EvaluationSettings
+from runner.judge import NoJudgeKeyError, make_judge
 from runner.product_agent import PRODUCT_TOOLS, make_agent
+from runner.scorers import completeness, correctness, document_recall, repeats
 
 # The settings that say how the agent answers. They are named one by one, so
 # that a new setting that holds a secret cannot come into the log by itself.
@@ -43,9 +47,23 @@ LOGGED_SETTINGS = {
     "longest_tool_result_characters",
 }
 
+# The same for the settings of the judge. Its key is not among them.
+LOGGED_JUDGE_SETTINGS = {
+    "judge_model_name",
+    "judge_provider_address",
+    "judge_max_output_tokens",
+    "judge_max_retries",
+    "judge_try_time_limit_seconds",
+    "judge_max_connections",
+}
+
+# The package of the provider reads these two. The first would be sent in the
+# place of the key of the judge, and the second can change any header.
+VARIABLES_THAT_CHANGE_THE_JUDGE = ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS")
+
 # python-dateutil is the one package that has another version here than in the
 # product. See scripts/compare_lock_files.py.
-LOGGED_PACKAGES = ("microsoft-copilot-sdk", "python-dateutil")
+LOGGED_PACKAGES = ("microsoft-copilot-sdk", "python-dateutil", "anthropic")
 
 
 # What a shell gives for a program that was stopped with Ctrl-C.
@@ -106,6 +124,8 @@ def answer_questions(
     model_name: str,
     questions_file: str,
     question_types: list[str] | None = None,
+    judge: Model | None = None,
+    number_of_repeats: int = 1,
 ) -> Task:
     questions = read_questions(Path(questions_file))
     if question_types is not None:
@@ -117,7 +137,17 @@ def answer_questions(
                 (question.metadata or {})["question_type"] in question_types
             )
         )
-    return Task(dataset=questions, solver=ask_the_agent(agent, model_name))
+    # The score that needs no judge comes first, so that it is kept when a
+    # request to the judge fails.
+    scorers = [document_recall()]
+    if judge is not None:
+        scorers += [correctness(judge), completeness(judge)]
+    return Task(
+        dataset=questions,
+        solver=ask_the_agent(agent, model_name),
+        scorer=scorers,
+        epochs=repeats(number_of_repeats),
+    )
 
 
 async def ask_runtime_version(agent: Agent, wait_seconds: float) -> str:
@@ -144,8 +174,11 @@ async def run_questions(
     choice: Choice,
     document_set: str,
     tools: Sequence[AgentTool[Any]],
+    judge: Model | None = None,
+    number_of_repeats: int = 1,
 ) -> EvalLog | None:
-    # Gives back the log, or None when a person stopped the run.
+    # Gives back the log, or None when a person stopped the run. With no judge,
+    # the answers get the one score that needs none.
     run_folder = name_run_folder(evaluation_settings.runs_directory)
     agent = make_agent(settings, run_folder / "sessions", tools)
     questions = answer_questions(
@@ -153,6 +186,8 @@ async def run_questions(
         settings.model_name,
         str(evaluation_settings.questions_file),
         choice.question_types,
+        judge,
+        number_of_repeats,
     )
     number_of_questions = count_chosen(questions.dataset, choice)
     await agent.start()
@@ -162,13 +197,24 @@ async def run_questions(
         )
         print(f"Model: {settings.model_name}")
         print(f"Address of the provider: {settings.model_provider_address}")
-        print(f"Questions: {number_of_questions}", flush=True)
+        print(f"Questions: {number_of_questions}")
+        print(f"Runs of each question: {number_of_repeats}")
+        if judge is None:
+            print("Judge: none", flush=True)
+        else:
+            print(f"Judge: {evaluation_settings.judge_model_name}")
+            print(
+                "Address of the judge's provider: "
+                f"{evaluation_settings.judge_provider_address}",
+                flush=True,
+            )
         # The form of eval() for code that runs on an event loop already. The
         # agent serves the whole run, so it must live on the loop of the run,
         # and eval() makes a loop of its own.
         logs = await eval_async(
             questions,
-            # The agent calls its model itself. Inspect calls none.
+            # The agent calls its model itself. Inspect calls only the judge,
+            # which the scorers hold.
             model=None,
             limit=choice.number,
             sample_id=choice.ids,
@@ -179,6 +225,11 @@ async def run_questions(
                 "runtime_version": runtime_version,
                 "package_versions": {name: version(name) for name in LOGGED_PACKAGES},
                 "settings": settings.model_dump(mode="json", include=LOGGED_SETTINGS),
+                "judge_settings": None
+                if judge is None
+                else evaluation_settings.model_dump(
+                    mode="json", include=LOGGED_JUDGE_SETTINGS
+                ),
             },
             # One question at a time, so that the times of one answer do not
             # depend on another one.
@@ -197,6 +248,24 @@ async def run_questions(
     # After a stop, Inspect has written the log of what was done until then, but
     # it gives no log back.
     return logs[0] if logs else None
+
+
+def print_figures(log: EvalLog) -> None:
+    # The table of Inspect on the screen names neither the way in which repeated
+    # runs were put together nor the number of answers with no score, which
+    # Inspect leaves out of its figures. With repeated runs, it counts a question
+    # as one with no score only when none of its runs has one. A question with an
+    # error is in neither number: Inspect prints a warning for those.
+    for score in log.results.scores if log.results else []:
+        way = f", {score.reducer}" if score.reducer else ""
+        [all_questions] = [
+            metric.value for metric in score.metrics.values() if metric.name == "all"
+        ]
+        print(
+            f"{score.name}{way}: {all_questions:.3f} "
+            f"({score.scored_samples} with a score, "
+            f"{score.unscored_samples} with no score)"
+        )
 
 
 def read_arguments(arguments: list[str]) -> argparse.Namespace:
@@ -218,9 +287,22 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
         help="the name of the set of documents, for the log; "
         "'none' is a run with no knowledge",
     )
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=1,
+        help="run each question this many times, 1 by default",
+    )
+    parser.add_argument(
+        "--no-judge",
+        action="store_true",
+        help="leave out the scores that ask a judge: correctness and completeness",
+    )
     values = parser.parse_args(arguments)
     if values.number is not None and values.number < 1:
         parser.error("--number must be at least 1")
+    if values.repeats < 1:
+        parser.error("--repeats must be at least 1")
     return values
 
 
@@ -238,23 +320,30 @@ def main(arguments: list[str]) -> int:
     # values win over those set here. The second variable switches that off.
     os.environ["INSPECT_TRACEBACK_LOCALS"] = "0"
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+    for name in VARIABLES_THAT_CHANGE_THE_JUDGE:
+        os.environ.pop(name, None)
+    evaluation_settings = EvaluationSettings()
     choice = Choice(values.number, values.ids, values.question_types)
     try:
+        judge = None if values.no_judge else make_judge(evaluation_settings)
         log = asyncio.run(
             run_questions(
                 settings,
-                EvaluationSettings(),
+                evaluation_settings,
                 choice,
                 values.document_set,
                 PRODUCT_TOOLS,
+                judge,
+                values.repeats,
             )
         )
-    except WrongChoiceError as error:
+    except (WrongChoiceError, NoJudgeKeyError) as error:
         print(error, file=sys.stderr)
         return 1
     if log is None:
         print("The run was stopped. The log holds what was done until then.")
         return STOPPED_EXIT_CODE
+    print_figures(log)
     # Inspect prints the path too, but cuts it at the width of the terminal.
     print(f"Log: {log.location}")
     print(f"Status: {log.status}")
