@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the dependencies of the backend and the frontend from their lock files.
+# Install the dependencies of the backend, the frontend and the evaluation from
+# their lock files.
 # Safe to run more than once. Installs nothing that is not in a lock file.
 set -euo pipefail
 
@@ -37,6 +38,9 @@ else
     echo "setup.sh: WARNING: the browser test in scripts/check.sh will fail until a browser is installed." >&2
   fi
 fi
+
+echo "== Evaluation: uv sync --locked"
+(cd "$repository_root/evaluation" && uv sync --locked)
 
 echo "== Frontend: npm ci"
 (cd "$repository_root/frontend" && npm ci)

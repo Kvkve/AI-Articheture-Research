@@ -13,6 +13,11 @@ test_documents/downloaded/
 # scripts/lay_out_test_documents.py makes them again from the downloaded files
 test_documents/sets/
 
+# The logs of the evaluation, and one folder for each run with the files of its
+# conversations. They hold questions and answers as plain text
+evaluation/logs/
+evaluation/runs/
+
 # Build output
 dist/
 build/
