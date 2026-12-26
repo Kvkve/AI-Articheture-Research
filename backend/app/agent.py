@@ -208,11 +208,9 @@ class ReportedToolCall:
 
 @dataclass(frozen=True)
 class TokenCounts:
-    """The tokens of an answer, summed over its requests to the model.
+    """The tokens of one request to the model, or a sum over several.
 
-    A count that the provider does not report is 0. The tokens of a request
-    that failed, broke off or was stopped are missing, because the SDK reports
-    none for it.
+    A count that the provider does not report is 0.
     """
 
     # All input tokens. The SDK counts those of the cache in, so the next two
@@ -231,7 +229,14 @@ class AnswerReport:
 
     # In the order in which the calls started.
     tool_calls: list[ReportedToolCall]
+    # The sum of the entries of the next field.
     tokens: TokenCounts
+    # In the order in which the requests ended. A request that failed, broke
+    # off or was stopped has no entry, because the SDK reports no tokens for
+    # it. So there can be fewer entries than model_requests says. The sum alone
+    # is not enough for a price: a model can cost more for a prompt over a
+    # certain length, so each request must be priced by itself.
+    tokens_of_each_request: list[TokenCounts]
     # The requests that ended, well or with a failure, so also each attempt
     # that was given up. A request that was still open when the answer was
     # stopped is not counted, because the SDK says nothing about its end.
@@ -373,6 +378,16 @@ class Agent:
             raise AgentError(
                 self._without_key(f"The agent runtime did not stop cleanly: {errors}")
             ) from None
+
+    async def runtime_version(self) -> str:
+        """Returns the version that the running runtime reports of itself.
+
+        This is not the version of the SDK, which has a number of its own.
+        """
+        client = self._started_client()
+        with self._sdk_errors():
+            status = await client.get_status()
+        return status.version
 
     async def start_conversation(self) -> str:
         """Makes a new conversation and returns its id."""
@@ -839,15 +854,25 @@ class Answer:
         await self._pieces.aclose()
 
 
+def _tokens_of(usage: AssistantUsageData) -> TokenCounts:
+    return TokenCounts(
+        input=usage.input_tokens or 0,
+        read_from_cache=usage.cache_read_tokens or 0,
+        written_to_cache=usage.cache_write_tokens or 0,
+        output=usage.output_tokens or 0,
+        reasoning=usage.reasoning_tokens or 0,
+    )
+
+
 def _report_from(events: list[SessionEvent]) -> AnswerReport:
-    usages: list[AssistantUsageData] = []
+    requests: list[TokenCounts] = []
     failed_requests = 0
     started_calls: list[ToolExecutionStartData] = []
     # Whether a call worked, by the id of the call.
     worked: dict[str, bool] = {}
     for event in events:
         if event.type is SessionEventType.ASSISTANT_USAGE:
-            usages.append(cast(AssistantUsageData, event.data))
+            requests.append(_tokens_of(cast(AssistantUsageData, event.data)))
         elif event.type is SessionEventType.MODEL_CALL_FAILURE:
             # A request that fails, or whose stream breaks off, sends this
             # event in the place of its usage.
@@ -867,13 +892,14 @@ def _report_from(events: list[SessionEvent]) -> AnswerReport:
             for call in started_calls
         ],
         tokens=TokenCounts(
-            input=sum(usage.input_tokens or 0 for usage in usages),
-            read_from_cache=sum(usage.cache_read_tokens or 0 for usage in usages),
-            written_to_cache=sum(usage.cache_write_tokens or 0 for usage in usages),
-            output=sum(usage.output_tokens or 0 for usage in usages),
-            reasoning=sum(usage.reasoning_tokens or 0 for usage in usages),
+            input=sum(request.input for request in requests),
+            read_from_cache=sum(request.read_from_cache for request in requests),
+            written_to_cache=sum(request.written_to_cache for request in requests),
+            output=sum(request.output for request in requests),
+            reasoning=sum(request.reasoning for request in requests),
         ),
-        model_requests=len(usages) + failed_requests,
+        tokens_of_each_request=requests,
+        model_requests=len(requests) + failed_requests,
     )
 
 

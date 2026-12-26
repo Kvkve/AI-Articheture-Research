@@ -219,6 +219,11 @@ def test_the_report_of_a_stopped_answer_holds_what_was_seen(
         tokens=TokenCounts(
             input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
         ),
+        tokens_of_each_request=[
+            TokenCounts(
+                input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
+            )
+        ],
         # The SDK says nothing of the second request, which the stop cut short.
         model_requests=1,
     )
@@ -249,6 +254,11 @@ def test_the_report_of_an_answer_that_failed_holds_what_was_seen(
         tokens=TokenCounts(
             input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
         ),
+        tokens_of_each_request=[
+            TokenCounts(
+                input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
+            )
+        ],
         model_requests=2,
     )
     assert len(stand_in.message_requests()) == 2
@@ -275,6 +285,11 @@ def test_a_second_answer_reports_only_what_it_used_itself(
         tokens=TokenCounts(
             input=5, read_from_cache=0, written_to_cache=0, output=6, reasoning=0
         ),
+        tokens_of_each_request=[
+            TokenCounts(
+                input=5, read_from_cache=0, written_to_cache=0, output=6, reasoning=0
+            )
+        ],
         model_requests=1,
     )
 
@@ -292,3 +307,85 @@ def test_the_reasoning_tokens_are_summed_over_the_requests(
     assert report_of_one_answer(NoteTool().tool).tokens == TokenCounts(
         input=105, read_from_cache=0, written_to_cache=0, output=26, reasoning=15
     )
+
+
+# Two different usages, and what the report makes of each. The provider counts
+# the tokens of the cache apart from its input tokens, and the SDK adds them in.
+FIRST_USAGE = Usage(
+    input_tokens=1000,
+    output_tokens=20,
+    cache_creation_input_tokens=300,
+    cache_read_input_tokens=40,
+    thinking_tokens=15,
+)
+FIRST_COUNTS = TokenCounts(
+    input=1340, read_from_cache=40, written_to_cache=300, output=20, reasoning=15
+)
+SECOND_USAGE = Usage(
+    input_tokens=5,
+    output_tokens=6,
+    cache_creation_input_tokens=70,
+    cache_read_input_tokens=800,
+    thinking_tokens=2,
+)
+SECOND_COUNTS = TokenCounts(
+    input=875, read_from_cache=800, written_to_cache=70, output=6, reasoning=2
+)
+SUM_OF_BOTH = TokenCounts(
+    input=1340 + 875,
+    read_from_cache=40 + 800,
+    written_to_cache=300 + 70,
+    output=20 + 6,
+    reasoning=15 + 2,
+)
+
+
+@pytest.mark.usefixtures("model_key")
+def test_the_report_gives_the_tokens_of_each_request_in_order(
+    stand_in: ModelStandIn,
+) -> None:
+    stand_in.ask_for_tool("read_note", {"name": "trees"}, usage=FIRST_USAGE)
+    stand_in.answer("Maple.", usage=SECOND_USAGE)
+
+    report = report_of_one_answer(NoteTool().tool)
+    assert report.tokens_of_each_request == [FIRST_COUNTS, SECOND_COUNTS]
+    assert report.tokens == SUM_OF_BOTH
+
+
+@pytest.mark.usefixtures("model_key")
+def test_a_request_that_failed_has_no_tokens_of_its_own(
+    stand_in: ModelStandIn,
+) -> None:
+    stand_in.ask_for_tool("read_note", {"name": "trees"}, usage=FIRST_USAGE)
+    stand_in.fail(500)
+    stand_in.answer("Maple.", usage=SECOND_USAGE)
+
+    report = report_of_one_answer(NoteTool().tool)
+    assert report.tokens_of_each_request == [FIRST_COUNTS, SECOND_COUNTS]
+    assert report.tokens == SUM_OF_BOTH
+    assert report.model_requests == len(stand_in.message_requests()) == 3
+
+
+@pytest.mark.usefixtures("model_key")
+def test_a_request_that_a_stop_cut_short_has_no_tokens_of_its_own(
+    stand_in: ModelStandIn,
+) -> None:
+    stand_in.ask_for_tool("read_note", {"name": "trees"}, usage=FIRST_USAGE)
+    stand_in.ask_for_tool("read_note", {"name": "birds"}, usage=SECOND_USAGE)
+    stand_in.answer_and_hold("The ", "word.", hold_after=1)
+
+    async def steps() -> AnswerReport:
+        async with started_agent([NoteTool().tool]) as agent:
+            conversation_id = await agent.start_conversation()
+            answer = await agent.begin_answer(conversation_id, "Which word?")
+            # The first piece of text comes while the third request is open.
+            async for piece in answer:
+                if piece.kind == "text":
+                    break
+            await answer.aclose()
+            return answer.report
+
+    report = asyncio.run(steps())
+    assert len(stand_in.message_requests()) == 3
+    assert report.tokens_of_each_request == [FIRST_COUNTS, SECOND_COUNTS]
+    assert report.tokens == SUM_OF_BOTH

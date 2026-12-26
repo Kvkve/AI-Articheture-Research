@@ -6,6 +6,7 @@
 # plain function that runs its steps with asyncio.run().
 import asyncio
 import contextlib
+import re
 import secrets
 import threading
 import time
@@ -739,3 +740,19 @@ def test_the_application_starts_the_runtime_and_stops_it(
     assert (session_directory / "session-state" / conversation_id).is_dir()
     with pytest.raises(AgentError, match="not started"):
         asyncio.run(agent.start_conversation())
+
+
+@pytest.mark.usefixtures("stand_in_address")
+def test_a_started_agent_gives_the_version_of_its_runtime() -> None:
+    async def steps() -> str:
+        async with started_agent() as agent:
+            return await agent.runtime_version()
+
+    # The number itself is not compared, because it moves with the SDK. A
+    # version may have a further part after a hyphen, as in "1.0.64-1".
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-\S+)?", asyncio.run(steps()))
+
+
+def test_an_agent_that_is_not_started_gives_no_version() -> None:
+    with pytest.raises(AgentError, match="not started"):
+        asyncio.run(Agent(Settings()).runtime_version())
