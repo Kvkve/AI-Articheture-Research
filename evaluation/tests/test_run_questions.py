@@ -203,7 +203,7 @@ def test_the_model_key_is_not_in_the_log_when_local_variables_are_asked_for(
 ) -> None:
     monkeypatch.setenv("INSPECT_TRACEBACK_LOCALS", "1")
 
-    assert main(["--number", "1"]) == 0
+    assert main(["--number", "1", "--no-judge"]) == 0
 
     assert_no_local_variables(kept_log(tmp_path), model_key)
 
@@ -221,7 +221,7 @@ def test_a_file_env_cannot_ask_for_local_variables(
     monkeypatch.setenv("INSPECT_TRACEBACK_LOCALS", "0")
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
 
-    assert main(["--number", "1"]) == 0
+    assert main(["--number", "1", "--no-judge"]) == 0
 
     assert_no_local_variables(kept_log(tmp_path), model_key)
 
@@ -296,7 +296,7 @@ def test_the_command_runs_as_a_person_starts_it(
         "EVALUATION_RUNS_DIRECTORY": str(tmp_path / "runs"),
     }
     stand_in.answer("Fine.")
-    command = "uv run --no-sync python -m runner.run_questions --number 2"
+    command = "uv run --no-sync python -m runner.run_questions --number 2 --no-judge"
 
     # The command is fixed in this file, never taken from input.
     finished = subprocess.run(  # noqa: S603

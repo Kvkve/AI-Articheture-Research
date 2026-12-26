@@ -8,6 +8,9 @@ dependencies = [
     "backend",
     # A new release comes about every four days, so the version is pinned.
     "inspect-ai==0.3.298",
+    # Inspect needs it to ask a judge of this provider, and does not install it.
+    # Pinned next to Inspect, so that a judge gets the same requests every time.
+    "anthropic==2.25.0",
 ]
 
 [tool.uv.sources]
