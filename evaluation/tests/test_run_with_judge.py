@@ -87,8 +87,7 @@ def test_the_command_scores_with_the_judge_of_the_settings(
         "judge_max_connections": settings.judge_max_connections,
     }
 
-    # Every request was sent again for the second run of the same question, so
-    # no reply came from a cache.
+    # Two questions, two runs of each, and two requests for each run.
     assert len(judge.requests) == 8
     for request in judge.requests:
         assert request.headers["authorization"] == f"Bearer {judge_key}"
@@ -100,6 +99,22 @@ def test_the_command_scores_with_the_judge_of_the_settings(
 
     assert judge_key not in log.model_dump_json()
     assert judge_key not in printed.out + printed.err
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+def test_no_reply_of_the_judge_is_used_again(
+    judge: JudgeStandIn, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Two starts of the command, because the cache of Inspect keeps the replies
+    # for the runs of a question within one start apart.
+    monkeypatch.setenv("INSPECT_CACHE_DIR", str(tmp_path / "cache"))
+
+    assert main(["--ids", "qst_0011"]) == 0
+    first_requests = [request.body for request in judge.requests]
+    assert main(["--ids", "qst_0011"]) == 0
+
+    assert len(first_requests) == 2
+    assert [request.body for request in judge.requests] == first_requests * 2
 
 
 @pytest.mark.usefixtures("model_key", "judge_key")

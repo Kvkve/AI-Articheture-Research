@@ -57,10 +57,6 @@ LOGGED_JUDGE_SETTINGS = {
     "judge_max_connections",
 }
 
-# The package of the provider reads these two. The first would be sent in the
-# place of the key of the judge, and the second can change any header.
-VARIABLES_THAT_CHANGE_THE_JUDGE = ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS")
-
 # python-dateutil is the one package that has another version here than in the
 # product. See scripts/compare_lock_files.py.
 LOGGED_PACKAGES = ("microsoft-copilot-sdk", "python-dateutil", "anthropic")
@@ -255,7 +251,9 @@ def print_figures(log: EvalLog) -> None:
     # runs were put together nor the number of answers with no score, which
     # Inspect leaves out of its figures. With repeated runs, it counts a question
     # as one with no score only when none of its runs has one. A question with an
-    # error is in neither number: Inspect prints a warning for those.
+    # error counts only for the scores that were done before the error, so the two
+    # numbers of a score can be fewer than the questions. Inspect prints a warning
+    # with the number of errors.
     for score in log.results.scores if log.results else []:
         way = f", {score.reducer}" if score.reducer else ""
         [all_questions] = [
@@ -320,8 +318,6 @@ def main(arguments: list[str]) -> int:
     # values win over those set here. The second variable switches that off.
     os.environ["INSPECT_TRACEBACK_LOCALS"] = "0"
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"
-    for name in VARIABLES_THAT_CHANGE_THE_JUDGE:
-        os.environ.pop(name, None)
     evaluation_settings = EvaluationSettings()
     choice = Choice(values.number, values.ids, values.question_types)
     try:

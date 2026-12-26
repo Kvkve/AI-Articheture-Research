@@ -49,19 +49,6 @@ class JudgeStandIn:
     def requests(self) -> list[RecordedRequest]:
         return [recorded(request) for request, _ in self._server.log]
 
-    def fail_and_repeat_the_key(self, status: int) -> None:
-        # Every request from now on gets this answer, as from a careless
-        # provider.
-        def error(request: Request) -> Response:
-            message = f"The key was {request.headers.get('Authorization')}."
-            body = {"type": "error", "error": {"type": "api_error", "message": message}}
-            return Response(json.dumps(body), status, content_type="application/json")
-
-        self._server.clear_all_handlers()
-        self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
-            error
-        )
-
 
 @contextmanager
 def running_judge() -> Iterator[JudgeStandIn]:

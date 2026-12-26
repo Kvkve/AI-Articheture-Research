@@ -25,12 +25,17 @@ from inspect_ai.util import collect
 PROMPTS_FOLDER = Path(__file__).resolve().parent.parent / "judge_prompts"
 
 # The prompt for correctness asks for a JSON object. Only its field "aligned"
-# counts, so a yes or a no inside the reason does not.
+# counts, so a yes or a no inside the reason does not. The dataset parses the
+# JSON, takes a "yes" anywhere in that field, asks up to three times, and counts
+# a failure as wrong. Here the field must be exactly "yes" or "no", the first one
+# counts when it is there twice, and anything else gives no verdict.
 CORRECTNESS_VERDICT = r'(?is)"aligned"\s*:\s*"(yes|no)"'
 
 # The rule of the dataset: a "yes" anywhere in the first line is a yes, also
 # next to a "no". There, everything else is a no. Here, a first line with
-# neither word matches nothing, so that such a reply can be seen.
+# neither word matches nothing, so that such a reply can be seen. And here only
+# a line feed ends the first line. The dataset ends it also at rarer marks, such
+# as a carriage return alone, so "no\ryes" is a no there and a yes here.
 FACT_VERDICT = r"(?i)\A\s*(?:.*?\b(?=yes\b)|(?!.*\byes\b).*?\b(?=no\b))(yes|no)"
 
 # The two shares of completeness: a fact with no verdict counted as wrong, which
@@ -146,5 +151,6 @@ def repeats(number: int) -> Epochs:
         # The three figures would be one and the same.
         return Epochs(1)
     # The average, "right at least once" and "right every time". A run with no
-    # score counts as not right in the last two.
+    # score counts as not right in the last two, when another run of the question
+    # has a score. With no score in any run, the question is in none of the three.
     return Epochs(number, [mean_score(), at_least(1), at_least(number)])

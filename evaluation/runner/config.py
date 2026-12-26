@@ -62,9 +62,12 @@ class EvaluationSettings(BaseSettings):
     # times inside each of these tries.
     judge_max_retries: int = Field(default=3, ge=0)
 
-    # The longest time for one try, in whole seconds. With the retries above, a
-    # request stays below the time that Inspect gives the scoring of a question:
-    # half of question_time_limit_seconds.
+    # The longest time for one try of one request, in whole seconds. It does not
+    # bound the scoring of a question. For that, Inspect gives half of
+    # question_time_limit_seconds to all scorers together: first the request for
+    # correctness, and then one for each fact, which wait for each other when
+    # there are more facts than connections. So when the provider hangs, the
+    # tries can use up that time, and the question then ends with an error.
     judge_try_time_limit_seconds: int = Field(default=180, gt=0)
 
     # How many requests to the judge may be open at once.
