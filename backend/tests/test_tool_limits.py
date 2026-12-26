@@ -20,6 +20,7 @@ from app.agent import (
     RESULT_CUT_TEXT,
     TOOL_CALL_REFUSED_TEXT,
     Agent,
+    AnswerPiece,
     ReportedToolCall,
     TooManyTurnsError,
 )
@@ -137,7 +138,11 @@ def test_a_call_in_an_attempt_that_was_given_up_does_not_count(
             answer = await agent.begin_answer(conversation_id, "Which word?")
             return [(piece.kind, piece.text) async for piece in answer]
 
-    assert asyncio.run(steps()) == [("attempt_given_up", ""), ("text", "Maple.")]
+    assert asyncio.run(steps()) == [
+        ("attempt_given_up", ""),
+        ("further_model_call", ""),
+        ("text", "Maple."),
+    ]
     assert note.calls == [NoteArguments(name="trees")]
     assert results_of_the_last_request(stand_in) == ["The note trees says: maple."]
 
@@ -155,6 +160,11 @@ def test_an_answer_that_goes_on_asking_is_ended(
         async with started_agent([note.tool]) as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Which word?")
+            # Reads past the pieces that announce the calls after the first.
+            for _ in range(3):
+                assert await anext(answer) == AnswerPiece(
+                    kind="further_model_call", text=""
+                )
             with pytest.raises(TooManyTurnsError):
                 await anext(answer)
             assert len(stand_in.message_requests()) == 4
@@ -207,7 +217,11 @@ def test_the_user_gets_a_text_of_its_own_when_the_answer_is_ended(
     ended = send_to_api(client_with_a_tool, token, conversation_id, "Which word?")
     after_it = send_to_api(client_with_a_tool, token, conversation_id, "Go on.")
 
-    assert ended == [{"type": "error", "message": TOO_MANY_TURNS_TEXT}]
+    assert ended == [
+        {"type": "start-step"},
+        {"type": "start-step"},
+        {"type": "error", "message": TOO_MANY_TURNS_TEXT},
+    ]
     assert TOO_MANY_TURNS_TEXT != ANSWER_FAILED_TEXT
     assert after_it == [text("A new answer."), END]
 
@@ -231,6 +245,11 @@ def test_a_new_limit_holds_for_a_conversation_that_exists(
     async def second_run(conversation_id: str) -> None:
         async with started_agent([note.tool]) as agent:
             answer = await agent.begin_answer(conversation_id, "Which word?")
+            # Reads past the pieces that announce the calls after the first.
+            for _ in range(new_limit + 1):
+                assert await anext(answer) == AnswerPiece(
+                    kind="further_model_call", text=""
+                )
             with pytest.raises(TooManyTurnsError):
                 await anext(answer)
 

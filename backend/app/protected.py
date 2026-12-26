@@ -218,8 +218,8 @@ class NewMessage(BaseModel):
 class StreamReasoning(BaseModel):
     """One piece of the summary of the model's reasoning. The pieces come in
     order, each as soon as the model has written it. Joined in order, they
-    give the summary; after a "reset-step" message, only the pieces that
-    follow it count. Many answers have no reasoning, and then no message of
+    give the summary; the pieces that a "reset-step" message makes void do
+    not count. Many answers have no reasoning, and then no message of
     this kind comes. With the models seen so far, every piece comes before
     the first "text" message, but this order is not promised: a reader must
     take a "reasoning" message at any place before the end. No message marks
@@ -235,20 +235,29 @@ class StreamReasoning(BaseModel):
 class StreamText(BaseModel):
     """One piece of the answer's text. The pieces come in order, each as soon
     as the model has written it. Joined in order, they give the answer's
-    text; after a "reset-step" message, only the pieces that follow it
-    count."""
+    text; the pieces that a "reset-step" message makes void do not count."""
 
     type: Literal["text"] = Field(description='Always "text".')
     text: str = Field(description="The piece of text. It may hold line breaks.")
 
 
+class StreamStartStep(BaseModel):
+    """A further call of the model begins, in the same answer. It comes before
+    the second call of the model and before each later one, ahead of every
+    piece of that call. The first call has none, so an answer with one call of
+    the model has no message of this kind. A reader remembers this place for a
+    "reset-step" message, and shows nothing for it."""
+
+    type: Literal["start-step"] = Field(description='Always "start-step".')
+
+
 class StreamResetStep(BaseModel):
-    """The attempt that gave the pieces so far was given up, and the model is
-    asked again. A reader drops the text and the reasoning that came since the
+    """An attempt at a call of the model was given up, and the same call is
+    made again. A reader drops the text and the reasoning that came since the
     last "start-step" message, and with no such message all that the answer
-    has shown. This backend sends no "start-step" message. The pieces that
-    follow give the new attempt from its beginning. This message can come more
-    than once, and also when the attempt had given nothing."""
+    has shown. The pieces that follow give the new attempt from its beginning,
+    with no "start-step" message of its own. This message can come more than
+    once, and also when the attempt had given nothing."""
 
     type: Literal["reset-step"] = Field(description='Always "reset-step".')
 
@@ -261,9 +270,9 @@ class StreamEnd(BaseModel):
 
 class StreamError(BaseModel):
     """The answer could not be completed. It is the last message of the
-    stream. The pieces before it are at most a part of the answer; after a
-    "reset-step" message, only the pieces that follow it count, and there may
-    be none."""
+    stream. The pieces before it are at most a part of the answer. Those that
+    a "reset-step" message makes void do not count, and there may be none
+    left."""
 
     type: Literal["error"] = Field(description='Always "error".')
     message: str = Field(
@@ -274,7 +283,12 @@ class StreamError(BaseModel):
 
 
 StreamMessage = Annotated[
-    StreamReasoning | StreamText | StreamResetStep | StreamEnd | StreamError,
+    StreamReasoning
+    | StreamText
+    | StreamStartStep
+    | StreamResetStep
+    | StreamEnd
+    | StreamError,
     Field(discriminator="type"),
 ]
 
@@ -299,8 +313,8 @@ its status code, and never a stream:
 
 The stream. Each message is one line that begins with "data:" and holds one
 JSON object, followed by an empty line. The field "type" of the object gives
-the kind of message: "reasoning", "text", "reset-step", "end" or "error". The
-"event:" line of Server-Sent Events is not used.
+the kind of message: "reasoning", "text", "start-step", "reset-step", "end" or
+"error". The "event:" line of Server-Sent Events is not used.
 
 A "reasoning" message holds a piece of the summary of the model's reasoning.
 Many answers have none. With the models seen so far the reasoning comes
@@ -308,15 +322,25 @@ before the text, but a reader must take a "reasoning" message at any place
 before the end. No message marks the end of the reasoning. A reader that does
 not show reasoning skips these messages.
 
-A "reset-step" message says that the attempt that gave the pieces so far was
-given up, for example because the stream of the model provider broke off, and
-that the model is asked again. A reader drops the text and the reasoning that came
-since the last "start-step" message, and with no such message all that the
-answer has shown. This backend sends no "start-step" message. The pieces that
-follow give the new attempt from its beginning. A reader that does not know
-this kind skips it, and then shows the attempts one behind the other. The
-name and the meaning follow the part "reset-step" of the UI message stream of
-the AI SDK (https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol).
+A "start-step" message says that a further call of the model begins in the same
+answer, after the model has asked for a tool. It comes before the second call
+of the model and before each later one, ahead of every piece of that call. It
+does not come before the first call, so an answer with one call of the model
+has no "start-step" message. A reader remembers the place, for the next kind of
+message, and shows nothing for it.
+
+A "reset-step" message says that an attempt at a call of the model was given
+up, for example because the stream of the model provider broke off, and that
+the same call is made again. A reader drops the text and the reasoning that
+came since the last "start-step" message, and with no such message all that the
+answer has shown. The pieces that follow give the new attempt from its
+beginning, with no "start-step" message of its own. A reader that does not know
+this kind skips it, and then shows the attempts one behind the other.
+
+The names of these two kinds and the rule for a reader follow the parts
+"start-step" and "reset-step" of the UI message stream of the AI SDK
+(https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol). There every step has a
+"start-step", the first one too.
 
 A stream ends with exactly one "end" message or one "error" message, and no
 message follows it. No "end" follows an "error". A stream that closes with
@@ -416,7 +440,7 @@ async def begin_sending(
     description=SEND_MESSAGE_DESCRIPTION,
     response_class=EventSourceResponse,
     response_description=(
-        "The stream of the answer. Each message is one of five kinds, told "
+        "The stream of the answer. Each message is one of six kinds, told "
         'apart by the field "type".'
     ),
     responses={
@@ -474,6 +498,8 @@ async def send_message(
                 yield StreamReasoning(type="reasoning", text=piece.text)
             elif piece.kind == "text":
                 yield StreamText(type="text", text=piece.text)
+            elif piece.kind == "further_model_call":
+                yield StreamStartStep(type="start-step")
             elif piece.kind == "attempt_given_up":
                 yield StreamResetStep(type="reset-step")
             else:

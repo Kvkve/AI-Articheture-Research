@@ -167,13 +167,18 @@ class AnswerPiece:
     "reasoning" is a piece of the summary of the model's reasoning, and
     "text" is a piece of the answer's text. Many answers have no reasoning.
 
-    "attempt_given_up" says that the runtime gave up this attempt and asks the
-    model again, for example because the stream of the model provider broke
-    off. Every piece before it is void, and the pieces after it give the
-    answer from its beginning. Its text is empty.
+    "further_model_call" says that the model is called once more for the same
+    answer, after it asked for a tool. It comes before any piece of that call.
+    The first call of an answer has none. Its text is empty.
+
+    "attempt_given_up" says that the runtime gave up this attempt and makes
+    the same call of the model again, for example because the stream of the
+    model provider broke off. Every piece after the last "further_model_call"
+    is void, or every piece of the answer when none came. The pieces that
+    follow give that call from its beginning. Its text is empty.
     """
 
-    kind: Literal["reasoning", "text", "attempt_given_up"]
+    kind: Literal["reasoning", "text", "further_model_call", "attempt_given_up"]
     text: str
 
 
@@ -449,6 +454,7 @@ class Agent:
         events: asyncio.Queue[SessionEvent | None] = asyncio.Queue()
         sent = False
         finished = False
+        first_call_began = False
         self._open_answers.add(events)
         try:
             session = await self._resume(client, conversation_id)
@@ -477,6 +483,12 @@ class Agent:
                 elif event.type is SessionEventType.ASSISTANT_MESSAGE_DELTA:
                     message = cast(AssistantMessageDeltaData, event.data)
                     yield AnswerPiece(kind="text", text=message.delta_content)
+                elif event.type is SessionEventType.ASSISTANT_TURN_START:
+                    # Comes one time for each call of the model, and not again
+                    # when the runtime tries that call again.
+                    if first_call_began:
+                        yield AnswerPiece(kind="further_model_call", text="")
+                    first_call_began = True
                 elif event.type is SessionEventType.ASSISTANT_TURN_RETRY:
                     yield AnswerPiece(kind="attempt_given_up", text="")
                 elif event.type is SessionEventType.SESSION_ERROR:
@@ -764,9 +776,10 @@ class Answer:
     """Step two of sending a message: the pieces of the answer.
 
     Each piece says whether it belongs to the summary of the model's
-    reasoning or to the answer's text, or that the pieces before it are void.
-    With the models seen so far, the reasoning comes first, but a reader must
-    not count on that.
+    reasoning or to the answer's text, or that a further call of the model
+    begins, or that the pieces of the last call are void. With the models seen
+    so far, the reasoning of a call comes first, but a reader must not count
+    on that.
 
     Read it with "async for". It ends when the answer ends. Stopping early,
     by aclose() or by cancelling the task that reads it, stops the model and

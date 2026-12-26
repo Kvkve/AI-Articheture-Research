@@ -79,6 +79,22 @@ describe('readAnswerStream', () => {
     ])
   })
 
+  it('reads the message that a further call of the model begins', async () => {
+    const messages = await readAll([
+      'data: {"type":"text","text":"Let me look."}\n\n',
+      'data: {"type":"start-step"}\n\n',
+      'data: {"type":"text","text":"Maple."}\n\n',
+      'data: {"type":"end"}\n\n',
+    ])
+
+    expect(messages).toEqual([
+      { type: 'text', text: 'Let me look.' },
+      { type: 'start-step' },
+      { type: 'text', text: 'Maple.' },
+      { type: 'end' },
+    ])
+  })
+
   it('reads a message cut in two chunks', async () => {
     const messages = await readAll(['data: {"type":"te', 'xt","text":"Hello"}\n\n'])
 

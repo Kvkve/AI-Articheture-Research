@@ -206,6 +206,10 @@ def test_the_report_of_a_stopped_answer_holds_what_was_seen(
         async with started_agent([NoteTool().tool]) as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Which word?")
+            # Reads past the piece that announces the second call of the model.
+            assert await anext(answer) == AnswerPiece(
+                kind="further_model_call", text=""
+            )
             assert await anext(answer) == AnswerPiece(kind="text", text="The ")
             await answer.aclose()
             return answer.report
@@ -232,6 +236,10 @@ def test_the_report_of_an_answer_that_failed_holds_what_was_seen(
         async with started_agent([NoteTool().tool]) as agent:
             conversation_id = await agent.start_conversation()
             answer = await agent.begin_answer(conversation_id, "Which word?")
+            # Reads past the piece that announces the second call of the model.
+            assert await anext(answer) == AnswerPiece(
+                kind="further_model_call", text=""
+            )
             with pytest.raises(ModelProviderError):
                 await anext(answer)
             return answer.report

@@ -74,7 +74,12 @@ async def send(agent: Agent, conversation_id: str, text: str) -> str:
     # Returns the text of the whole answer.
     answer = await agent.begin_answer(conversation_id, text)
     pieces = [piece async for piece in answer]
-    assert {piece.kind for piece in pieces} == {"text"}
+    # No model of these tests writes a text before it asks for a tool, so the
+    # pieces that announce the further calls come first.
+    kinds = [piece.kind for piece in pieces]
+    further_calls = answer.report.model_requests - 1
+    assert kinds[:further_calls] == ["further_model_call"] * further_calls
+    assert set(kinds[further_calls:]) == {"text"}
     return "".join(piece.text for piece in pieces)
 
 
