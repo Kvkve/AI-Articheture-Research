@@ -115,6 +115,16 @@ class Settings(BaseSettings):
     # is freed, so a provider that stops answering cannot block it for ever.
     answer_wait_seconds: float = Field(default=120, gt=0)
 
+    # How many tool calls one answer may make. A further call is refused, and
+    # the model is told to answer with what it has. The largest number of
+    # requests to the model in one answer follows from this one.
+    most_tool_calls_per_answer: int = Field(default=10, gt=0)
+
+    # The longest result of a tool that reaches the model, in characters. A
+    # longer one is cut. The SDK stores each result and sends it again with
+    # every later message of the conversation, as it does with a message.
+    longest_tool_result_characters: int = Field(default=20_000, gt=0)
+
     # The longest message a user may send, in characters. The SDK stores each
     # message and sends it again with every later message of the
     # conversation, so one very long message would cost much at every turn.

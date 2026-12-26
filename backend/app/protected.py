@@ -18,8 +18,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
-from app.agent import AgentError, Answer, ModelProviderError
-from app.agent_errors import ANSWER_FAILED_TEXT
+from app.agent import AgentError, Answer, ModelProviderError, TooManyTurnsError
+from app.agent_errors import ANSWER_FAILED_TEXT, TOO_MANY_TURNS_TEXT
 from app.conversations import (
     Conversation,
     create_conversation,
@@ -494,6 +494,13 @@ async def send_message(
             error,
             status_code,
         )
-        yield StreamError(type="error", message=ANSWER_FAILED_TEXT)
+        yield StreamError(
+            type="error",
+            message=(
+                TOO_MANY_TURNS_TEXT
+                if isinstance(error, TooManyTurnsError)
+                else ANSWER_FAILED_TEXT
+            ),
+        )
         return
     yield StreamEnd(type="end")

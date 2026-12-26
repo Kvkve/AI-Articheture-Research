@@ -37,7 +37,9 @@ from copilot import (
 from copilot._jsonrpc import ProcessExitedError
 from copilot.client import (
     SessionEventOptions,
+    SessionExecutionOptions,
     SessionGitHubOptions,
+    SessionHookOptions,
     SessionInferenceOptions,
     SessionPermissionOptions,
     SessionToolOptions,
@@ -46,6 +48,8 @@ from copilot.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
 from copilot.session import (
     NamedProviderConfig,
     PermissionInvocation,
+    PreToolUseHookInput,
+    PreToolUseHookOutput,
     SystemMessageReplaceConfig,
 )
 from copilot.session_events import (
@@ -86,6 +90,28 @@ SDK_ERRORS = (JsonRpcError, ProcessExitedError, RuntimeError)
 # nothing about the cause, which can name inner details.
 TOOL_FAILED_TEXT = "The tool failed. No details are available."
 
+# What the model gets in the place of a result when an answer has used up its
+# tool calls. It asks for an answer, so that the user gets one.
+TOOL_CALL_REFUSED_TEXT = (
+    "The tool did not run: this answer has used up its tool calls. "
+    "Do not call another tool. Answer now with what you have."
+)
+
+# What follows a result that was cut, so that the model does not take it for
+# the whole.
+RESULT_CUT_TEXT = (
+    "\n\n[The result was longer than {limit} characters and was cut here.]"
+)
+
+# How many turns an answer gets on top of its tool calls. A turn is one
+# request to the model. A model that asks for one tool at a time needs a turn
+# for each call, one in which a call is refused, and one for its text.
+TURNS_BEYOND_THE_TOOL_CALLS = 2
+
+# The type of the error with which the runtime ends an answer that has used
+# up its turns. The error has no status code, so only this tells it apart.
+TURNS_USED_UP = "max_tool_turns"
+
 logger = logging.getLogger(__name__)
 
 # The form of the ids this module makes: 32 small hexadecimal characters.
@@ -122,6 +148,14 @@ class ModelProviderError(AgentError):
         self.status_code = status_code
 
 
+class TooManyTurnsError(AgentError):
+    """The model kept asking for tools, so the answer was ended.
+
+    The model provider did not fail. The pieces before this error are what the
+    model wrote between its calls, and not an answer.
+    """
+
+
 class AnswerTimedOutError(AgentError):
     """No event of the answer arrived within the wait setting."""
 
@@ -151,8 +185,9 @@ class ReportedToolCall:
     # As the model sent them, so without the default values of the tool.
     arguments: Any
     # False when the function raised an error, and also when it never ran,
-    # for example because no tool has this name. None when the call had not
-    # ended when the answer did, for example after a stop.
+    # because no tool has this name, or because the answer had used up its
+    # calls. None when the call had not ended when the answer did, for example
+    # after a stop.
     worked: bool | None
 
 
@@ -213,7 +248,13 @@ def check_conversation_id(conversation_id: str) -> None:
         raise InvalidConversationIdError("This is not a valid conversation id.")
 
 
-def _sdk_tool(tool: AgentTool[Any]) -> Tool:
+def _cut_result(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit] + RESULT_CUT_TEXT.format(limit=limit)
+
+
+def _sdk_tool(tool: AgentTool[Any], longest_result: int) -> Tool:
     async def run(arguments: BaseModel, invocation: ToolInvocation) -> ToolResult:
         try:
             text = await tool.function(arguments)
@@ -230,7 +271,13 @@ def _sdk_tool(tool: AgentTool[Any]) -> Tool:
             return ToolResult(
                 text_result_for_llm=TOOL_FAILED_TEXT, result_type="failure"
             )
-        return ToolResult(text_result_for_llm=text)
+        return ToolResult(
+            text_result_for_llm=_cut_result(text, longest_result),
+            # The SDK would write a result over 20,480 bytes into a file and
+            # give the model its first 500 characters. The model has no tool
+            # that opens the file, so the limit of the settings is the only one.
+            skip_large_output_processing=True,
+        )
 
     return define_tool(
         tool.name,
@@ -248,7 +295,9 @@ class Agent:
     ) -> None:
         self._settings = settings
         self._tool_names = [tool.name for tool in tools]
-        self._sdk_tools = [_sdk_tool(tool) for tool in tools]
+        self._sdk_tools = [
+            _sdk_tool(tool, settings.longest_tool_result_characters) for tool in tools
+        ]
         self._client: CopilotClient | None = None
         # Which conversations are answering or being read. A dict in memory
         # fits one backend process only.
@@ -323,6 +372,7 @@ class Agent:
                 permissions=self._permissions(),
                 inference=self._inference(),
                 tools=self._tools(),
+                execution=self._execution(),
                 github=self._github(),
                 events=self._events(),
             )
@@ -430,7 +480,7 @@ class Agent:
                 elif event.type is SessionEventType.ASSISTANT_TURN_RETRY:
                     yield AnswerPiece(kind="attempt_given_up", text="")
                 elif event.type is SessionEventType.SESSION_ERROR:
-                    raise self._provider_error(cast(SessionErrorData, event.data))
+                    raise self._answer_error(cast(SessionErrorData, event.data))
                 elif event.type is SessionEventType.SESSION_IDLE:
                     finished = True
                     return
@@ -541,7 +591,9 @@ class Agent:
         self._check_still_held(client)
         with self._sdk_errors():
             # The provider settings and the key are given again on every
-            # resume, because the runtime does not store the key on disk.
+            # resume, because the runtime does not store the key on disk. The
+            # limit on turns is given again for another reason: the runtime
+            # stores it, and would go on with the one it has stored.
             return await client.resume_session(
                 conversation_id,
                 model=self._settings.model_name,
@@ -549,6 +601,8 @@ class Agent:
                 permissions=self._permissions(),
                 inference=self._inference(),
                 tools=self._tools(),
+                hooks=self._hooks(),
+                execution=self._execution(),
                 github=self._github(),
                 events=self._events(),
             )
@@ -604,7 +658,9 @@ class Agent:
             del self._in_use[conversation_id]
         in_use.freed.set()
 
-    def _provider_error(self, data: SessionErrorData) -> ModelProviderError:
+    def _answer_error(self, data: SessionErrorData) -> AgentError:
+        if data.error_type == TURNS_USED_UP:
+            return TooManyTurnsError(f"The model kept asking for tools: {data.message}")
         return ModelProviderError(
             self._without_key(f"The model provider failed: {data.message}"),
             status_code=data.status_code,
@@ -665,6 +721,34 @@ class Agent:
         for name in self._tool_names:
             allowed.add_custom(name)
         return {"definitions": self._sdk_tools, "available_tools": allowed}
+
+    def _hooks(self) -> SessionHookOptions:
+        # The count begins at 0 each time this runs. Each answer resumes its
+        # conversation once, so the count is that of one answer.
+        calls = 0
+
+        def count_call(
+            call: PreToolUseHookInput, context: dict[str, str]
+        ) -> PreToolUseHookOutput | None:
+            nonlocal calls
+            calls += 1
+            if calls > self._settings.most_tool_calls_per_answer:
+                return {
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": TOOL_CALL_REFUSED_TEXT,
+                }
+            # Not "allow", which would let the call go past the handler for
+            # permission requests.
+            return None
+
+        return {"handlers": {"on_pre_tool_use": count_call}}
+
+    def _execution(self) -> SessionExecutionOptions:
+        # The last stop, for a model that goes on asking after each refusal.
+        return {
+            "max_tool_turns": self._settings.most_tool_calls_per_answer
+            + TURNS_BEYOND_THE_TOOL_CALLS
+        }
 
     def _github(self) -> SessionGitHubOptions:
         # Switches off GitHub's own model service, so only the project's

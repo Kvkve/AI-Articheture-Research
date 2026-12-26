@@ -68,6 +68,8 @@ def fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "POC_MODEL_PROVIDER_ADDRESS",
         "POC_SYSTEM_PROMPT",
         "POC_ANSWER_WAIT_SECONDS",
+        "POC_MOST_TOOL_CALLS_PER_ANSWER",
+        "POC_LONGEST_TOOL_RESULT_CHARACTERS",
         "POC_LONGEST_MESSAGE_CHARACTERS",
         "POC_TITLE_CHARACTERS",
         "POC_BUILT_PAGE_FOLDER",

@@ -154,9 +154,10 @@ class Plan:
     # The pieces of reasoning to send, in order, in a thinking block before
     # the text block, as the provider does. Empty means no thinking block.
     reasoning: list[str] = field(default_factory=list)
-    # When set, the answer asks for this tool, after the pieces of text. Its
-    # arguments go out in two pieces, which count after the pieces of text.
-    tool_call: ToolCall | None = None
+    # The tools that the answer asks for, after the pieces of text. The
+    # arguments of each go out in two pieces, which count after the pieces of
+    # text. Empty means a plain answer.
+    tool_calls: list[ToolCall] = field(default_factory=list)
     # The counts of tokens that the answer reports. When None, the answer
     # reports a fixed count of input tokens and its pieces as output tokens.
     usage: Usage | None = None
@@ -187,6 +188,11 @@ class Plan:
     # Counts the pieces of reasoning, of text and of the arguments of a tool
     # call, as hold_after does.
     pieces_sent: int = 0
+
+    @property
+    def tool_call(self) -> ToolCall | None:
+        # For the many plans that ask for one tool.
+        return self.tool_calls[0] if self.tool_calls else None
 
     def let_go(self) -> None:
         self._go_on.set()
@@ -320,8 +326,20 @@ class ModelStandIn:
         return self._add(
             Plan(
                 pieces=[] if text is None else [text],
-                tool_call=self._new_tool_call(name, arguments),
+                tool_calls=[self._new_tool_call(name, arguments)],
                 usage=usage,
+            )
+        )
+
+    def ask_for_tools(self, *calls: tuple[str, dict[str, Any]]) -> Plan:
+        # Asks for several tools in one answer. Each call is a name and its
+        # arguments.
+        return self._add(
+            Plan(
+                tool_calls=[
+                    self._new_tool_call(name, arguments, number)
+                    for number, (name, arguments) in enumerate(calls, start=1)
+                ]
             )
         )
 
@@ -339,7 +357,7 @@ class ModelStandIn:
         return self._add(
             Plan(
                 pieces=pieces,
-                tool_call=self._new_tool_call(name, arguments),
+                tool_calls=[self._new_tool_call(name, arguments)],
                 hold_after=break_after if hold_before_break else None,
                 break_after=break_after,
             )
@@ -354,9 +372,14 @@ class ModelStandIn:
     def message_requests(self) -> list[RecordedRequest]:
         return [r for r in self.requests if r.path.endswith("/messages")]
 
-    def _new_tool_call(self, name: str, arguments: dict[str, Any]) -> ToolCall:
+    def _new_tool_call(
+        self, name: str, arguments: dict[str, Any], number_in_the_answer: int = 1
+    ) -> ToolCall:
         # Each call has an id of its own, as with the real provider.
-        return ToolCall(f"toolu_stand_in_{len(self._plans) + 1}", name, arguments)
+        call_id = f"toolu_stand_in_{len(self._plans) + 1}"
+        if number_in_the_answer > 1:
+            call_id += f"_{number_in_the_answer}"
+        return ToolCall(call_id, name, arguments)
 
     def _add(self, plan: Plan) -> Plan:
         self._plans.append(plan)
@@ -454,15 +477,15 @@ def answer_events(
             return
         next_index += 1
     # An answer that is only a request for a tool has no text block.
-    if plan.pieces or plan.tool_call is None:
+    if plan.pieces or not plan.tool_calls:
         if not (yield from text_block(plan, connection, next_index)):
             return
         next_index += 1
-    if plan.tool_call is not None and not (
-        yield from tool_use_block(plan, plan.tool_call, connection, next_index)
-    ):
-        return
-    stop_reason = "end_turn" if plan.tool_call is None else "tool_use"
+    for tool_call in plan.tool_calls:
+        if not (yield from tool_use_block(plan, tool_call, connection, next_index)):
+            return
+        next_index += 1
+    stop_reason = "tool_use" if plan.tool_calls else "end_turn"
     if plan.usage is None:
         usage_at_the_end: dict[str, Any] = {"output_tokens": plan.pieces_sent}
     else:

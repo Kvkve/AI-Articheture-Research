@@ -61,6 +61,41 @@ def test_a_planned_tool_call_has_the_events_of_the_provider(
     assert ask(stand_in) == "Then this."
 
 
+def test_one_planned_answer_can_ask_for_several_tools(
+    stand_in: ModelStandIn,
+) -> None:
+    plan = stand_in.ask_for_tools(
+        ("read_note", {"name": "trees"}), ("read_plan", {"name": "birds"})
+    )
+    with open_answer(stand_in) as answer:
+        answer.raise_for_status()
+        events = list(httpx2.EventSource(answer))
+
+    one_call = [
+        "content_block_start",
+        "content_block_delta",
+        "content_block_delta",
+        "content_block_stop",
+    ]
+    assert [event.event for event in events] == [
+        "message_start",
+        *one_call,
+        *one_call,
+        "message_delta",
+        "message_stop",
+    ]
+    first_start, second_start = json.loads(events[1].data), json.loads(events[5].data)
+    assert (first_start["index"], second_start["index"]) == (0, 1)
+    blocks = [first_start["content_block"], second_start["content_block"]]
+    assert [block["name"] for block in blocks] == ["read_note", "read_plan"]
+    assert [block["id"] for block in blocks] == [
+        call.call_id for call in plan.tool_calls
+    ]
+    assert blocks[0]["id"] != blocks[1]["id"]
+    second_arguments = tool_input_piece(events[6]) + tool_input_piece(events[7])
+    assert json.loads(second_arguments) == {"name": "birds"}
+
+
 def test_a_planned_tool_call_can_break_off_in_the_middle(
     stand_in: ModelStandIn,
 ) -> None:
