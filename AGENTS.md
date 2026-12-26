@@ -45,7 +45,7 @@ Design decisions, milestone plans, changes to this file and to `CLAUDE.md`, and 
 - `main` holds approved work. Do not push to `main` directly.
 - Do each piece of work on its own branch. When it is ready, open a pull request to `main`.
 - A pull request is merged only when the owner agrees. The owner merges it, or tells the main agent in the conversation to merge it.
-- One agreement covers one pull request.
+- One agreement covers one pull request. The owner may say that pull requests are merged without a question for a time, and under which conditions. `docs/status.md` records those words, what they cover and when they end.
 - Before asking the owner to agree, the main agent says in Chinese what the pull request changes.
 - The main agent does not merge while an automatic check fails.
 
@@ -89,11 +89,11 @@ Files in this repository are in English. Two kinds are in Chinese: the owner's l
 
 Check commands:
 
-- `./scripts/setup.sh` installs the dependencies of the backend and the frontend from their lock files, and the browser that the browser test needs.
-- `./scripts/check.sh` runs every check and stops at the first failure. It checks the document map and the paths in `docs/architecture.md`, then the Python code in `backend/` and `scripts/` (ruff, mypy, pytest), then the code in `frontend/` (ESLint, the TypeScript compiler, Vitest), then one test that runs the whole product in a browser.
+- `./scripts/setup.sh` installs the dependencies of the backend, the frontend and the evaluation from their lock files, and the browser that the browser test needs.
+- `./scripts/check.sh` runs every check and stops at the first failure. It checks the document map and the paths in `docs/architecture.md`, then the Python code in `backend/` and `scripts/` (ruff, mypy, pytest), then `evaluation/` (its lock file, the same package versions as in the backend, ruff, mypy, pytest), then the code in `frontend/` (ESLint, the TypeScript compiler, Vitest), then one test that runs the whole product in a browser.
 - The same command runs on every pull request, and before the main agent ends a turn in Claude Code.
 
-The rules for each language are in the tool settings: `backend/pyproject.toml` for Python, and `frontend/eslint.config.js` with the `tsconfig` files for TypeScript.
+The rules for each language are in the tool settings: `backend/pyproject.toml` and `evaluation/pyproject.toml` for Python, and `frontend/eslint.config.js` with the `tsconfig` files for TypeScript.
 
 ## Definition of done
 
