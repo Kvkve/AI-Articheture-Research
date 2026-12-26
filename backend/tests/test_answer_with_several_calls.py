@@ -129,7 +129,7 @@ def test_three_calls_give_two_start_steps(
 
 
 @pytest.mark.parametrize("tried_again", [False, True], ids=["at once", "tried again"])
-def test_an_answer_with_no_tool_call_has_no_start_step(
+def test_an_answer_with_one_call_of_the_model_has_no_start_step(
     stand_in: ModelStandIn,
     stream_of_one_answer: Callable[[], list[dict[str, Any]]],
     tried_again: bool,
