@@ -14,7 +14,7 @@ Written 2026-12-26. All links were read on 2026-12-26. The runs of this note use
 2. A repeated key of the judge reaches the log of Inspect and its trace file after 400, 401 and 500, and the screen after 400 and 401.
 3. No setting that I found stops either one. The hooks that work are `CopilotRequestHandler` of the SDK and `middleware` of the package `anthropic`. Both need a few lines of our own, and neither sees a key in a changed form. For the product on Azure there is also a way with no long-lived key at all: tokens that live for an hour. It was read, not run.
 4. The documentation of the Anthropic API shows no error that repeats a key. It does not promise that none does.
-5. The owner chose for step 5: keys that expire, and the middleware for the judge. For the product on Azure the owner has not chosen yet.
+5. The owner chose for step 5: keys that expire, and the middleware for the judge. For the product on Azure the owner chose a trial of short-lived tokens, after task 5.
 
 ## Where the key goes today
 
@@ -142,9 +142,11 @@ None was installed. The facts are from the data of PyPI and the pages of the pro
 
 The middleware is built, in `evaluation/runner/judge.py`. It is longer than the 12 lines that were named, because it keeps the headers of the reply and carries its types.
 
-**For the product on Azure the owner has not chosen yet.** Nothing is built for it. Until then, a model key that a provider repeats would lie in `events.jsonl` on the file share until somebody finds it.
+**For the product on Azure**, on the same day and also in the dialog. The owner first asked two questions back, "没有解决办法吗" and "短期令牌？每次都要我去创建新的吗". The main agent answered each. Then the owner chose "同意，任务 5 之后试验 (Recommended)": a trial of the token way after task 5. It is task 10 of the second milestone in `docs/tasks.md`. The owner does the setup once, and each command for Azure is asked about before it is run. If the trial fails, the request handler is used.
 
-## Proposal for the product on Azure
+Nothing is built for it yet. Until then, a model key that a provider repeats would lie in `events.jsonl` on the file share until somebody finds it.
+
+## The proposal for the product on Azure, before the owner chose
 
 1. The choice for a key that lives long is between two ways in code. **The token way removes the cause:** there is no long-lived key that could leak, in any form or place. **The request handler hides one symptom:** the whole key in the session file.
 2. I would try the token way first. It needs a trial with the provider and Azure, because nobody has seen the runtime take such a token.
