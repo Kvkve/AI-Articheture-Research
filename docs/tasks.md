@@ -2137,7 +2137,13 @@ The tasks:
         - The row in `docs/sources.md`: holds, since this record.
       - The choice of this tool ended an exception, by which three kinds of installs of the checks stay unread. The owner agreed on 2026-12-26 to a new end, "同意，并入任务 9 (Recommended)": task 9 below makes the three reads, and the exception lasts until it is done.
       - Not done: the scan of the whole environment of `evaluation/`, which was stopped after 291 seconds, and one scan of all tools that are installed already. Not tried: the tool on Linux, and `fontTools`.
-      - The second read: the main agent writes it here.
+      - The second read, at the commit `782ad89` of pull request #61, on 2026-12-26. It was the second and last read of the note, and the first of this record and of the change of the rule.
+        - `reviewer`: ready to merge, once the line for this read is filled. The five points of its first read are mended in the note, and rightly. `AGENTS.md` has the two sub-points that the owner saw, and nothing else changed there. The owner's later choices are told with their date and no wider than given; for the first three parts it could not check the words of the option, because the log of the main agent does not have them. It gave three points, and all are done.
+          - The line for the second read was empty: this is it.
+          - `docs/status.md` told the next session to install the tool again with the commands of the note. That would not give the same tool: the wheels and the list with their hashes would be gone, and only the tool itself is pinned by its version, so other packages could come in newer versions, which the owner's yes does not cover. The file now says to copy the folders of the trial before the session is archived.
+          - The row on the rule in `docs/sources.md` spoke of five points under "Cite sources". There are six.
+        - The check for hand-made parts found none. What it had asked in its first read is done. The plan of step 3 uses the ready-made ways. The search by words can stay a plain `grep`; if it grows into a script with rules, it needs a check first. It found one fault, in the same row of `docs/sources.md`: next to the number of the points, the row named four places in which the rule is looser than the policy of OpenStack, and the change of the rule adds a fifth. The row names it now, and says that no policy was compared again for it.
+        - Not checked by either: the page of OpenStack, again; and the ready-made tools next to ScanCode, of which none was run in this read.
     - Step 3: a second scoring of a kept log, the two judges, and the checks that stand in for a person. Accepted when:
       - Before `nltk`, `pandas`, `pyarrow` and what they bring are installed, their licenses are read in this order, by the trial of "Before step 3" and its note:
         - The wheels are fetched and unpacked, and not installed.
