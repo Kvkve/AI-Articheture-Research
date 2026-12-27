@@ -34,6 +34,11 @@ conclusion. "Unverified" marks what I did not see myself.
    wheel names: curl, bzip2, libxml2, the AWS and Azure libraries and more.
    The wheel names no license for them. They are for the next report.
 7. No wheel holds a list of parts (an SBOM), a font or a picture file.
+8. `nltk` holds about 40 pieces of code or text that name a source outside the
+   package, with no terms for that source. Most of them load when the project
+   imports `nltk.metrics.agreement`. The first form of this note missed about
+   half of them. None adds a question for the owner. They are under (c), for
+   the next report.
 
 ## The list for the owner
 
@@ -146,47 +151,133 @@ In `pyarrow`, in readable files:
 - Four small `.parquet` test files. Their words ("carat", "Ideal") look like a
   known table on diamonds (mine). No origin is named.
 
-In `nltk`:
+In `nltk`. For each part, **no file of the wheel names the terms of the
+source**. Most of the files carry the notice of `nltk` itself, which points to
+Apache-2.0. "Loaded" means that the import of `nltk.metrics.agreement` reaches
+the file, by a reading of the import lines from `nltk/__init__.py` on. Nothing
+was run.
 
-- `misc/chomsky.py`: phrases "taken from actual books and articles written by
-  Noam Chomsky", from a recipe of ActiveState. `import nltk` loads it.
-- `langnames.py`: the table of language codes ISO 639-3, "(C)" SIL, with no
-  terms.
-- `app/nemo_app.py`: a recipe of ActiveState with four pictures as text.
-- `draw/table.py`: based on a recipe of ActiveState.
-- `corpus/reader/framenet.py`: excerpts of a book on FrameNet (lines 2066 and
-  2208), a class from Stack Overflow (808), one from a GitHub gist (938).
-- `tokenize/casual.py`: a pattern for web addresses from a gist (line 86).
-- Ports or adapted code with a named source and no license of that source:
-  `tokenize/toktok.py`, `tokenize/nist.py`, `tokenize/treebank.py`,
-  `tree/prettyprinter.py` and `treeprettyprinter.py` (disco-dop),
-  `stem/lancaster.py` (Whoosh), `stem/rslp.py`, `metrics/aline.py`,
-  `chat/util.py` (Eliza), `util.py`, line 848 (docutils), `misc/sort.py` (a
-  book). Most also carry the notice of `nltk`, which is Apache-2.0.
-- Short pieces of outside collections as examples in `.doctest` files and
-  help texts.
+| File and line | Source that is named | Loaded? |
+|---|---|---|
+| `tokenize/util.py:107`, `:170` | the tokenizer of Moses: ranges of characters, and a port of a check | yes |
+| `translate/nist_score.py:108` | a script of Moses: how a value is computed | yes |
+| `tokenize/nist.py:1-14` | `mteval-v14.pl` of NIST, also in Moses, and a port in `nmtpy` | no |
+| `stem/snowball.py:19`, `:307` | the Snowball stemmers of Martin Porter; the Arabic one is in the repository `snowballstem/snowball` | yes |
+| `stem/porter.py:15-17`, `:72` | the page of Martin Porter, and "other modified implementations found on the web" | yes |
+| `stem/lancaster.py:333` | Whoosh, one function | yes |
+| `stem/rslp.py:8-13` | a paper, and C code of a Brazilian university | yes |
+| `translate/gale_church.py:11`, `:148` | the aligner of Gale and Church, from a paper and its C code | yes |
+| `translate/ibm3.py:212` | GIZA++, three start values | yes |
+| `corpus/reader/wordnet.py:2109` | `pywordnet` of Oliver Steele | yes |
+| `corpus/reader/framenet.py:808`, `:938` | Stack Overflow; a GitHub gist | yes |
+| `corpus/reader/framenet.py:2066`, `:2208` | excerpts of a book on FrameNet | yes |
+| `corpus/reader/rte.py:18` | one example of the RTE3 texts | yes |
+| `tokenize/destructive.py:22`, `:131` | the tokenizer of Robert MacIntyre: a list of contractions | yes |
+| `tokenize/treebank.py:5`, `:16`, `:98` | the same source: `tokenizer.sed` of the Penn Treebank | yes |
+| `tokenize/toktok.py:1`, `:31` | `tok-tok.pl` of Jon Dehdari | yes |
+| `tokenize/casual.py:85-86` | a pattern of John Gruber, from a GitHub gist | yes |
+| `tokenize/casual.py:263` | "See" `html.py` of `w3lib` (Scrapy), at a function on HTML signs | yes |
+| `tokenize/texttiling.py:518` | "Pasted from the SciPy cookbook": a function | yes |
+| `tokenize/punkt.py:4-5`, `:1070` | "the original code" of Kiss and Strunk | yes |
+| `tag/brill.py:92` | 37 templates of the `fntbl` distribution | yes |
+| `ccg/lexicon.py:377` | a small grammar of `openccg` | yes |
+| `metrics/aline.py:11-15` | ALINE, "Copyright 2002 by Grzegorz Kondrak" | yes |
+| `tree/prettyprinter.py:11` | the project `disco-dop` | yes |
+| `treeprettyprinter.py:11` | the same | no |
+| `lm/api.py:62` | "Heavily inspired by" `random.choices` of Python 3.6 | yes |
+| `sem/relextract.py:111` | "Inspired by example from effbot.org" | yes |
+| `util.py:231`, `:263` | David Mertz, two short functions | yes |
+| `util.py:848` | `docutils`, one function | yes |
+| `util.py:1124` | the recipes in the documentation of Python | yes |
+| `util.py:1447` | effbot.org, one function | yes |
+| `misc/chomsky.py:2-7` | a recipe of ActiveState, with phrases "from actual books and articles written by Noam Chomsky" | yes |
+| `misc/wordfinder.py:8` | "Simplified from PHP version by Robert Klein" | yes |
+| `misc/sort.py:15` | a book on algorithms | no |
+| `sentiment/vader.py:12`, `:113` | "Modifications to the original VADER code"; a list on Wiktionary next to a list of words | no |
+| `langnames.py:8-14` | the language codes ISO 639-3, "(C)" SIL | no |
+| `app/nemo_app.py:2` | a recipe of ActiveState, with four pictures as text | no |
+| `draw/table.py:24` | a recipe of ActiveState | no |
+| `draw/util.py:30-33` | ideas of `CLIG` | no |
+| `chat/util.py:8`, `chat/eliza.py:9` | an Eliza by Joe Strout and others | no |
+| `chat/suntsu.py:11-14` | quotes of "The Art of War", translated by Lionel Giles, 1910, "Hosted by the Gutenberg Project" | no |
+| `test/*.doctest` | examples from outside collections, papers and a book, such as `ccg_semantics.doctest:328` and `portuguese_en.doctest:239` | no |
 
-In `pandas`:
+What I believe about five sources, all **unverified**: Moses is under an LGPL,
+Snowball under BSD-3-Clause, VADER under MIT, `w3lib` under BSD-3-Clause, and
+answers on Stack Overflow under a CC-BY-SA license. If that is right, each is a
+free license. An LGPL is not in the list of `AGENTS.md`, but for a part inside
+a tool the list does not apply. What is not clear for Moses: the file names
+Moses, and gives only the terms of `nltk`. `AUTHORS.md`, lines 365-381, names
+the authors of the Porter and the Arabic Snowball stemmer as people "whose work
+we've taken and included". It names no terms.
 
-- Code from matplotlib: `io/formats/_color_data.py`, `util/_decorators.py`
-  (line 344), `plotting/_matplotlib/tools.py` (line 139). The second links to
-  the license page of matplotlib. The wheel holds no copy of that license.
-- `io/sas/sas_xport.py` (code by Jack Cushman), `io/stata.py` (from PyDTA),
-  `core/_numba/extensions.py` (from numba), and
-  `core/interchange/dataframe_protocol.py` with its test (from
-  `data-apis/dataframe-api`).
-- Ideas or lines from Stack Overflow, such as `core/indexes/range.py:971` and
-  `core/_numba/kernels/min_max_.py:47`.
-- Example data in tests: `tests/reshape/test_melt.py:1069` (a page of UCLA)
-  and `tests/io/test_stata.py:742` (the World Bank).
+In `pandas`, with no terms for the source in the wheel unless the line says so:
+
+- From matplotlib: `io/formats/_color_data.py:3`, `util/_decorators.py:344`,
+  `plotting/_matplotlib/tools.py:139`, `io/formats/format.py:1883`. The second
+  links to the license page of matplotlib. The wheel holds no copy of it.
+- `io/sas/sas_xport.py:4` (code by Jack Cushman), `io/stata.py:4` (PyDTA and
+  Statsmodels), `core/_numba/extensions.py:8` (numba).
+- `core/interchange/dataframe_protocol.py:2` and
+  `tests/interchange/test_spec_conformance.py:2`: copies from
+  `data-apis/dataframe-api`.
+- `_typing.py:105`: a type from `hauntsaninja/useful_types`.
+- `io/excel/_base.py:1483`: "Adopted from xlrd".
+- `_config/display.py:20`: "slightly modified from the way IPython handles" it.
+- `io/sas/sas_constants.py:263-264`: a list, with links to SAS and to the
+  project `parso` of EPAM.
+- `io/clipboard/__init__.py:467`: "heavily based on" a page of Microsoft. It is
+  inside the copy of pyperclip.
+- `core/arrays/numpy_.py:256`: "Lightly modified version of" a class of NumPy.
+  The wheel has the license of NumPy, BSD-3-Clause.
+- `tests/tools/test_to_datetime.py:560`: "adapted from" a test of Python. The
+  wheel has the license of Python.
+- Stack Overflow: `core/indexes/range.py:971`,
+  `core/_numba/kernels/min_max_.py:47`, `core/generic.py:1498`,
+  `util/_exceptions.py:58`, `_testing/_warnings.py:268`, `io/sql.py:1628` and
+  `:2547`, and six tests. Some may be a link only.
+- Example data in tests: `tests/reshape/test_melt.py:1069` (a page of UCLA),
+  `tests/io/test_stata.py:742` (the World Bank),
+  `tests/io/parser/test_read_fwf.py:105` (a link to a help page of IBM),
+  `tests/tseries/offsets/test_fiscal.py:59`, `:172`, `:383`, `:512`
+  (Wikipedia).
+
+In `pyarrow`, more in readable files, with no terms for the source:
+
+- `include/arrow/type.h:822`: a layout "Adapted from TU Munich's UmbraDB",
+  Velox and DuckDB.
+- `include/arrow/util/formatting.h:139`: "Based on fmtlib's format_int class".
+- `include/arrow/vendored/xxhash/xxhash.h:4334`: some lines "Adapted from"
+  `highwayhash` of Google.
+- `vendored/version.py:248`: a scheme "taken from" `setuptools`. It is inside
+  the copy of `packaging`.
+- `include/arrow/util/bit_util.h:240` (the page of Stanford again) and `:263`
+  (Stack Overflow).
+- With terms in the wheel: `include/arrow/status.h:13` (Kudu and TensorFlow),
+  `include/arrow/util/decimal.h:279` (Apache ORC) and
+  `include/arrow/ipc/feather.h:18` (Feather). `LICENSE.txt` and `NOTICE.txt`
+  put all four under Apache-2.0.
 
 In `joblib`:
 
 - `_utils.py`, line 1: "Adapted from" an answer on Stack Overflow.
 - `test/test_numpy_pickle.py`, line 56: a list "borrowed from dill".
 
-In `tqdm`, `cloudpickle`, `defusedxml`, `tzdata`: none that matters. `tqdm`
-links to Stack Overflow as a reference (`std.py:806`).
+- `disk.py`, line 85: "adapted from the one in shutil.rmtree", code of Python.
+  No file of the wheel names the terms of Python.
+
+In `cloudpickle`: lines 572 and 1442 of `cloudpickle.py` are "inspired by" code
+of Python and a "backport of" it. No terms of Python are named.
+
+In `defusedxml`: `ElementTree.py:39` is "based on" a test helper of Python. The
+file and the wheel name the license of Python.
+
+In `tqdm` and `tzdata`: none. `tqdm` links to Stack Overflow as a reference
+(`std.py:806`).
+
+Does the longer list under (c) change (a) or (b)? No. No file of a wheel names
+a limit on the use, or terms that are not free, for any of these sources. But
+the terms at the sources were not read, so this is no proof.
 
 ### (d) The license of a package itself is outside the list
 
@@ -356,7 +447,7 @@ code of which a compiled file leaves no mark.
 | Package | Part | File | Terms |
 |---|---|---|---|
 | joblib | loky **3.6.0**, a copy | `externals/loky/__init__.py:45` | no license file next to it. Two files say "Licensed to PSF under a Contributor Agreement". BSD-3-Clause for loky 3.7.0 by the earlier note |
-| joblib | code of Python, adapted; one part "Copied from Python 3.14.7" | `externals/loky/_base.py`, `process_executor.py`, and in `backend/`: `resource_tracker.py`, `stdlib_py314_resource_tracker.py` and six more | not named, but for the two files above; PSF-2.0 as code of Python (mine) |
+| joblib | code of Python, adapted; one part "Copied from Python 3.14.7" | `externals/loky/_base.py`, `process_executor.py`, and in `backend/`: `resource_tracker.py`, `stdlib_py314_resource_tracker.py` and eight more, `process.py` and `queues.py` among them | not named, but for the two files above; PSF-2.0 as code of Python (mine) |
 | joblib | one function of NumPy 1.10.2 | `numpy_pickle_utils.py:246` | not named there; NumPy is BSD-3-Clause |
 | joblib | cloudpickle | - | **no copy any more**: it is a package of its own |
 | cloudpickle | the code, from the `cloud` package of PiCloud | `cloudpickle.py:19-50` | BSD-3-Clause |
@@ -409,15 +500,47 @@ or SPDX file and no JSON file at all. So `jq` had nothing to read.
 
 ## The search by words
 
-The search looked for "generated from", "copied from", "retrieved from",
-"taken from", "adapted from", "borrowed from", "derived from", "ported from",
-"port of", "vendored", "originally", "downloaded from", "extracted from",
-"public domain", "all rights reserved", "non-commercial", "Creative Commons",
-and names such as Stack Overflow, ActiveState and Wikipedia. It gave 634
-lines: 42 in the five small packages, 148 in `nltk`, 215 in `pandas` and 229
-in `pyarrow`. Most are plain sentences. The others are under (c) or in the
-tables. A second search looked for limits, such as "academic use" and "used
-with permission". In code it found only the Sinica Treebank line.
+The first search looked for these words. The number is the lines that hold
+them; one line can hold more than one. "vendored" 134, "Wikipedia" 68, "taken
+from" 63, "port of" 52 (mostly "import of"), "derived from" 52, "Stack
+Overflow" 36, "code from" 34, "adapted from" 33, "extracted from" 27, "copied
+from" 18, "all rights reserved" 17, "generated from" 15, "ported from" 11,
+"excerpt" 8, "retrieved from" 8, "permission to" or "is" 8, "originally" with
+one of five words 7, "downloaded from" 7, "obtained from" 7, "inspired by" 6,
+"public domain" 6, "Creative Commons" 6, "based on" with "code" or a link 5,
+"non-commercial" 3, "ActiveState" 3, "borrowed from" 2, a gist 2, "credit to" 1.
+It gave **634 lines**: 42 in the five small packages, 148 in `nltk`, 215 in
+`pandas` and 229 in `pyarrow`. All 634 were read again one by one on
+2026-12-27, after the review.
+
+The second search used further words: "based on" 516, "derived from" 52,
+"Python port", "version" or "implementation" 52, "adapted from", "by", "for" or
+"to" 36, "written by" 34, "copy" or "copied from" 30, "originally" 29,
+"modification(s) to", "of", "by" or "from" 25, "port of", "from" or "to" 22,
+"modified from", "by" or "version" 18, "thanks to" 13, "credit" 12, "inspired
+by" 7, "contributed by" 5, "original code", "author" and the like 4,
+"reimplementation" 3, "reference" or "official implementation" 3,
+"implementation of" with a link 3, "borrowed from" 2, "translated from" or
+"translation of" 2, "follows the algorithm" 1, "courtesy of" 0; and lines that
+name an author, 347. It gave **1,203 different lines**. 141 of them were in the
+first search. Of the other 1,062, 716 were read one by one. The 346 lines with
+an author were read only as a sorted list of names.
+
+The third search used phrases that the second had shown, such as "pasted from",
+"simplified from", "heavily based", "quoted from", "code from" and "from" with
+a link. It gave **358 different lines**, and all were read.
+
+Last, the links to other sites in the eight packages: **529**, each once for a
+file, without links to the own site, to issues and, outside `nltk`, to the pages
+of Python and NumPy. All were read. They showed sources that no word had shown, such as
+`w3lib` and `parso`.
+
+Lines were cut at 110 to 190 characters for the read. Where a hit named a
+source, the lines around it were read too. Every such hit is now under (c) or
+in the tables. Hits that only point to a page to read more are not listed.
+
+Another search looked for limits, such as "academic use" and "used with
+permission". In code it found only the Sinica Treebank line.
 
 A search for text that speaks to an AI model found none.
 
@@ -580,7 +703,21 @@ in the files, such as `vcpkg/buildtrees/curl/src/url-8_23_0-...`.
   CMake. It gave three parts that the note had missed: the lines from Boost, the
   port from LLVM and one class from glog. For names with many hits, only lines that also have a word such as "from", "based on"
   or "copyright" were read; those are the three.
-- The search by words cannot find a source that is named in other words.
+- **A second correction of 2026-12-27.** The first form of this note said that
+  the hits of the search by words were plain sentences, "under (c) or in the
+  tables". That was not true. The hits had been looked at as a list, and not
+  each was set against the note. The reviewer found seven hits in `nltk` that
+  were in neither place, Moses and Snowball among them, and VADER with other
+  words. The read of all
+  hits, and the further searches, found more of the same kind in `nltk`,
+  `pandas`, `pyarrow`, `joblib`, `cloudpickle` and `defusedxml`.
+- The terms of the sources under (c) were not read at the sources. What the
+  note says about five of them is from memory and marked "unverified".
+- How much code each part under (c) took over was not checked. Some may be an
+  idea or a link only.
+- The search by words cannot find a source that is named in other words. The
+  third search and the links each found sources that the one before had missed,
+  so more may be there.
 - The wheels for Linux were not read.
 
 Assumptions: the version that `uv` resolved today is the one that the build
