@@ -1,9 +1,11 @@
+import json
 import os
 import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from judge_stand_in import JudgeStandIn, running_judge
 from model_stand_in import ModelStandIn, running_stand_in
 
 from app.config import Settings, get_settings
@@ -63,3 +65,45 @@ def settings(model_key: str) -> Settings:
 @pytest.fixture
 def evaluation_settings() -> EvaluationSettings:
     return EvaluationSettings()
+
+
+@pytest.fixture
+def judge() -> Iterator[JudgeStandIn]:
+    with running_judge() as stand_in:
+        yield stand_in
+
+
+@pytest.fixture
+def judge_key(monkeypatch: pytest.MonkeyPatch, judge: JudgeStandIn) -> str:
+    # A key made at run time, for the stand-in.
+    key = secrets.token_urlsafe(24)
+    monkeypatch.setenv("EVALUATION_JUDGE_API_KEY", key)
+    monkeypatch.setenv("EVALUATION_JUDGE_PROVIDER_ADDRESS", judge.address)
+    return key
+
+
+@pytest.fixture
+def three_questions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Two questions with an answer and one with none, in a file of their own.
+    lines = [
+        json.dumps(
+            {
+                "question_id": name,
+                "question": f"The question {name}?",
+                "gold_answer": f"The expected answer of {name}.",
+                "question_type": question_type,
+                "source_types": [],
+                "expected_doc_ids": [],
+                "answer_facts": [f"The fact of {name}."],
+                "project": None,
+            }
+        )
+        for name, question_type in (
+            ("one", "basic"),
+            ("none", "info_not_found"),
+            ("two", "broad"),
+        )
+    ]
+    file = tmp_path / "questions.jsonl"
+    file.write_text("\n".join(lines), encoding="utf-8")
+    monkeypatch.setenv("EVALUATION_QUESTIONS_FILE", str(file))

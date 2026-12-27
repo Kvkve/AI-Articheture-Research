@@ -7,6 +7,7 @@ from pathlib import Path
 from inspect_ai import Epochs
 from inspect_ai.model import Model
 from inspect_ai.scorer import (
+    Metric,
     Score,
     Scorer,
     Target,
@@ -46,6 +47,15 @@ NO_VERDICT_LEFT_OUT = "completeness_no_verdict_left_out"
 # One figure for all questions, and one for each category.
 FIGURES = [grouped(mean(), "question_type")]
 
+CORRECTNESS = "correctness"
+COMPLETENESS = "completeness"
+
+
+def score_name(score: str, judge: Model) -> str:
+    # The name of the judge is in the name of the score, so that a second judge
+    # can write its scores next to these.
+    return f"{score}_{judge.name}"
+
 
 def read_prompt(file_name: str) -> str:
     return (PROMPTS_FOLDER / file_name).read_text(encoding="utf-8")
@@ -60,10 +70,8 @@ def with_fields(state: TaskState, **fields: str) -> TaskState:
     return own_state
 
 
-def correctness(judge: Model) -> Scorer:
-    # The name of the judge is in the name of the score, so that a second judge
-    # can write its scores next to these.
-    named = scorer(metrics=FIGURES, name=f"correctness_{judge.name}")
+def correctness(judge: Model, figures: list[Metric] = FIGURES) -> Scorer:
+    named = scorer(metrics=figures, name=score_name(CORRECTNESS, judge))
     return named(score_correctness)(judge)
 
 
@@ -86,10 +94,10 @@ def score_correctness(judge: Model) -> Scorer:
     return score
 
 
-def completeness(judge: Model) -> Scorer:
+def completeness(judge: Model, figures: list[Metric] = FIGURES) -> Scorer:
     named = scorer(
-        metrics={NO_VERDICT_IS_WRONG: FIGURES, NO_VERDICT_LEFT_OUT: FIGURES},
-        name=f"completeness_{judge.name}",
+        metrics={NO_VERDICT_IS_WRONG: figures, NO_VERDICT_LEFT_OUT: figures},
+        name=score_name(COMPLETENESS, judge),
     )
     return named(score_completeness)(judge)
 

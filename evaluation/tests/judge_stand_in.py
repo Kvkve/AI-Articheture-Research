@@ -70,6 +70,26 @@ class JudgeStandIn:
             lambda request: error_that_repeats_the_key(request, status)
         )
 
+    def fail_when_the_prompt_holds(self, text: str) -> None:
+        # An empty text covers every request.
+        def fail_or_answer(request: Request) -> Response:
+            prompt = json.loads(request.get_data())["messages"][0]["content"]
+            if text in prompt:
+                return error_that_repeats_the_key(request, 400)
+            return whole_answer(request)
+
+        self._server.clear_all_handlers()
+        self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
+            fail_or_answer
+        )
+
+    def answer_and_then_fail(self, status: int) -> None:
+        # Covers two requests: a good answer, and then the error with the key.
+        self._server.expect_oneshot_request(
+            MESSAGES_PATH, method="POST"
+        ).respond_with_handler(whole_answer)
+        self.fail_and_repeat_the_key(status)
+
     def fail_with_the_key_in_a_header(self) -> None:
         self._server.expect_oneshot_request(
             MESSAGES_PATH, method="POST"

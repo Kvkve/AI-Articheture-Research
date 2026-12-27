@@ -3,15 +3,13 @@
 # provider class of Inspect that a real run uses.
 import gzip
 import os
-import secrets
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from conftest import PREFIXES_OF_SETTINGS
 from inspect_ai.log import EvalLog, read_eval_log
-from judge_stand_in import JudgeStandIn, running_judge
+from judge_stand_in import JudgeStandIn
 from model_stand_in import ModelStandIn
 
 from runner.config import EVALUATION_FOLDER, EvaluationSettings
@@ -23,21 +21,6 @@ QUESTIONS = ["--ids", "qst_0011", "qst_0485"]
 
 # A run of three questions takes a few seconds. Only reached when it hangs.
 COMMAND_WAIT_SECONDS = 120
-
-
-@pytest.fixture
-def judge() -> Iterator[JudgeStandIn]:
-    with running_judge() as stand_in:
-        yield stand_in
-
-
-@pytest.fixture
-def judge_key(monkeypatch: pytest.MonkeyPatch, judge: JudgeStandIn) -> str:
-    # A key made at run time, for the stand-in.
-    key = secrets.token_urlsafe(24)
-    monkeypatch.setenv("EVALUATION_JUDGE_API_KEY", key)
-    monkeypatch.setenv("EVALUATION_JUDGE_PROVIDER_ADDRESS", judge.address)
-    return key
 
 
 def kept_log(tmp_path: Path) -> EvalLog:

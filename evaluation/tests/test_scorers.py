@@ -38,14 +38,16 @@ NO_VERDICT = "The candidate answer is aligned with the gold answer."
 class PlannedJudge:
     """Gives the planned reply of the first text that is in the prompt."""
 
-    def __init__(self, replies: dict[str, str | list[str]]) -> None:
+    def __init__(
+        self, replies: dict[str, str | list[str]], name: str = "planned"
+    ) -> None:
         self._replies = {
             text: [reply] if isinstance(reply, str) else list(reply)
             for text, reply in replies.items()
         }
         self.prompts: list[str] = []
         self.model: Model = get_model(
-            "mockllm/planned", custom_outputs=self._reply, memoize=False
+            f"mockllm/{name}", custom_outputs=self._reply, memoize=False
         )
 
     def _reply(
@@ -96,7 +98,7 @@ def question(name: str, answer: str = "An answer.", **metadata: Any) -> Sample:
 
 
 def score_all(
-    tmp_path: Path, scorer: Scorer, *questions: Sample, runs: int = 1
+    tmp_path: Path, scorer: Scorer | list[Scorer], *questions: Sample, runs: int = 1
 ) -> EvalLog:
     task = Task(
         dataset=list(questions),

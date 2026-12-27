@@ -67,11 +67,19 @@ def remove_key_from_errors(key: str) -> Middleware:
     return remove_key
 
 
+def print_judge(settings: EvaluationSettings) -> None:
+    # Before the first request, so that a person can still stop the command.
+    print(f"Judge: {settings.judge_model_name}")
+    print(
+        f"Address of the judge's provider: {settings.judge_provider_address}",
+        flush=True,
+    )
+
+
 def make_judge(settings: EvaluationSettings) -> Model:
     if settings.judge_api_key is None:
         raise NoJudgeKeyError(
-            "No key for the judge is set. Set EVALUATION_JUDGE_API_KEY, "
-            "or leave the scores of the judge out with --no-judge."
+            "No key for the judge is set. Set EVALUATION_JUDGE_API_KEY."
         )
     for name in VARIABLES_THAT_CHANGE_THE_JUDGE:
         os.environ.pop(name, None)
