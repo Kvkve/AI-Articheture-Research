@@ -17,7 +17,7 @@ from pathlib import Path
 
 from inspect_ai import Task, eval, task
 from inspect_ai.dataset import Dataset, MemoryDataset, Sample
-from inspect_ai.log import EvalLog
+from inspect_ai.log import EvalLog, EvalScore
 from inspect_ai.model import Model, ModelOutput
 from inspect_ai.scorer import grouped, mean
 from inspect_ai.solver import Generate, Solver, TaskState, solver
@@ -30,7 +30,14 @@ from runner.run_questions import (
     keep_local_variables_out_of_the_log,
     read_questions,
 )
-from runner.scorers import completeness, correctness
+from runner.scorers import (
+    CORRECTNESS,
+    NO_VERDICT_IS_WRONG,
+    NO_VERDICT_LEFT_OUT,
+    completeness,
+    correctness,
+    score_name,
+)
 
 CONTROLS_TASK = "controls"
 
@@ -174,18 +181,45 @@ def run_controls(settings: EvaluationSettings, judge: Model) -> EvalLog | None:
     return logs[0] if logs else None
 
 
+def groups_of(score: EvalScore, log: EvalLog) -> list[str]:
+    # Read from the controls and not from the figures, because Inspect leaves a
+    # group out when none of its controls has a score.
+    only_expected_answers = score.name in (NO_VERDICT_IS_WRONG, NO_VERDICT_LEFT_OUT)
+    return sorted(
+        {
+            control.metadata["kind_and_expected_verdict"]
+            for control in log.samples or []
+            if not only_expected_answers
+            or control.metadata["control_kind"] == EXPECTED_ANSWER
+        }
+    )
+
+
 def print_shares(log: EvalLog) -> None:
     # Of the texts that must fail, the best share is 0. A control whose request to
     # the judge failed is in neither number of its score. Completeness has a score
     # only for the expected answers.
     print("The share that passed, for each kind of control:")
     for score in log.results.scores if log.results else []:
-        for metric in score.metrics.values():
-            print(f"{score.name}, {metric.name}: {metric.value:.3f}")
+        shares = {metric.name: metric.value for metric in score.metrics.values()}
+        for group in groups_of(score, log):
+            share = f"{shares[group]:.3f}" if group in shares else "no figure"
+            print(f"{score.name}, {group}: {share}")
         print(
             f"{score.name}: {score.scored_samples} with a score, "
             f"{score.unscored_samples} with no score"
         )
+    # The number of finished samples that Inspect gives is missing just when every
+    # control failed: the log then has no results. So the errors are read here.
+    errors = [control for control in log.samples or [] if control.error]
+    print(f"Controls that ended with an error: {len(errors)}")
+
+
+def has_a_correctness_score(log: EvalLog, judge: Model) -> bool:
+    return any(
+        score.name == score_name(CORRECTNESS, judge) and score.scored_samples
+        for score in (log.results.scores if log.results else [])
+    )
 
 
 def main(arguments: list[str]) -> int:
@@ -215,6 +249,10 @@ def main(arguments: list[str]) -> int:
     print_shares(log)
     print(f"Log: {log.location}")
     print(f"Status: {log.status}")
+    if not has_a_correctness_score(log, judge):
+        # Inspect calls such a run a success, because an error stops no control.
+        print("No control got a score for correctness.", file=sys.stderr)
+        return 1
     return 0 if log.status == "success" else 1
 
 

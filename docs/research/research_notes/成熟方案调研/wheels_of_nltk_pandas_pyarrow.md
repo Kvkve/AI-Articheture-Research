@@ -161,6 +161,7 @@ was run.
 |---|---|---|
 | `tokenize/util.py:107`, `:170` | the tokenizer of Moses: ranges of characters, and a port of a check | yes |
 | `translate/nist_score.py:108` | a script of Moses: how a value is computed | yes |
+| `translate/bleu_score.py:474`, `:636` | `mteval-v13a.pl`: a test example, and a counter that follows the script | yes |
 | `tokenize/nist.py:1-14` | `mteval-v14.pl` of NIST, also in Moses, and a port in `nmtpy` | no |
 | `stem/snowball.py:19`, `:307` | the Snowball stemmers of Martin Porter; the Arabic one is in the repository `snowballstem/snowball` | yes |
 | `stem/porter.py:15-17`, `:72` | the page of Martin Porter, and "other modified implementations found on the web" | yes |
@@ -169,6 +170,7 @@ was run.
 | `translate/gale_church.py:11`, `:148` | the aligner of Gale and Church, from a paper and its C code | yes |
 | `translate/ibm3.py:212` | GIZA++, three start values | yes |
 | `corpus/reader/wordnet.py:2109` | `pywordnet` of Oliver Steele | yes |
+| `corpus/reader/wordnet.py:762-763` | "an implementation of Ted Pedersen's" method "from the Perl Wordnet module" | yes |
 | `corpus/reader/framenet.py:808`, `:938` | Stack Overflow; a GitHub gist | yes |
 | `corpus/reader/framenet.py:2066`, `:2208` | excerpts of a book on FrameNet | yes |
 | `corpus/reader/rte.py:18` | one example of the RTE3 texts | yes |
@@ -201,6 +203,14 @@ was run.
 | `chat/util.py:8`, `chat/eliza.py:9` | an Eliza by Joe Strout and others | no |
 | `chat/suntsu.py:11-14` | quotes of "The Art of War", translated by Lionel Giles, 1910, "Hosted by the Gutenberg Project" | no |
 | `test/*.doctest` | examples from outside collections, papers and a book, such as `ccg_semantics.doctest:328` and `portuguese_en.doctest:239` | no |
+
+Two rows of this table were added by the main agent on 2026-12-27: those of
+`translate/bleu_score.py` and of `corpus/reader/wordnet.py:762-763`. `reviewer`
+found them in its second read, with words that this note had not searched,
+such as "perl" and "emulate", and read from the import lines that both files
+are loaded. Nobody knows whether code was copied or only the method was
+followed. The table has 44 rows now, and 33 of them are loaded. So more
+sources may be there.
 
 What I believe about five sources, all **unverified**: Moses is under an LGPL,
 Snowball under BSD-3-Clause, VADER under MIT, `w3lib` under BSD-3-Clause, and

@@ -212,6 +212,39 @@ def test_another_judge_can_be_named(
     )
 
 
+@pytest.mark.usefixtures("three_questions", "judge_key")
+def test_the_command_fails_when_every_request_fails(
+    judge: JudgeStandIn, capfd: pytest.CaptureFixture[str]
+) -> None:
+    judge.fail_when_the_prompt_holds("")
+
+    assert main([]) == 1
+
+    printed = capfd.readouterr()
+    assert "Controls that ended with an error: 14\n" in printed.out
+    assert "No control got a score for correctness.\n" in printed.err
+
+
+@pytest.mark.usefixtures("three_questions", "judge_key")
+def test_a_kind_whose_requests_all_fail_has_no_figure(
+    judge: JudgeStandIn, capfd: pytest.CaptureFixture[str]
+) -> None:
+    judge.fail_when_the_prompt_holds("```\nSolution\n```")
+
+    assert main([]) == 0
+
+    printed = capfd.readouterr().out
+    name = "correctness_claude-sonnet-5-6"
+    assert (
+        f"{name}, full_stop_must_fail: 1.000\n"
+        f"{name}, solution_must_fail: no figure\n"
+        f"{name}: 11 with a score, 0 with no score\n"
+    ) in printed
+    assert "Controls that ended with an error: 3\n" in printed
+    # Completeness is for the expected answers only, so no other kind is named.
+    assert printed.count("no figure") == 1
+
+
 def test_the_command_stops_when_the_judge_has_no_key(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

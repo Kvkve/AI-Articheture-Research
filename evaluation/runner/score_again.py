@@ -44,6 +44,18 @@ class ScoringFailedError(Exception):
     """Not every answer got its scores, or they could not be written."""
 
 
+def read_log(log_file: Path) -> EvalLog:
+    # Inspect has no error of its own for a file that is no log. What it raises
+    # depends on what the file holds.
+    try:
+        return read_eval_log(log_file)
+    except Exception as error:
+        raise WrongLogError(
+            f"Inspect cannot read this file as a log: {log_file} "
+            f"({type(error).__name__})"
+        ) from error
+
+
 def finished_answers(log: EvalLog) -> list[EvalSample]:
     if log.eval.task == CONTROLS_TASK:
         raise WrongLogError(
@@ -137,7 +149,7 @@ def main(arguments: list[str]) -> int:
         settings = settings.model_copy(update={"judge_model_name": values.judge})
     try:
         judge = make_judge(settings)
-        log = read_eval_log(values.log_file)
+        log = read_log(values.log_file)
         answers = finished_answers(log)
     except (NoJudgeKeyError, WrongLogError) as error:
         print(error, file=sys.stderr)

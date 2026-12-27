@@ -5,6 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import pytest
 from conftest import PREFIXES_OF_SETTINGS
@@ -310,6 +311,32 @@ def test_the_command_stops_when_the_judge_has_no_key(
     assert "EVALUATION_JUDGE_API_KEY" in capsys.readouterr().err
     assert judge.requests == []
     assert kept_log.read_bytes() == content
+
+
+@pytest.mark.usefixtures("judge_key")
+@pytest.mark.parametrize("name", ["text.eval", "text.json", "archive.eval"])
+def test_a_file_that_is_no_log_is_refused(
+    name: str,
+    tmp_path: Path,
+    judge: JudgeStandIn,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    file = tmp_path / name
+    if name == "archive.eval":
+        # A log is a zip archive too.
+        with ZipFile(file, "w") as archive:
+            archive.writestr("note.txt", "This is no log.")
+    else:
+        file.write_text("This is no log.", encoding="utf-8")
+    content = file.read_bytes()
+
+    assert main([str(file)]) == 1
+
+    error = capsys.readouterr().err
+    assert f"Inspect cannot read this file as a log: {file} (" in error
+    assert error.count("\n") == 1
+    assert file.read_bytes() == content
+    assert judge.requests == []
 
 
 @pytest.mark.usefixtures("judge_key")
