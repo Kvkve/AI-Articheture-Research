@@ -20,18 +20,28 @@ notes are in this folder: `what_inspect_holds_besides_python.md`,
    two archives of Inspect, and almost nothing for compiled files. In the
    lists of parts (`sboms`) it is weak: of 717 lines that name a license it
    gave the same expression for 460. It missed every line that says only
-   `MIT` (158) and every `Unicode-3.0` (42). It gives the WTFPL in the list
-   of `ruff` only as a "clue", not in the license of the file.
+   `MIT` (158), every `Unicode-3.0` (42) and four with `Zlib`. It gives the
+   WTFPL in the list of `ruff` only as a "clue", not in the license of the
+   file.
 4. **Would I use it for the next steps? Yes, for text files, and not alone.**
-   Next to it, three things are needed: read the fields of the lists of
-   parts as data (they are JSON), read the table of names of each font, and
-   list archives and compiled files by hand. A person must read each
-   finding: the tool also gives wrong names.
-5. **One question is open before it is used again.** The tool's scan of its
-   own folder showed parts that the read before the install had missed. The
-   owner's yes does not cover them. See "Parts that the read before the
-   install missed". The tool was stopped when this was found. So the whole
-   scan of the environment of `evaluation/` did not end.
+   Next to it, four things are needed: read the fields of the lists of
+   parts as data (they are JSON), read the table of names of each font,
+   unpack archives before the scan and list compiled files, and search by
+   words for files that say that their content comes from another source.
+   Ready-made tools exist for the first two: see "What goes next to the
+   tool". A person must read each finding: the tool also gives wrong names.
+5. **The read before the install missed parts, two times.** The tool's scan
+   of its own folder showed four, and the tool was stopped when this was
+   found, so the whole scan of the environment of `evaluation/` did not end.
+   `reviewer` then found a further kind with a search of its own. The owner
+   agreed to all of them on 2026-12-26, after the scans of this note had
+   run. See "Parts that the read before the install missed".
+6. **No read finds every such part in a tool of this size**: three reads,
+   and each found more. The owner changed the rule of `AGENTS.md` for it on
+   2026-12-26: see "The rule after this trial".
+7. **For the next packages the order changes.** The wheels are fetched and
+   unpacked, and the tool scans them before anything is installed. That
+   order would have shown the four parts in time.
 
 ## The owner's choice on three parts
 
@@ -57,12 +67,20 @@ schematron. The scan of the tool's own folder read them as files.
 ## Parts that the read before the install missed
 
 The read before the install went by words and by lists. The tool's own scan
-of its installed folder then showed these. They are on the disk now. **The
-owner has not been asked about them.**
+of its installed folder then showed these four. When this note was first
+written, the owner had not been asked about them, and the scans of this note
+had already run with them on the disk.
 
-| Part | File | Terms | Why it may be the owner's |
+**The owner's choice on the four, of 2026-12-26, after the trial.** The main
+agent asked in the question dialog whether the tool goes on being used with
+these four parts. The owner chose "同意，和前 3 个一样处理 (Recommended)".
+The option said: the tool is used only on the owner's computer, outside the
+repository and the product; the record names the four parts and their terms;
+the project does not change these files and does not distribute them.
+
+| Part | File | Terms | Why it was the owner's to decide |
 |---|---|---|---|
-| Texts of Project Gutenberg, 6.5 MB, the text from which the model for "is this text nonsense" is trained | `textcode/data/gibberish/big.txt` in `scancode-toolkit-mini`, lines 5347-5485, 29592-29920, 53946-54261 | The Project Gutenberg License and an older "Small Print" text. Limits on the use of the name, and rules on fees for copies | Not on the lists of the OSI, the FSF or the Blue Oak Council, as far as seen. No file `.ABOUT` names it |
+| Texts of Project Gutenberg and lists of words, 6.5 MB, the text from which the model for "is this text nonsense" is trained | `textcode/data/gibberish/big.txt` in `scancode-toolkit-mini`. Terms at lines 5347-5485, 29592-29920, 53946-54261 and 121554-121706. From there to the end, line 128457: lists of words, with the line "Retrieved from" a page of frequency lists of Wiktionary (128444), and a short function in Python | The Project Gutenberg License and an older "Small Print" text. Limits on the use of the name, and rules on fees for copies. For the lists of words and the function: no license named. `reviewer` found them, and the main agent told the owner on 2026-12-26 that its first description had left them out | Not on the lists of the OSI, the FSF or the Blue Oak Council, as far as seen. No file `.ABOUT` names it |
 | Short lines from many projects | `textcode/data/gibberish/good.txt` | Notices such as "All Rights Reserved"; no license named for the collection | Not clear |
 | Adobe Glyph List 2.0 | `pdfminer/glyphlist.py`, lines 15-43, in `pdfminer.six` | SPDX `Adobe-Glyph`: free use; the list itself may not be changed; changed works may be made under another name | Not approved by the OSI, no mark of the FSF in the SPDX data, not in the Blue Oak list |
 | Code of Markus Kuhn | license file of `wcwidth`, lines 23-27 | SPDX `HPND-Markus-Kuhn`: use, copy, change and distribute "for any purpose and without fee" | The same: in none of the three lists |
@@ -73,12 +91,73 @@ libxslt and libexslt (`LICENSES.txt` of `lxml`; the FSF marks X11 as free).
 Berkeley DB (Sleepycat) and bzip2. The wheel holds none of these parts, as
 far as seen.
 
+### Files that say that their content comes from another source
+
+`reviewer` searched the unpacked wheels for words that point to a source,
+and found parts that neither the first read nor the tool had shown. The tool
+matches the texts of licenses, and these files hold none. The main agent saw
+each in the files.
+
+- The lists of words in `big.txt`, in the table above.
+- `rdflib/namespace/`: 27 files say "Generated from:" and an address of
+  another body, such as the W3C (`_PROV.py`), schema.org (`_SDO.py`) or the
+  OGC (`_GEO.py`). They hold text that was copied from there, as comments.
+  No license is named for that text.
+- `pdfminer/_saslprep.py`, lines 15-16: some changes are "licensed under the
+  license of the pyHanko project (see LICENSE file)". `METADATA` of the
+  wheel says that the license is in the repository, at
+  `docs/licenses/LICENSE.pyHanko`. The wheel does not hold it.
+- The files under "Seen, and not counted as cases" below are of the same
+  kind. The first form of this note set them aside. By the words of
+  `AGENTS.md` as they were then, each was the owner's too: a file with no
+  notice counts as under the license of its package "unless something points
+  to another source".
+
+**The owner's choice on these, of 2026-12-26.** The main agent named the
+kind and these examples in the question dialog: the lists of words from
+Wiktionary, the 27 files of `rdflib`, the code that points to the license of
+pyHanko, and the short pieces of code from Stack Overflow and ActiveState.
+The owner chose "同意，和前 7 个一样处理 (Recommended)". The option said:
+the tool is used only on the owner's computer, outside the repository and
+the product; the record names these parts; the project does not change these
+files and does not distribute them; such files cannot all be found, and more
+may be found later.
+
+What the search of `reviewer` did not cover: the inside of compiled files
+and of data files, such as the models of `chardet`; 11 pictures; the index
+of license data; and a pointer to a source in other words than those that it
+searched for.
+
+### The rule after this trial
+
+Three reads looked for parts inside this tool, and each found more: the read
+by words before the install, the tool's scan of its own folder, and the
+search of `reviewer`. The rule as it was asked the owner for each such part
+before the tool is used, and no read can promise to find them all. On
+2026-12-26 the owner agreed to change it, in the question dialog. A part
+inside a tool for which no license is named, or for which it is not clear
+which terms hold, is recorded and told to the owner in the next report, and
+the work does not stop for it. The owner is still asked first when the terms
+of a part limit who may use it or for what, or when they are not a free or
+open-source license. `AGENTS.md` has the words.
+
+The owner's three choices cover the parts that this note names, in this
+version of the tool. A new version needs a new read.
+
 ## What was installed
 
 78 packages from PyPI, 498 MB on the disk with the environment. 404 MB of it
 is the index of license data. The wheels are 130,459,870 bytes. Each wheel
 matched the size and the SHA-256 of PyPI and the hash of the compiled list.
 "In the list" means the list of licenses in `AGENTS.md`.
+
+The tool itself: the package data of `scancode-toolkit-mini` and of
+`licensedcode-index` names no license, and the owner agreed to both wheels
+by name before the trial. Each wheel holds a file `NOTICE`, the text of
+Apache-2.0 and the text of CC-BY-4.0. `NOTICE` says "SPDX-License-Identifier:
+Apache-2.0 AND CC-BY-4.0" and "Copyright (c) nexB Inc. and others": the
+software is under Apache-2.0 and the data under CC-BY-4.0 (seen by the main
+agent in the unpacked wheels). Both licenses are in the list.
 
 `commoncode`: at the tag `v33.0.0` of the tool's repository the file
 `pyproject-commoncode.toml` has `license = { text = "Apache-2.0" }`, and
@@ -129,7 +208,7 @@ are BSD-3-Clause.
 | jsonstreams | 0.6.0 | MIT | in the list |
 | lazy-importer | 0.1.0 | Apache-2.0 | in the list |
 | license-expression | 30.4.4 | Apache-2.0 | in the list |
-| licensedcode-index | 33.0.0 | **none named** | agreed by the owner |
+| licensedcode-index | 33.0.0 | **none named**; `NOTICE` in the wheel: Apache-2.0 AND CC-BY-4.0 | agreed by the owner; in the list by its `NOTICE` |
 | lxml | 6.2.1 | BSD-3-Clause | in the list |
 | markupsafe | 3.0.4 | BSD-3-Clause | in the list |
 | more-itertools | 11.2.1 | MIT | in the list |
@@ -157,7 +236,7 @@ are BSD-3-Clause.
 | rdflib | 7.6.0 | BSD-3-Clause | in the list |
 | requests | 2.34.2 | Apache-2.0 | in the list |
 | saneyaml | 0.6.1 | Apache-2.0 | in the list |
-| scancode-toolkit-mini | 33.0.0 | **none named** | agreed by the owner |
+| scancode-toolkit-mini | 33.0.0 | **none named**; `NOTICE` in the wheel: Apache-2.0 AND CC-BY-4.0 | agreed by the owner; in the list by its `NOTICE` |
 | semantic-version | 2.10.0 | BSD | in the list |
 | six | 1.17.0 | MIT | in the list |
 | soupsieve | 4.1.6 | MIT | in the list |
@@ -341,6 +420,25 @@ Paths are short. Lines are those of the tool.
   "Zero-Clause BSD" gives `BSD-3-Clause`. A low score or a low coverage
   needs a look at the text.
 
+## What goes next to the tool
+
+The check for hand-made parts read what exists for the gaps, on 2026-12-26,
+so that the next step writes no script for them. It tried only what is
+marked "tried", and the main agent read none of these tools. Each needs its
+own read of licenses before an install. The script of this trial that
+compared the lists of parts finds a license with a pattern on lines: fine
+for one test, and not the reader of lists of parts.
+
+| Gap | Ready-made way | License | Tried? |
+|---|---|---|---|
+| A list of parts (CycloneDX, JSON) | `jq`, which macOS has (`/usr/bin/jq`): one line gives every license entry of a list | part of macOS | Tried on the list of `jiter`: all 47 entries, with Unicode-3.0, MIT and the full choice for `r-efi` |
+| The same, with a verdict from a list of allowed licenses | `sbom-utility` 0.19.2 of CycloneDX, in Homebrew: `license list --summary` with a policy file. It handles AND and OR | Apache-2.0 | No |
+| A choice of licenses, set against the list of `AGENTS.md` | `license-expression` 30.4.4, which ScanCode brings | Apache-2.0 | No |
+| A font | `ttx` of `fontTools` 4.69.1 prints the table of names. A compressed font such as Inter needs `brotli` 1.2.1 too | MIT, both | No. `fc-scan` of fontconfig was tried: it gives the family name and nothing on the license |
+| An archive | Unpack it, then scan the folder. The two files of Inspect are `tar` archives packed with gzip, and `tar` of macOS opens them | - | No |
+| A compiled file | No tool says which licenses are inside. `delocate` 0.13.0 (BSD-2-Clause) lists the libraries that a wheel for macOS carries. A library that is built in and leaves no mark stays unseen, so the way stays: list the compiled files and say what nobody could read | - | No |
+| A file that says that its content comes from another source | The search by words stays for this, for words such as "Generated from", "Copied from", "Retrieved from" and "taken from" | - | By `reviewer`, on the 78 wheels: it found the parts above |
+
 ## What leaves the machine
 
 - The install took package data and the 78 wheels from `pypi.org` and
@@ -353,7 +451,10 @@ Paths are short. Lines are those of the tool.
   scan. It was off in every scan.
 - Every scan ran with all network use refused. A test before the first scan
   showed that the profile refuses a connection and a file outside `T`. The
-  scans ended without an error, so they need no network.
+  scans ended without an error, so they need no network. By `reviewer`: the
+  logs do not record the sandbox itself, so this rests on the script
+  `scan.sh`, which starts each scan under the profile, and on the log of
+  times; no output of the test of the profile was kept.
 - One fault: I started `scancode --help` once without `env -i` and without
   the sandbox. It scanned nothing. By its code the help ends before the
   check for a version; I did not watch the network. It made four empty
@@ -414,8 +515,9 @@ What the tool's scan of its own folder (3,732 files) gave next to it:
 ### Seen, and not counted as cases
 
 These files point to another source and name no license for it. They were
-seen in the read before the install. They stand here so that a reader can
-judge them.
+seen in the read before the install, and the builder set them aside. They
+are of the kind that the owner agreed to afterwards: see "Files that say
+that their content comes from another source".
 
 - `pefile.py`, lines 48-49: "taken from" a page of Stack Overflow, about 15
   lines.
@@ -477,3 +579,12 @@ All accessed on 2026-12-26 and read as text or data by me, unless marked.
 The trial was made by `implementer` from a brief of the main agent. The
 results in JSON and the scripts are in the scratch folder, and not in this
 repository.
+
+`reviewer` and the check for hand-made parts read the note on 2026-12-26.
+`reviewer` looked up 27 of the 42 rows of the comparison in the results, and
+all 78 rows of the table of packages in the fetched package data, and found
+each right. The check for hand-made parts found no hand-made part in the
+trial. The main agent then changed the note: the license of the tool itself,
+the owner's two later choices, the change of the rule, points 3 to 7 of the
+result, the row of `big.txt`, the sentence on the logs of the network, and
+the section "What goes next to the tool".
