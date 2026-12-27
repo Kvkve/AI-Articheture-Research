@@ -257,6 +257,9 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
   - It uses the settings of the product. **With real keys and the real addresses a run costs money two times, for the agent and for the judge.** Each such run needs the owner's yes, and the owner types the keys. It prints the model, the address and the number of questions before the first request.
   - No command starts the stand-in by hand; the tests of `evaluation/` run the command against it.
   - The log goes to `evaluation/logs/` and the session files to `evaluation/runs/`; git ignores both. Inspect also writes traces into `~/Library/Application Support/inspect_ai/`, outside the repository.
+- Score the answers of a kept log again, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.score_again logs/<name of the log>.eval`. `--judge anthropic/claude-haiku-5-5` names another judge than the one of the settings. It needs only the key of the judge, starts no agent, and writes the new scores into the same file. When one request to the judge fails for good, the log stays as it was.
+- Check the judge with the 207 controls, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls`, with `--judge` as above. It needs only the key of the judge and starts no agent. The log goes to `evaluation/logs/`.
+  - **With a real key and the real address, each of these two commands costs money for the judge.** Each such run needs the owner's yes, and the owner types the key.
 
 ### Trials with the real model
 

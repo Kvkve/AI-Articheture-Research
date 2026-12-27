@@ -96,7 +96,7 @@ def question(name: str, answer: str = "An answer.", **metadata: Any) -> Sample:
 
 
 def score_all(
-    tmp_path: Path, scorer: Scorer, *questions: Sample, runs: int = 1
+    tmp_path: Path, scorer: Scorer | list[Scorer], *questions: Sample, runs: int = 1
 ) -> EvalLog:
     task = Task(
         dataset=list(questions),

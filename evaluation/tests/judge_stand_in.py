@@ -70,6 +70,13 @@ class JudgeStandIn:
             lambda request: error_that_repeats_the_key(request, status)
         )
 
+    def answer_and_then_fail(self, status: int) -> None:
+        # Covers two requests: a good answer, and then the error with the key.
+        self._server.expect_oneshot_request(
+            MESSAGES_PATH, method="POST"
+        ).respond_with_handler(whole_answer)
+        self.fail_and_repeat_the_key(status)
+
     def fail_with_the_key_in_a_header(self) -> None:
         self._server.expect_oneshot_request(
             MESSAGES_PATH, method="POST"

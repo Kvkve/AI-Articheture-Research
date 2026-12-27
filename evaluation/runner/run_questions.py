@@ -23,7 +23,7 @@ from typing import Any
 
 from inspect_ai import Task, eval_async, task
 from inspect_ai.dataset import Dataset, FieldSpec, json_dataset
-from inspect_ai.log import EvalLog
+from inspect_ai.log import EvalLog, EvalScore
 from inspect_ai.model import Model
 
 from app.agent import Agent
@@ -31,7 +31,7 @@ from app.agent_tool import AgentTool
 from app.config import Settings, get_settings
 from runner.agent_solver import ask_the_agent
 from runner.config import EvaluationSettings
-from runner.judge import NoJudgeKeyError, make_judge
+from runner.judge import NoJudgeKeyError, make_judge, print_judge
 from runner.product_agent import PRODUCT_TOOLS, make_agent
 from runner.scorers import completeness, correctness, document_recall, repeats
 
@@ -198,12 +198,7 @@ async def run_questions(
         if judge is None:
             print("Judge: none", flush=True)
         else:
-            print(f"Judge: {evaluation_settings.judge_model_name}")
-            print(
-                "Address of the judge's provider: "
-                f"{evaluation_settings.judge_provider_address}",
-                flush=True,
-            )
+            print_judge(evaluation_settings)
         # The form of eval() for code that runs on an event loop already. The
         # agent serves the whole run, so it must live on the loop of the run,
         # and eval() makes a loop of its own.
@@ -246,7 +241,7 @@ async def run_questions(
     return logs[0] if logs else None
 
 
-def print_figures(log: EvalLog) -> None:
+def print_figures(scores: list[EvalScore]) -> None:
     # The table of Inspect on the screen names neither the way in which repeated
     # runs were put together nor the number of answers with no score, which
     # Inspect leaves out of its figures. With repeated runs, it counts a question
@@ -254,7 +249,7 @@ def print_figures(log: EvalLog) -> None:
     # error counts only for the scores that were done before the error, so the two
     # numbers of a score can be fewer than the questions. Inspect prints a warning
     # with the number of errors.
-    for score in log.results.scores if log.results else []:
+    for score in scores:
         way = f", {score.reducer}" if score.reducer else ""
         [all_questions] = [
             metric.value for metric in score.metrics.values() if metric.name == "all"
@@ -264,6 +259,17 @@ def print_figures(log: EvalLog) -> None:
             f"({score.scored_samples} with a score, "
             f"{score.unscored_samples} with no score)"
         )
+
+
+def keep_local_variables_out_of_the_log() -> None:
+    # With the first variable on 1, Inspect writes the local variables of all
+    # code that was running into the log when a question fails. In the agent
+    # module and in the SDK, the model key can be in one of them, and in the
+    # package that asks the judge, the key of the judge. Inspect also loads a
+    # file ".env" when a run begins, and in a terminal of VS Code its values win
+    # over those set here. The second variable switches that off.
+    os.environ["INSPECT_TRACEBACK_LOCALS"] = "0"
+    os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
 
 def read_arguments(arguments: list[str]) -> argparse.Namespace:
@@ -311,13 +317,7 @@ def main(arguments: list[str]) -> int:
         # Every question would fail with the same error.
         print("No model key is set. Set POC_MODEL_API_KEY.", file=sys.stderr)
         return 1
-    # With the first variable on 1, Inspect writes the local variables of all
-    # code that was running into the log when a question fails. In the agent
-    # module and in the SDK, the model key can be in one of them. Inspect also
-    # loads a file ".env" when the run begins, and in a terminal of VS Code its
-    # values win over those set here. The second variable switches that off.
-    os.environ["INSPECT_TRACEBACK_LOCALS"] = "0"
-    os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+    keep_local_variables_out_of_the_log()
     evaluation_settings = EvaluationSettings()
     choice = Choice(values.number, values.ids, values.question_types)
     try:
@@ -333,13 +333,19 @@ def main(arguments: list[str]) -> int:
                 values.repeats,
             )
         )
-    except (WrongChoiceError, NoJudgeKeyError) as error:
+    except NoJudgeKeyError as error:
+        print(
+            f"{error} Or leave the scores of the judge out with --no-judge.",
+            file=sys.stderr,
+        )
+        return 1
+    except WrongChoiceError as error:
         print(error, file=sys.stderr)
         return 1
     if log is None:
         print("The run was stopped. The log holds what was done until then.")
         return STOPPED_EXIT_CODE
-    print_figures(log)
+    print_figures(log.results.scores if log.results else [])
     # Inspect prints the path too, but cuts it at the width of the terminal.
     print(f"Log: {log.location}")
     print(f"Status: {log.status}")

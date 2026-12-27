@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from judge_stand_in import JudgeStandIn, running_judge
 from model_stand_in import ModelStandIn, running_stand_in
 
 from app.config import Settings, get_settings
@@ -63,3 +64,18 @@ def settings(model_key: str) -> Settings:
 @pytest.fixture
 def evaluation_settings() -> EvaluationSettings:
     return EvaluationSettings()
+
+
+@pytest.fixture
+def judge() -> Iterator[JudgeStandIn]:
+    with running_judge() as stand_in:
+        yield stand_in
+
+
+@pytest.fixture
+def judge_key(monkeypatch: pytest.MonkeyPatch, judge: JudgeStandIn) -> str:
+    # A key made at run time, for the stand-in.
+    key = secrets.token_urlsafe(24)
+    monkeypatch.setenv("EVALUATION_JUDGE_API_KEY", key)
+    monkeypatch.setenv("EVALUATION_JUDGE_PROVIDER_ADDRESS", judge.address)
+    return key
