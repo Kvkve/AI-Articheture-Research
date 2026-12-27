@@ -1,6 +1,6 @@
 # The model key in the files of a run
 
-Written 2026-12-26. All links were read on 2026-12-26. The runs of this note used made-up keys, a new one for each run, and stand-ins on this computer. No real provider was asked. Nothing was mended: the owner chooses the way.
+Written 2026-12-26. All links were read on 2026-12-26. The runs of this note used made-up keys, a new one for each run, and stand-ins on this computer. No real provider was asked. The trials mended nothing. Later on the same day the owner chose a way for step 5, and the part for the judge was built: see "The owner's choice".
 
 ## How to read this note
 
@@ -12,9 +12,9 @@ Written 2026-12-26. All links were read on 2026-12-26. The runs of this note use
 
 1. In the product and in the evaluation, a repeated model key reaches one file, `events.jsonl` of the conversation. It does so after 400, 401 and 500, and after an error inside a stream. The page, the log of the backend and the database stayed clean.
 2. A repeated key of the judge reaches the log of Inspect and its trace file after 400, 401 and 500, and the screen after 400 and 401.
-3. No setting that I found stops either one. The hooks that work are `CopilotRequestHandler` of the SDK and `middleware` of the package `anthropic`. Both need a few lines of our own, and neither sees a key in a changed form.
+3. No setting that I found stops either one. The hooks that work are `CopilotRequestHandler` of the SDK and `middleware` of the package `anthropic`. Both need a few lines of our own, and neither sees a key in a changed form. For the product on Azure there is also a way with no long-lived key at all: tokens that live for an hour. It was read, not run.
 4. The documentation of the Anthropic API shows no error that repeats a key. It does not promise that none does.
-5. Proposal: for step 5, keys that expire soon, and the middleware for the judge. The request handler of the SDK is the way for the session file if the owner wants that closed in code.
+5. The owner chose for step 5: keys that expire, and the middleware for the judge. For the product on Azure the owner has not chosen yet.
 
 ## Where the key goes today
 
@@ -47,13 +47,17 @@ What the runs add to the older findings:
 - In the log of Inspect the key is in the error of the question, in the event `model` and in the event `error`. After 400 and 401 it is also in the event `logger`.
 - **The trace file can be moved.** `INSPECT_TRACE_FILE` names another file, and `INSPECT_TRACE_LEVEL` sets what goes in (source `inspect_ai/_util/logger.py`). Both were run and work. The page of Inspect on tracing names neither (by a tool). The folder also follows `HOME`.
 
+What a finder of the key could do: send requests with it, at the cost of the owner's account, until the key expires, is disabled or is deleted.
+
+Nobody has looked at the session files of real runs. Only the owner can search them, because the search needs the real key. The same search after step 5, before the keys are deleted, shows whether the real provider repeated a key in those runs. An empty result does not prove that it never does. The logs of Inspect are packed, so a search must unpack them first.
+
 ## The ways
 
 ### For the session file of the runtime
 
 | Way | Built on, and where found | Covers | Does not cover | Cost | Run or read |
 |---|---|---|---|---|---|
-| A handler for the requests to the model | `CopilotRequestHandler`, given as `models.request_handler` of the client. SDK, `copilot_request_handler.py` and `client.py` | 400, 401, 500, an error in a stream, text that is not JSON, a key in a header. The handler sees the reply before the runtime writes. The evaluation is covered too, because it uses the same module | The key in another form: its last characters stayed | About 25 lines of our own in the agent module. All traffic to the model goes through Python code of the backend: see below. The API group is marked experimental, and the README does not name it | Ran, in the product and in the evaluation |
+| A handler for the requests to the model | `CopilotRequestHandler`, given as `models.request_handler` of the client. SDK, `copilot_request_handler.py` and `client.py` | 400, 401, 500, an error in a stream, text that is not JSON, a key in a header. The handler sees the reply before the runtime writes. The evaluation is covered too, because it uses the same module | The key in another form: its last characters stayed | About 25 lines of our own in the agent module. All traffic to the model goes through Python code of the backend: see below. The mark "experimental" is on the group below it, `LlmInferenceHandler` in `_generated/rpc.py`. `CopilotRequestHandler` itself has no such mark. The README does not name it. A smaller form reads only the replies with an error and misses an error inside a stream (ran for 400, 401 and 500; the stream by reading) | Ran, in the product and in the evaluation |
 | Our own code writes the session files | `SessionFsProvider`, SDK, `session_fs_provider.py` | 400, 401 and 500, in what is written | The key in another form. The live events still hold the key | About 60 lines of our own: ten methods. `get_session_metadata` then found no conversation, so the product answered 500 until a copy asked the folder instead. All stored conversations depend on this code | Ran with 400, 401, 500. No long conversation, no restart |
 | The list of secret values of the SDK | `client.rpc.secrets.add_filter_values`, with `COPILOT_ENABLE_SECRET_FILTERING=true` | Nothing here. The list took the key, and `secrets.filter` hid it in a text. `events.jsonl` still held it | The session file | Small, but no use | Ran, with the runtime inside the process and as a process of its own |
 | The hook on an error | `on_error_occurred` with `suppressOutput`. The page on it says that this hides the output from the user (by a tool) | Nothing here | The session file | No use | Ran, with 400 |
@@ -61,7 +65,11 @@ What the runs add to the older findings:
 | Switch the session file off | None found. The page on persistence describes no switch (by a tool). `infinite_sessions` off took away `workspace.yaml` and `checkpoints`, and `events.jsonl` stayed with the key | Nothing | The session file | The product reads its history from this file, so it needs it | Ran with 400, and read |
 | Move the session files | `base_directory`, which the product uses today | Only the place | The key is still in a file | None | In use |
 | Delete the conversation | `delete_session` of the SDK, or delete the folder of the run | All forms, after the fact | The time until then, and copies | The history and the token counts of that conversation are lost | Read |
-| A key that expires soon | The provider: a key can be made for 3 hours, 1 day, 7 days or 30 days, and can be disabled or deleted (doc) | All forms and all places: a key in a file is of no use later | The time until it expires | No code. The owner makes a key for the run | Read |
+| A key that expires | The provider: a key can be made for 3 hours, 1 day, 7 days, 30 days or until a chosen date (doc) | All forms and all places: a key in a file is of no use later | The time until it expires | No code. The expiration cannot be changed after the key is made, so it must be long enough for the whole run. An organization can set a maximum. A disabled key can be turned on again; "Delete is permanent" (doc). For the product: it stops answering when the key expires, until the owner sets a new one | Read |
+| A token that lives for about an hour, for the product on Azure | The provider: Workload Identity Federation (doc). The SDK: `bearer_token_provider`, a field of `NamedProviderConfig` in `copilot/session.py` | All forms and all places, because no long-lived key is on Azure any more | The life of one token. A repeated token would still be written into the session file | See "The token way" below | Read, not run |
+| The sign-in with the command line tool `ant` of the provider | The page "Authentication": a short-lived token on the owner's own computer, with no key to create (doc) | The same, for a run on the owner's computer | The life of the token | It fits step 5 less well. It is one more tool to install. Nothing renews a token that is copied out of it (inference). The command of the project removes `ANTHROPIC_AUTH_TOKEN` | Read |
+| A proxy in front of the provider | `sub_filter` of nginx; "Modify Body" of mitmproxy | What its rule finds | nginx acts on HTML only and on the first match only, unless it is told otherwise (by a tool). "Modify Body" of mitmproxy 12.3.2 has no effect on streamed bodies (by the check for hand-made parts, not read by me). No gateway was found that says that it removes a key from the text of an error (by the same check) | One more program, which sees all traffic and must be kept up | Read |
+| A list of allowed IP addresses | The provider, in beta (doc) | It hides nothing. It is a second limit: a leaked key works only from the listed addresses | A finder behind a listed address | A setting for the whole organization, which can lock people out. The addresses of the product on Azure must be known and stay the same | Read |
 
 What it costs that the traffic passes through the backend, for the handler:
 
@@ -72,18 +80,32 @@ What it costs that the traffic passes through the backend, for the handler:
 - The tests of the backend gave the same result on a copy with the handler as on a copy without it: 276 passed, and the same 3 failed in both, because a copy lies in another folder. The browser tests were not run on it.
 - A mistake in this code would break every answer, and not only the failed ones. The handler that was tried reads each reply line by line, because one piece of the network can end inside the key.
 
+#### The token way, for the product on Azure
+
+All of this is read, and none of it was run.
+
+- **How it works** (doc). The product runs with a managed identity, an account that Azure gives to a program. Azure gives the program a signed token for it. The program sends that token to the provider and gets an access token back. The access token lives between 1 minute and 24 hours, 1 hour by default. The assistant in the console of the provider fills in 10 minutes. It also lives at most two times as long as what is left of the token of Azure.
+- **Where it enters the SDK** (source). `bearer_token_provider` is a function of ours that the runtime calls for a token. It wins over a fixed key, and the token goes out in the header `Authorization`.
+- **What it gives.** The program asks for each new token by itself, so nobody makes one by hand. No long-lived key is on Azure. The cause is gone, for every form and every place. The traffic keeps its path. The project has a managed identity on Azure already, and `azure-identity` is in the lock file of the backend. The page of the provider names that library as a way to get the token of Azure.
+- **What must be set up once.** At the provider, by an admin of the organization: an issuer, a service account and a rule. In Microsoft Entra: one app registration with its service principal. Two details break it when they are missed (doc). The longest life of a token of Azure must be raised to 86400 seconds at the issuer, because a managed identity gets tokens for up to 24 hours. And the rule must name the one identity, or every identity of the tenant could use it.
+- **What must be built.** Something must do the exchange and renew the token in time: the package `anthropic`, which has it ready and which the product does not have today, or a small request of our own.
+- **What does not fit yet.** The field, and the way of naming a provider that the product uses today, are marked experimental. `_without_key` in `backend/app/agent.py` cleans only the fixed key of the settings, so it would not clean such a token out of the errors that the module gives out. `begin_answer` refuses a message when no fixed key is set. The way works for this provider only.
+- **Not verified:** whether the runtime takes such a token for the type `anthropic`. A trial needs the provider, Azure and the owner's word.
+
 ### For the key of the judge
 
 | Way | Built on, and where found | Covers | Does not cover | Cost | Run or read |
 |---|---|---|---|---|---|
-| A middleware that replaces the key in a reply with an error | The argument `middleware` of `anthropic`, on its page "SDK middleware" (doc). Inspect hands the argument on (source) | Log, trace and screen: 400, 401, 500 with 3 and 0 retries, `Bearer` in front of the key, text that is not JSON. It runs at each try. A closed connection worked as before | The key in another form: last characters and base64 stayed. A key in a header of the reply: gone from the error, but Inspect itself records the headers earlier, and one copy stayed in the log. A key in a good reply | About 12 lines in `evaluation/runner/judge.py`. The path of the traffic does not change | Ran, through the command, on a copy |
+| A middleware that replaces the key in a reply with an error | The argument `middleware` of `anthropic`, on its page "SDK middleware" (doc). Inspect hands the argument on (source) | Log, trace and screen: 400, 401, 500 with 3 and 0 retries, `Bearer` in front of the key, text that is not JSON. It runs at each try. A closed connection worked as before | The key in another form: last characters and base64 stayed. A key in a header of the reply: gone from the error, but Inspect itself records the headers earlier, and one copy stayed in the log. A key in a good reply. An error inside a stream: see below | About 25 lines in `evaluation/runner/judge.py`, as built. The path of the traffic does not change | Ran, through the command, on a copy. Then built, with tests |
 | A middleware that leaves out the whole text of an error | The same | The same places, and also last characters and base64 | A key in a header: one copy stayed in the log | About 8 lines. The run no longer says why a request failed, only the status | Ran with 400 |
 | Our own HTTP client | The argument `http_client` of `anthropic` (doc), with a transport of `httpx2` | All that the first way covers, and also a key in a header and in a good reply | Last characters | About 25 lines. Inspect then leaves its own client settings out, such as its time to connect, so they must be set again | Ran with 400, 401, 500, a closed connection |
 | Hooks of Inspect | `inspect_ai.hooks` | Nothing | Its text says that hooks "must not mutate them in place" (source), about the events. So a hook can only watch | No use | Read |
 | Redaction of Inspect | `inspect_ai/_util/redact.py`, and pull request 6875 | Values under a name such as `api_key`, and addresses | The text of an error: "Matching is by name only" (by a tool) | It is on already | Read |
 | `log_samples=False` | An argument of `eval` | The log | Trace and screen | The log loses all questions, answers and errors, so the run is of no use | Ran with 400 |
 | `INSPECT_TRACE_LEVEL=CRITICAL`, or `INSPECT_TRACE_FILE` | Inspect (source) | The trace, or only its place | Log and screen | One variable | Ran with 400 |
-| A key that expires soon | As above | All forms and all places | The time until it expires | No code | Read |
+| A key that expires | As above | All forms and all places | The time until it expires | No code | Read |
+
+**The middleware and a stream.** `reviewer` found this gap. Inspect asks for a stream by itself when the limit of output tokens is 8192 or more (`AUTO_STREAMING_MAX_TOKENS`), or when thinking is asked for. An error inside a stream comes after the status 200, so the middleware lets it pass. `reviewer` ran it with a limit of 9000: the whole key was in the log and in the trace. The default of the project is 8000, so only a changed setting would open the gap. It is closed now: `make_judge` gives the argument `streaming=False` of Inspect's provider class, which wins over both reasons (source). A test runs with 9000 and sees no request for a stream. Above about 21,300 the package `anthropic` refuses a request that is not a stream, before it is sent. Each question then gets a clear error, and the judge gets no request (ran with 30,000).
 
 ## Packages that replace a secret in a text
 
@@ -103,21 +125,31 @@ None was installed. The facts are from the data of PyPI and the pages of the pro
 
 - The page on errors of the Anthropic API gives the form of an error and many messages word for word. None holds a key (doc).
 - For a wrong key, reports of others show the message "invalid x-api-key", which names the header and not the key (by a tool; https://docs.litellm.ai/docs/errors/anthropic/authentication-error).
+- The page "Authentication" names one more error 401 and its text, for a request from a browser. It holds no key (doc).
 - The page on keys shows errors about a key. They hold no key. One names a workspace by its id (doc).
 - **Unverified:** that no error ever repeats a key. No page that I read says so. The same holds for an error of a part between us and the provider.
 - An error can come inside a stream after the status 200 (doc, "Streaming messages"). So a way that looks only at the status misses that case for the agent.
 - Other providers differ. The help page of OpenAI speaks of comparing the key "shown in the error" (from a search result, unverified). The product can be set to another provider or address, and the risk changes then.
 
-## Proposal
+## The owner's choice
 
-The owner chooses. This is what I would do, and why.
+**For step 5**, on 2026-12-26, in the question dialog, the owner chose the first option, "过期密钥 + 评分侧拦截 (Recommended)". In English, as it was asked:
 
-1. **For step 5, make two keys that expire soon**, one for the agent and one for the judge, for example for 1 day, and disable them after the runs. It is the only way that covers every form of the key and every place, and it needs no code. The provider itself advises an expiration to limit a leak (doc).
-2. **For the judge, add the middleware that replaces the key.** It is a documented argument, it is small, it does not change the path of the traffic, and the reason of an error stays readable. Keep the headers of the reply: they say when to try again.
-3. **For the session file, do not change the product for step 5.** The only way that worked with little code puts all traffic to the model behind an API that is marked experimental. The documentation shows no case in which the provider repeats a key. With point 1, a key in a file is soon of no use.
-4. **If the owner wants the session file closed in code, take `CopilotRequestHandler`, and not `SessionFsProvider`.** Reasons for it: the product on Azure keeps its session files on a file share, its key lives long, or the provider is changed to one that repeats keys. Then it is a change of the product, with tests for 400, 401, 500, an error in a stream, and "Stop".
+- The owner makes two keys in the console of the provider that expire after 1 day, one for the agent and one for the judge, and deletes them after the runs.
+- The evaluation gets about 12 lines on the argument `middleware` of the package `anthropic`, which replace the key in the text of an error.
+- After the runs the files are searched for the key.
+- The code of the product does not change.
 
-The cost of this proposal: with points 1 to 3 the product on Azure stays as it is today. A model key that a provider repeats would lie in `events.jsonl` on the file share until somebody finds it.
+The middleware is built, in `evaluation/runner/judge.py`. It is longer than the 12 lines that were named, because it keeps the headers of the reply and carries its types.
+
+**For the product on Azure the owner has not chosen yet.** Nothing is built for it. Until then, a model key that a provider repeats would lie in `events.jsonl` on the file share until somebody finds it.
+
+## Proposal for the product on Azure
+
+1. The choice for a key that lives long is between two ways in code. **The token way removes the cause:** there is no long-lived key that could leak, in any form or place. **The request handler hides one symptom:** the whole key in the session file.
+2. I would try the token way first. It needs a trial with the provider and Azure, because nobody has seen the runtime take such a token.
+3. If the trial fails, or the product is set to another provider, take `CopilotRequestHandler`, and not `SessionFsProvider`. Then test 400, 401, 500, an error in a stream, and "Stop".
+4. A third choice needs no code: a key that expires, or that the owner replaces from time to time. The product stops answering when the key expires, until a new one is set.
 
 ## Not done, not verified, and assumptions
 
@@ -125,9 +157,9 @@ The cost of this proposal: with points 1 to 3 the product on Azure stays as it i
 - The runtime was not looked into. Why its list of secret values leaves the session file alone is not known.
 - `SessionFsProvider` was tried with one message only. The request handler was tried with the type `anthropic` only, and not on Linux or Azure.
 - The database was the SQLite file. A SQL Server was not run. The same code writes to both.
-- The two middlewares were not tried with a judge that sends a stream. An error event inside a stream has the status 200, so the middleware, which looks at the status, would miss it. The stand-in for the judge got requests with no stream.
+- The token way, the sign-in with `ant`, the proxies and the list of IP addresses were only read.
 - Assumption: "a message through the product" is a message through its API under uvicorn, as the page sends it. No browser was used.
-- The older record calls pull request 6875 of Inspect "closed". The page says that it was merged on 2026-12-02 (by a tool).
+- Pull request 6875 of Inspect is closed and merged, on 2026-12-02 (by a tool).
 - The trials left no trace of Inspect in the real home folder, because each had a home folder of its own. The tests of the project do leave traces there, as before.
 
 ## Sources
@@ -138,6 +170,11 @@ Read on 2026-12-26.
 - Claude API errors: https://platform.claude.com/docs/en/api/errors
 - Streaming messages: https://platform.claude.com/docs/en/build-with-claude/streaming
 - Authentication: https://platform.claude.com/docs/en/manage-claude/authentication
+- Workload Identity Federation: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation
+- The same with Microsoft Entra ID: https://platform.claude.com/docs/en/manage-claude/wif-providers/azure
+- The same, reference: https://platform.claude.com/docs/en/manage-claude/wif-reference
+- IP allowlisting: https://platform.claude.com/docs/en/manage-claude/ip-allowlist
+- `sub_filter` of nginx: https://nginx.org/en/docs/http/ngx_http_sub_module.html
 - Developer API keys: https://platform.claude.com/docs/en/manage-claude/api-keys
 - Copilot SDK, README for Python: https://raw.githubusercontent.com/microsoft/copilot-sdk/main/python/README.md
 - Copilot SDK, session persistence: https://raw.githubusercontent.com/microsoft/copilot-sdk/main/docs/features/session-persistence.md

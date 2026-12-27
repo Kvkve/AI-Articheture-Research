@@ -1,21 +1,28 @@
 # Tests of the command with a judge. The agent runs against the stand-in of the
 # backend's tests, and the judge against a stand-in of its own, through the
 # provider class of Inspect that a real run uses.
+import gzip
+import os
 import secrets
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from conftest import PREFIXES_OF_SETTINGS
 from inspect_ai.log import EvalLog, read_eval_log
 from judge_stand_in import JudgeStandIn, running_judge
 from model_stand_in import ModelStandIn
 
-from runner.config import EvaluationSettings
+from runner.config import EVALUATION_FOLDER, EvaluationSettings
 from runner.run_questions import main
 
 # Each question has one fact, so it takes two requests to the judge. The second
 # one lists no document.
 QUESTIONS = ["--ids", "qst_0011", "qst_0485"]
+
+# A run of three questions takes a few seconds. Only reached when it hangs.
+COMMAND_WAIT_SECONDS = 120
 
 
 @pytest.fixture
@@ -143,3 +150,83 @@ def test_the_command_stops_when_the_judge_has_no_key(
     assert "--no-judge" in error
     assert stand_in.message_requests() == []
     assert not (tmp_path / "logs").exists()
+
+
+@pytest.mark.usefixtures("model_key")
+def test_the_key_of_the_judge_is_nowhere_when_the_provider_repeats_it(
+    judge: JudgeStandIn,
+    judge_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # A process of its own, because Inspect opens its trace file once for each
+    # process.
+    monkeypatch.setenv("INSPECT_TRACE_FILE", str(tmp_path / "trace.log"))
+    monkeypatch.setenv("EVALUATION_JUDGE_MAX_RETRIES", "1")
+    # Only what the command needs, as in the test that starts it as a person does.
+    names = ("PATH", "HOME", "XDG_CACHE_HOME", "COPILOT_CLI_EXTRACT_DIR", "NO_PROXY")
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name in names or name.startswith(PREFIXES_OF_SETTINGS)
+    }
+    environment["PYTHONPATH"] = "../backend"
+    # One question for each status. Inspect tries only the 500 again.
+    for status in (400, 401, 500, 500):
+        judge.fail_and_repeat_the_key(status)
+    questions = "qst_0011 qst_0012 qst_0021"
+
+    # The command is fixed in this file, never taken from input.
+    finished = subprocess.run(  # noqa: S603
+        f"uv run --no-sync python -m runner.run_questions --ids {questions}".split(),
+        cwd=EVALUATION_FOLDER,
+        check=False,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=COMMAND_WAIT_SECONDS,
+    )
+
+    assert finished.returncode == 0, finished.stderr
+    # Four, and not more: the package of the provider has read the header that
+    # tells it not to try again, so the headers of the replies have stayed.
+    assert len(judge.requests) == 4
+    for request in judge.requests:
+        assert request.headers["authorization"] == f"Bearer {judge_key}"
+
+    log = kept_log(tmp_path)
+    # Inspect packs the trace file when the process ends.
+    trace = gzip.decompress((tmp_path / "trace.log.gz").read_bytes()).decode()
+    # The screen breaks a long word over two lines.
+    screen = "".join((finished.stdout + finished.stderr).split())
+    for text in (log.model_dump_json(), trace, screen):
+        assert judge_key not in text
+
+    # The reason can still be read, so each place did hold the text of the error.
+    assert "[key removed]" in trace
+    assert "[keyremoved]" in screen
+    assert log.samples is not None
+    assert len(log.samples) == 3
+    for sample, status in zip(log.samples, (400, 401, 500), strict=True):
+        assert sample.error is not None
+        assert (
+            f"The stand-in answers {status} on purpose. "
+            "It got Bearer [key removed] as the key."
+        ) in sample.model_dump_json()
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+def test_the_judge_is_never_asked_for_a_stream(
+    judge: JudgeStandIn, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Far enough above the limit from which Inspect streams by itself, 8192.
+    monkeypatch.setenv("EVALUATION_JUDGE_MAX_OUTPUT_TOKENS", "9000")
+
+    assert main(["--ids", "qst_0011"]) == 0
+
+    assert len(judge.requests) == 2
+    for request in judge.requests:
+        assert request.body["max_tokens"] == 9000
+        assert not request.body.get("stream")
+    [sample] = kept_log(tmp_path).samples or []
+    assert sample.error is None

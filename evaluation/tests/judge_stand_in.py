@@ -34,11 +34,31 @@ def whole_answer(request: Request) -> Response:
     return Response(json.dumps(answer), content_type="application/json")
 
 
+def error_that_repeats_the_key(request: Request, status: int) -> Response:
+    # The whole value of the header, so "Bearer" and the key.
+    given = request.headers["authorization"]
+    message = f"The stand-in answers {status} on purpose. It got {given} as the key."
+    error = {"type": "error", "error": {"type": "api_error", "message": message}}
+    response = Response(json.dumps(error), status, content_type="application/json")
+    # The package of the provider would try a 500 again by itself. This header
+    # tells it not to.
+    response.headers["x-should-retry"] = "false"
+    return response
+
+
 class JudgeStandIn:
     def __init__(self, server: HTTPServer) -> None:
         self._server = server
         self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
             whole_answer
+        )
+
+    def fail_and_repeat_the_key(self, status: int) -> None:
+        # Covers one request. Several calls cover the next requests in order.
+        self._server.expect_oneshot_request(
+            MESSAGES_PATH, method="POST"
+        ).respond_with_handler(
+            lambda request: error_that_repeats_the_key(request, status)
         )
 
     @property
