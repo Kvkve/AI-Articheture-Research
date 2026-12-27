@@ -4,6 +4,8 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+# Comes with the package anthropic, which is pinned. The middleware below hands
+# that package its own type back.
 import httpx2
 from anthropic import APIRequest, AsyncAPIResponse, AsyncCallNext
 from inspect_ai.model import GenerateConfig, Model, get_model
@@ -36,9 +38,10 @@ def remove_key_from_errors(key: str) -> Middleware:
     # A provider may repeat the key in the text of an error, and Inspect writes
     # that text into its log, into its trace file and on the screen.
     #
-    # Not covered: the key in another form, such as only its last characters,
-    # and the key in a header of the reply, which Inspect records before this
-    # runs. Keys that expire soon are the cover for those.
+    # Not covered: the key in another form, such as only its last characters; a
+    # reply with no error, such as one with the status 200, which passes
+    # unchanged; and the header "request-id", of which Inspect records one copy in
+    # its log before this runs. Keys that expire soon are the cover for those.
     async def remove_key(
         request: APIRequest, call_next: AsyncCallNext
     ) -> AsyncAPIResponse[Any] | httpx2.Response:
@@ -47,9 +50,10 @@ def remove_key_from_errors(key: str) -> Middleware:
         if reply.is_success:
             return answer
         body = await reply.aread()
-        # The other headers stay, because they say when to try again.
+        # The other headers stay, because they say when to try again. The package
+        # puts the header "request-id" into the text of its error.
         headers = [
-            (name, value)
+            (name, value.replace(key, KEY_REMOVED))
             for name, value in reply.headers.multi_items()
             if name.lower() not in HEADERS_OF_THE_OLD_BODY
         ]

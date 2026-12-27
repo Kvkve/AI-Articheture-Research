@@ -215,6 +215,23 @@ def test_the_key_of_the_judge_is_nowhere_when_the_provider_repeats_it(
         ) in sample.model_dump_json()
 
 
+@pytest.mark.usefixtures("model_key")
+def test_the_key_of_the_judge_in_a_header_is_not_in_the_text_of_the_error(
+    judge: JudgeStandIn, judge_key: str, tmp_path: Path
+) -> None:
+    judge.fail_with_the_key_in_a_header()
+
+    assert main(["--ids", "qst_0011"]) == 0
+
+    [sample] = kept_log(tmp_path).samples or []
+    assert sample.error is not None
+    assert "request_id: req_[key removed]" in sample.error.message
+    assert judge_key not in sample.error.model_dump_json()
+    # One copy stays in the log. Inspect records the ids of the replies itself,
+    # before the middleware sees them, in the event of the call. So this test does
+    # not say that the log is free of the key.
+
+
 @pytest.mark.usefixtures("model_key", "judge_key")
 def test_the_judge_is_never_asked_for_a_stream(
     judge: JudgeStandIn, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

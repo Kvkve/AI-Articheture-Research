@@ -46,6 +46,15 @@ def error_that_repeats_the_key(request: Request, status: int) -> Response:
     return response
 
 
+def error_with_the_key_in_a_header(request: Request) -> Response:
+    key = request.headers["authorization"].removeprefix("Bearer ")
+    message = "The stand-in answers 400 on purpose."
+    error = {"type": "error", "error": {"type": "api_error", "message": message}}
+    response = Response(json.dumps(error), 400, content_type="application/json")
+    response.headers["request-id"] = f"req_{key}"
+    return response
+
+
 class JudgeStandIn:
     def __init__(self, server: HTTPServer) -> None:
         self._server = server
@@ -60,6 +69,11 @@ class JudgeStandIn:
         ).respond_with_handler(
             lambda request: error_that_repeats_the_key(request, status)
         )
+
+    def fail_with_the_key_in_a_header(self) -> None:
+        self._server.expect_oneshot_request(
+            MESSAGES_PATH, method="POST"
+        ).respond_with_handler(error_with_the_key_in_a_header)
 
     @property
     def address(self) -> str:
