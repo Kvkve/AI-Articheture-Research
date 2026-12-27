@@ -260,6 +260,7 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 - Score the answers of a kept log again, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.score_again logs/<name of the log>.eval`. `--judge anthropic/claude-haiku-5-5` names another judge than the one of the settings. It needs only the key of the judge, starts no agent, and writes the new scores into the same file. When one request to the judge fails for good, the log stays as it was.
 - Check the judge with the 207 controls, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls`, with `--judge` as above. It needs only the key of the judge and starts no agent. The log goes to `evaluation/logs/`.
   - **With a real key and the real address, each of these two commands costs money for the judge.** Each such run needs the owner's yes, and the owner types the key.
+- Print the tables on the judges of one log, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables logs/<name of the log>.eval`. The log is one of a run or of the controls. It needs no key, calls no model and costs nothing.
 
 ### Trials with the real model
 

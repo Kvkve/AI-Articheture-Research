@@ -11,6 +11,15 @@ dependencies = [
     # Inspect needs it to ask a judge of this provider, and does not install it.
     # Pinned next to Inspect, so that a judge gets the same requests every time.
     "anthropic==2.25.0",
+    # The three below are for the tables of runner/show_tables.py. Each is pinned
+    # because its license and the parts inside it were read for this version
+    # only. A new version needs a new read: see docs/sources.md.
+    # Cohen's kappa, which says how far two judges agree.
+    "nltk==3.10.4",
+    # The tables themselves: Inspect gives the samples of a log as a DataFrame.
+    "pandas==3.1.2",
+    # Inspect makes its tables with it, and does not install it or pandas.
+    "pyarrow==27.0.0",
 ]
 
 [tool.uv.sources]
@@ -46,6 +55,13 @@ known-first-party = ["app", "runner"]
 # mypy cannot take over the settings file of another project.
 strict = true
 mypy_path = ["../backend", "../backend/tests"]
+
+[[tool.mypy.overrides]]
+# pandas 3.1.2 and nltk 3.10.4 are installed without the marker file py.typed, so
+# mypy does not read their types and would report the imports as errors. pyarrow
+# has none either, but only Inspect imports it.
+module = ["pandas", "nltk.metrics.agreement"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 # The code of the backend, and the stand-in for the model provider, which is

@@ -1,3 +1,4 @@
+import json
 import os
 import secrets
 from collections.abc import Iterator
@@ -79,3 +80,30 @@ def judge_key(monkeypatch: pytest.MonkeyPatch, judge: JudgeStandIn) -> str:
     monkeypatch.setenv("EVALUATION_JUDGE_API_KEY", key)
     monkeypatch.setenv("EVALUATION_JUDGE_PROVIDER_ADDRESS", judge.address)
     return key
+
+
+@pytest.fixture
+def three_questions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Two questions with an answer and one with none, in a file of their own.
+    lines = [
+        json.dumps(
+            {
+                "question_id": name,
+                "question": f"The question {name}?",
+                "gold_answer": f"The expected answer of {name}.",
+                "question_type": question_type,
+                "source_types": [],
+                "expected_doc_ids": [],
+                "answer_facts": [f"The fact of {name}."],
+                "project": None,
+            }
+        )
+        for name, question_type in (
+            ("one", "basic"),
+            ("none", "info_not_found"),
+            ("two", "broad"),
+        )
+    ]
+    file = tmp_path / "questions.jsonl"
+    file.write_text("\n".join(lines), encoding="utf-8")
+    monkeypatch.setenv("EVALUATION_QUESTIONS_FILE", str(file))
