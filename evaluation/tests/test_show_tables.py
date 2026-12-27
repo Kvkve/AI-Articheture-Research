@@ -337,6 +337,33 @@ def test_an_answer_that_was_scored_later_is_counted_with_its_old_error(
     assert "single facts mockllm/other 1 2 0 0.000\n" in printed
 
 
+def test_a_long_list_of_facts_is_counted_when_the_judge_failed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Inspect leaves a value of more than 1,024 characters out of its short form of
+    # a log. With a failed judge, the facts are known from the question only.
+    facts = [f"Fact {number}: {'a long text ' * 10}" for number in range(12)]
+    judge = PlannedJudge({"": "ERROR"})
+    log_file = make_log(tmp_path, [judge], question("a", answer_facts=facts))
+
+    printed = printed_by(log_file, capsys)
+    assert "single facts mockllm/planned 1 0 12 1.000\n" in printed
+
+
+def test_a_log_with_no_finished_answer_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    no_answer = question("no answer")
+    assert no_answer.metadata is not None
+    del no_answer.metadata["made_up_answer"]
+    log_file = make_log(tmp_path, [PlannedJudge({"": ALIGNED})], no_answer)
+
+    printed = printed_by(log_file, capsys)
+    assert "Answers: 0\nLeft out, with no finished answer: 1\n" in printed
+    assert "This log has no finished answer.\n" in printed
+    assert "No judge scored this log.\n" not in printed
+
+
 def test_a_log_that_no_judge_scored_gives_a_line_for_each_part(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

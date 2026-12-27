@@ -254,7 +254,10 @@ def print_tables(log: EvalLog) -> None:
         print_table(count_controls(samples, verdicts))
 
     print("\n== What a judge could not score")
-    if verdicts.empty:
+    if samples.empty:
+        # The run may have had a judge, which was then never asked.
+        print("This log has no finished answer.")
+    elif verdicts.empty:
         print("No judge scored this log.")
     else:
         print_table(count_missing(verdicts))
