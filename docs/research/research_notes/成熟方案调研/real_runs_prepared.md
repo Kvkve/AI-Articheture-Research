@@ -1,0 +1,965 @@
+# The runs on the real model, prepared (2026-12-28)
+
+The preparation of step 5 of task 5 of the second milestone. Written by `implementer` on
+2026-12-28, US Eastern Time. **No real model was called and no real key was used.** The
+owner has not yet agreed to the runs, to a number of repeats or to a spend limit.
+
+The four parts: the commands as the owner will type them; the dry runs against stand-ins; what
+leaves the machine; and the estimate of the cost. The ways to search for the keys are compared
+in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5 in
+`docs/tasks.md`.
+
+## The result in short
+
+- Each command ran at full size against the stand-ins, by the same start.
+- Expected cost of the whole step with 3 scorings and 3 runs of each question: about 9 US
+  dollars. Low: about 3. With 2 and 2 about 7, with 5 and 5 about 14. The code itself has no
+  limit on the cost.
+- Everything goes to one address, that of the provider. Part 3 lists it.
+- The search for the two keys is built, `runner.search_for_keys`, and follows each paid command.
+- The dry runs showed nothing that stops the step. Seven things stay open: section 2.6.
+
+## 1. The commands, in their order
+
+Words used here:
+
+- **Agent**: the product's own agent. It answers the questions with `claude-haiku-5-5`.
+- **Judge**: a model that scores the answers. There are two: `claude-sonnet-5-6`
+  is the judge of the plan, and `claude-haiku-5-5` is the second judge.
+- **Log**: one file, `evaluation/logs/<time>_<task>_<id>.eval`. It holds a run.
+- **Scoring**: one pass of one judge over the answers of a log.
+- **Control**: a text whose right verdict is known. It checks the judge.
+- **Exit code**: the number a command ends with. 0 means "went well" to the
+  shell. Here 0 does not always mean that something was scored.
+
+### 1.1 Before the first command
+
+#### The keys, in the console of the provider
+
+- Make two keys, one for the agent and one for the judge. Both expire after 1 day. The
+  expiration is chosen when a key is made: 3 hours, 1 day, 7 days, 30 days or a date of
+  one's own. It cannot be changed later. An expired key can only be deleted.
+- **Set the scope of each key to one workspace, not to the organization.** A key for the
+  whole organization needs the header `anthropic-workspace-id` in each request. The
+  commands do not send it, so every request would get an error 400. A key for one
+  workspace needs no such header.
+- "Disable" can be undone. "Delete" is permanent.
+- The source of these points: https://platform.claude.com/docs/en/manage-claude/api-keys,
+  read on 2026-12-28 by `implementer` and by the main agent.
+- A suggestion, which the owner has not answered: a workspace of its own for this step,
+  with a monthly spend limit. Only the owner can set it, in the console.
+  It is the one real cap on the cost. When it is reached, requests get an error
+  400, so a second scoring that runs then is lost. So set it well above the
+  expected cost: see part 4. Sources, read 2026-12-28:
+  https://platform.claude.com/docs/en/manage-claude/workspaces and
+  https://platform.claude.com/docs/en/api/rate-limits. Not tried here.
+
+#### The terminal
+
+Type these lines one at a time into a terminal tab. Paste no line that begins
+with `#`: this shell does not take it for a comment.
+
+```
+cd <the main checkout>/.claude/worktrees/task-5-step-4/evaluation
+env -i HOME="$HOME" PATH="$PATH" TERM="$TERM" LANG=en_US.UTF-8 zsh -f
+printf 'Key of the agent: ' ; read -rs POC_MODEL_API_KEY ; echo ; export POC_MODEL_API_KEY
+printf 'Key of the judge: ' ; read -rs EVALUATION_JUDGE_API_KEY ; echo ; export EVALUATION_JUDGE_API_KEY
+echo "${#POC_MODEL_API_KEY} and ${#EVALUATION_JUDGE_API_KEY} characters" ; [[ $POC_MODEL_API_KEY != $EVALUATION_JUDGE_API_KEY ]] && echo "two different keys"
+```
+
+Why each line is as it is:
+
+1. `cd`: the runs start in the worktree `task-5-step-4`, after the pull request of this
+   preparation is merged and the branch there is brought to `main`. Git ignores `logs/`
+   and `runs/`, so **they are deleted with the worktree**: copy them before it is removed.
+2. `env -i ... zsh -f`: a new shell inside the tab, with only four variables.
+   `-f` reads no start file of the user. So no setting, no proxy and no other
+   key of this computer reaches a run, and this shell keeps no history file.
+   If this computer needs a proxy to reach the internet, the first request
+   fails: then stop and ask.
+3. and 4. `read -rs`: `-s` does not show what is typed. The key is on no command
+   line and in no file. `export` hands it to the commands of this shell only.
+   Wait for the prompt before you paste, then press Return.
+5. Shows only the lengths, so that an empty or half paste is seen early.
+
+The main agent never sees a key: it is not on the screen. Never type `echo` or
+`env` with a key. `exit` ends this inner shell, and both keys are gone from it.
+The lines were typed into a real zsh in a made-up terminal with made-up keys: the
+keys were not on the screen and not in `~/.zsh_history` (dry runs 36 and 37).
+
+### 1.2 The settings of every real run
+
+The owner sets the two keys and nothing else. All other values are defaults.
+
+| Variable | Value in the real run | Where it comes from |
+|---|---|---|
+| `POC_MODEL_API_KEY` | the key of the agent | typed. Plan, "Step 5" |
+| `EVALUATION_JUDGE_API_KEY` | the key of the judge | typed. The same lines |
+| `POC_MODEL_NAME` | `claude-haiku-5-5` | default, `backend/app/config.py` |
+| `POC_MODEL_PROVIDER_TYPE` | `anthropic` | default, the same file |
+| `POC_MODEL_PROVIDER_ADDRESS` | `https://api.anthropic.com` | default, the same file |
+| `POC_SYSTEM_PROMPT` | the prompt of the product, 255 characters | default, the same file |
+| `POC_ANSWER_WAIT_SECONDS` | 120 | default, the same file |
+| `POC_MOST_TOOL_CALLS_PER_ANSWER` | 10. The agent has no tool | default, the same file |
+| `EVALUATION_JUDGE_MODEL_NAME` | `anthropic/claude-sonnet-5-6`. The argument `--judge` replaces it | default, `evaluation/runner/config.py`; the owner's choice, plan, "The judge model" of 2026-12-26 |
+| `EVALUATION_JUDGE_PROVIDER_ADDRESS` | `https://api.anthropic.com` | default, the same file |
+| `EVALUATION_JUDGE_MAX_OUTPUT_TOKENS` | 8000 | default, the same file; as in the real check of 2026-12-24 |
+| `EVALUATION_JUDGE_MAX_RETRIES` | 3 | default, the same file |
+| `EVALUATION_JUDGE_TRY_TIME_LIMIT_SECONDS` | 180 | default, the same file |
+| `EVALUATION_JUDGE_MAX_CONNECTIONS` | 8 | default, the same file |
+| `EVALUATION_QUESTION_TIME_LIMIT_SECONDS` | 1800 | default, the same file |
+| `EVALUATION_RUNTIME_VERSION_WAIT_SECONDS` | 30 | default, the same file |
+| `EVALUATION_QUESTIONS_FILE` | `test_documents/chosen_questions.jsonl`, 42 questions with 173 facts | default, the same file |
+| `EVALUATION_LOG_DIRECTORY` | `evaluation/logs` | default, the same file |
+| `EVALUATION_RUNS_DIRECTORY` | `evaluation/runs` | default, the same file |
+| `EVALUATION_PRICE_LIST_PROVIDER` | `anthropic`, for the tables | default, the same file |
+
+Set by the runtime of the SDK, not by a setting of the project: at most 128,000
+output tokens for one request of the agent, effort "medium", temperature 1.
+
+### 1.3 The runs
+
+"Sonnet" and "Haiku" stand for the two judges. "n" is the number that is open.
+
+| Run | What | Key | Requests of the agent | Requests to a judge |
+|---|---|---|---|---|
+| 1 | Small run, 1 question | both | 1 | 2 to Sonnet |
+| 2 | Small scoring | judge | 0 | 2 to Haiku |
+| 3 | The run with no knowledge | both | 42 | 215 to Sonnet |
+| 4 | The scores of the second judge | judge | 0 | 215 to Haiku |
+| 5 | The controls, Sonnet | judge | 0 | 377 to Sonnet |
+| 6 | The controls, Haiku | judge | 0 | 377 to Haiku |
+| 7 | The repeated scoring, each further one | judge | 0 | 215 to one judge |
+| 8 | The repeated runs, n of each question | both | 42 n | 215 n to Sonnet |
+| 9 | The tables | none | 0 | 0 |
+
+These are the numbers when nothing is tried again. 215 is one request for each of
+the 42 questions and one for each of the 173 facts. 377 is one for each of the
+207 controls and one for each of 170 facts: the three questions with no answer in
+the documents have no control "expected answer".
+
+**Look at the address first.** Each command prints the model, the address and the
+number before its first request. Runs 1, 3 and 8 print `Address of the provider:`
+and `Address of the judge's provider:`; the others print the second one. In a real
+run both are `https://api.anthropic.com`. There is no pause after these lines:
+the first request follows at once, and Ctrl-C is the way to stop.
+
+#### Run 1: the small run
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.run_questions --ids qst_0011
+RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
+```
+
+- The plan asks for one single request to each judge. No command sends exactly
+  one with the file of the questions. This is the smallest start: one question
+  with one fact is 1 request of the agent and **2** to the judge. The two have
+  different prompts, so both forms are tried. See section 1.6 for exactly one.
+- It writes one log, one folder in `evaluation/runs/` and one trace file.
+- The second line puts the name of the newest log into the variable `RUN`. Its
+  names begin with the time, so the last one is the newest.
+- Went well: `correctness_claude-sonnet-5-6: ... (1 with a score, 0 with no score)`,
+  the same for the two lines of completeness, no word `WARNING`, `Status: success`.
+- Went wrong: `WARNING: 1 of 1 executed samples (100%) had errors and were not
+  scored.` and `nan (0 with a score, ...)`. **The exit code is 0 all the same.**
+
+#### Run 2: the small scoring
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge anthropic/claude-haiku-5-5
+```
+
+- 2 requests to Haiku as the judge. It writes the scores into the log of run 1.
+- Went well: `Answers to score: 1`, then three lines with `1 with a score`.
+- Went wrong: `The scoring failed. The log is unchanged. <reason>`, exit code 1.
+
+**Then look whether the code could read the verdicts of both judges, before run 3:**
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $RUN
+```
+
+- The table "What a judge could not score" has six rows: completeness, correctness and
+  single facts, for each of the two judges. In each row the column "with a verdict" must
+  be 1 and the column "with no verdict" must be 0.
+- A row with 1 under "with no verdict" means: the judge answered, and the code found no
+  verdict in the reply. Do not start run 3. Exit codes and warnings do not show this case:
+  see section 1.4.
+- Right after run 1 the same can be seen for Sonnet in two lines of that command: the one
+  that begins with `correctness_` and the one that begins with
+  `completeness_no_verdict_left_out` must both say `(1 with a score, 0 with no score)`. The
+  line `completeness_no_verdict_is_wrong` says that also when no verdict was read.
+- It costs nothing. `runner.show_run $RUN` gives the real tokens of both judges too.
+
+#### Run 3: the run with no knowledge
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.run_questions --number 42
+RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
+```
+
+- `--document-set none` is the default, so the log says "no knowledge".
+- One question at a time: the agent answers, then Sonnet scores.
+- It writes one log, one folder in `runs/` with 42 conversations, one trace.
+- Went well: `Questions: 42`, `Runs of each question: 1`, then
+  `correctness_claude-sonnet-5-6: <share> (42 with a score, 0 with no score)`.
+  `document_recall: 0.000 (39 with a score, 3 with no score)` is right: the agent
+  has no documents, and 3 questions list none.
+- Went wrong: a line `WARNING: <k> of 42 executed samples ... had errors`. One
+  failed question does not stop the others. Its finished scores stay.
+- Type the line `RUN=...` right after the run. Runs 4 and 7 need this name.
+
+#### Run 4: the scores of the second judge
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge anthropic/claude-haiku-5-5
+```
+
+- It adds the scores `correctness_claude-haiku-5-5` and
+  `completeness_claude-haiku-5-5` to the log of run 3.
+- Went well: `Answers to score: 42`, `Left out, with no finished answer: 0`, and
+  three lines with 42 scores.
+
+#### Runs 5 and 6: the controls
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls
+PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls --judge anthropic/claude-haiku-5-5
+```
+
+- Each writes a log of its own, `..._controls_....eval`, and one trace.
+- Went well: `Controls: 207`, `207 with a score, 0 with no score` for correctness,
+  `Controls that ended with an error: 0`. `39 with a score, 168 with no score` for
+  completeness is right: only the 39 expected answers are scored for it.
+- For a kind `..._must_fail` the best share is 0.000, for `..._must_pass` 1.000.
+- Exit code 1 when no control got a score for correctness.
+
+#### Run 7: the repeated scoring
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN
+PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge anthropic/claude-haiku-5-5
+```
+
+- `$RUN` is still the log of run 3. Each start adds one more scoring, with
+  `_scoring_2`, `_scoring_3` and so on behind its name.
+- "k scorings in all" is k - 1 starts of each line, because runs 3 and 4 are the first.
+- Use it on the log of run 3 and not on that of run 8: a failure then loses 215
+  requests and not 215 n.
+
+#### Run 8: the repeated runs, here with n = 3
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.run_questions --number 42 --repeats 3
+REPEATED=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $REPEATED
+```
+
+- n must be in one command. "Right at least once" and "right every time" are
+  worked out inside one log, so three starts of run 3 would not give them.
+- Went well: `Questions: 42`, `Runs of each question: 3`, and lines with `mean`,
+  `at_least_1` and `at_least_3`. The numbers behind them count questions, so 42.
+- **With repeats these lines can hide failures**: a question counts as scored when
+  one of its runs is. Look for the line `WARNING: ... had errors`.
+
+#### Run 9: the tables
+
+They need no key and cost nothing. Close the inner shell with `exit` only after the last
+search for the keys. `CONTROLS` is one of the two logs of the controls:
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $RUN
+PYTHONPATH=../backend uv run --no-sync python -m runner.show_run $RUN
+PYTHONPATH=../backend uv run --no-sync python -m runner.compare_runs $RUN $REPEATED
+CONTROLS=$(ls logs/*_controls_*.eval | tail -1) ; echo $CONTROLS
+PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $CONTROLS
+PYTHONPATH=../backend uv run --no-sync python -m runner.show_run $CONTROLS
+```
+
+- Do the last three also for the other log of the controls, and the first two for
+  `$REPEATED`. `tail -1` gives Haiku, `tail -2 | head -1` gives Sonnet.
+- `show_tables` prints only. `show_run` writes three CSV files next to the log, and
+  `compare_runs` two next to the second log. A wide terminal helps: `show_run`
+  printed 699 lines for run 3 with five scorings, at 160 columns. The CSV files are easier
+  to read.
+- After an `exit`, type the lines with `RUN=`, `REPEATED=` and the `cd` again. Take
+  care then: `tail -1` gives the newest log, which is the one of run 8.
+
+### 1.4 Exit code 0, and still nothing was scored
+
+Seen in the dry runs. So read the lines, not the exit code.
+
+| Command | What happened | Exit code | What shows it |
+|---|---|---|---|
+| `run_questions` | The judge refuses every request (401) | 0 | `nan (0 with a score, ...)`, `WARNING: 3 of 3 ... (100%)` |
+| `run_questions` | The agent's key is refused (401) | 0 | No line of a score at all, the same warning |
+| `run_questions` | The limit of the judge is 30,000 output tokens: no request to the judge is sent | 0 | `nan`, the warning, "Streaming is required" |
+| `run_questions` | The judge answers, but gives no verdict | 0 | `nan (0 with a score, 3 with no score)` for correctness, **and no warning**. `completeness_no_verdict_is_wrong: 0.000 (3 with a score)` looks like a real result |
+| `run_questions` | The provider fails for good (500) | 0 | The warning |
+| `score_again` | The judge gives no verdict | 0 | The same as above, no warning |
+| `show_tables`, `show_run`, `compare_runs` | The log has no score | 0 | A line such as "This log has no finished answer." |
+
+Exit code 1: `score_again` when one request fails for good, or with the limit of
+30,000; `run_controls` when no control got a score for correctness; a missing key.
+Exit code 130: stopped with Ctrl-C.
+
+### 1.5 The order of a session, and where to stop
+
+**The search for the keys follows each paid command**, in the same shell:
+
+```
+PYTHONPATH=../backend uv run --no-sync python -m runner.search_for_keys
+```
+
+Why each time and not only at the end: Inspect keeps only its 10 newest trace files. Each
+process of Inspect that runs questions or controls removes older ones when it starts. A run
+of the checks by any session starts such processes, also the hook at the end of a turn of
+the main agent. So a trace of step 5 can be gone when the last command ends. The search
+takes the keys from the two variables of the shell, costs nothing and takes a few seconds.
+Its last lines must be `A key was found: no` and `Not read, or empty: 0`. If a key was
+found, stop before the next run, and tell the main agent which key and which file it was, and
+never the key itself.
+
+1. The branch of the worktree is at `main`. Make the two keys. The day of the keys begins.
+2. Open the shell and type the keys (section 1.1).
+3. Run 1, then the search. Run 2, then the search. Then the look at the verdicts of both
+   judges, with `runner.show_tables` (at run 2 above). **Stop here if anything is wrong**:
+   about 1 cent is spent.
+4. Run 3, then the search. **Safe stop after it.** The answers and the scores of Sonnet are
+   kept. `runner.show_run $RUN` now gives the real tokens, so the estimate of the rest can be
+   corrected before more is spent.
+5. Run 4, then the search. Safe stop.
+6. Run 5, then the search. Run 6, then the search. Safe stop after each. Look at the shares:
+   a judge that fails its controls makes the later runs of little use. Stop and talk then.
+7. Run 7, one start at a time, each with the search after it. Safe stop after each.
+8. Run 8, then the search. Safe stop.
+9. One last search, before `exit`, in the same shell.
+10. `exit`. Then delete both keys in the console. Do not only disable them.
+11. Run 9, the tables. The main agent can do this alone.
+12. The logs and the session files are copied out of the worktree before it is removed.
+
+What a stop in the middle of a run loses:
+
+- **Runs 2, 4 and 7, `score_again`.** The finding of step 3: one request that fails
+  for good, or Ctrl-C, loses all verdicts of that scoring that are already paid
+  for. The log stays as it was. In dry run 27 the 5th request failed; 9 had been
+  sent, and no verdict was kept. Start the same command again: it costs a full
+  scoring again.
+- **Runs 3 and 8.** What was done until then stays in the log. But `score_again`
+  takes only a log with the status "success", so a stopped run cannot get the
+  second judge. In practice run 3 is started again from the beginning.
+- **Runs 5 and 6.** The log keeps what was done. There is no way to go on, so
+  they start again from the beginning.
+- Between two runs nothing is lost. Runs with new keys on another day fit
+  together, because each log is a file of its own.
+
+What must fit into the one day of the keys: steps 2 to 9, the searches too, since they
+need the keys. The runs may take 30 to 80 minutes, plus typing and reading (unverified, see
+part 4). Step 11 needs no key. If the day ends too early, a request gets an
+error 401: runs 3 and 8 go on through all questions, end with exit code 0 and score
+nothing more. New keys are then needed.
+
+**The trace files.** Each start of `run_questions` and `run_controls` makes one, so step 5
+makes 5; `score_again` made none in the dry runs. One run of `./scripts/check.sh` left 2
+new ones and pushed out the oldest, seen in two runs on 2026-12-28. So one check removes
+little, and several checks or more dry runs remove all of step 5. It is better that no check runs on this computer between a
+paid command and its search.
+
+### 1.6 What an existing command cannot do
+
+Nothing of this is mended in the preparation.
+
+- **Exactly one request to a judge.** With the file of the questions the least is 2,
+  since each question lists a fact. The smallest change needs no code: a file with
+  one question and an empty list of facts, given with `EVALUATION_QUESTIONS_FILE`,
+  and `--number 1`. Dry run 35 did this: 1 request of the agent and exactly 1 to
+  the judge. Not recommended: two requests try both prompts, for less than 1 cent more.
+- **Go on after a failed request in a second scoring.** Not possible. Inspect has no
+  ready-made way, by the record of step 3.
+- **Go on with a stopped run.** Not possible with the commands of the project.
+- **Stop with an exit code that is not 0 when a run scored nothing.** `run_controls`
+  does it, `run_questions` and `score_again` do not. The smallest change is a check
+  such as `has_a_correctness_score` in `run_questions.py`. Not needed for step 5
+  when the owner reads the lines.
+- **Count the answers that say "I do not know".** The record of step 5 asks for it. No
+  score gives it: the way waits for the owner (`docs/status.md`, point 12). It would be one
+  more request for each answer, 42 for each pass. It can be scored later from a kept log,
+  with a key that is valid then.
+- **Compare run 3 with run 8 as a whole.** `compare_runs` pairs only run 1 of each question.
+- **Put the two judges of the controls into one table.** `compare_runs` runs on the two
+  logs, but their scores have different names, so it only says so. Read the two
+  outputs of `show_tables`.
+- **The control with text that imitates the marks of the grader** is not built. The owner was
+  not asked yet (`docs/status.md`, point 12).
+
+### 1.7 The two open numbers
+
+The plan leaves open how often a scoring and a run are repeated. **The owner has
+not chosen.** The costs are the expected ones of part 4.
+
+| Number | Options | Expected cost |
+|---|---|---|
+| k, scorings in all by each judge, on the log of run 3 | 2, 3 or 5 | $1.16, $2.32 or $4.64 more than one scoring |
+| n, runs of each question in run 8 | 2, 3 or 5 | $2.26, $3.40 or $5.66 |
+
+The recommendation of `implementer` and of the main agent: **k = 3 and n = 3**.
+With 2, a changed verdict shows, but not which of the two is the odd one. With 3, "right every time" and "right at least once" say
+something different from the average. 5 costs about half as much again for the whole
+step, and one more digit of accuracy is not what this first run is for. Haiku as
+the judge costs about 4 cents for each scoring, so it gets the same k.
+
+A cheaper way: leave run 3 out and use run 8 for everything. It saves about $1.13.
+Not recommended: runs 4 and 7 would then score 126 answers, so they cost three times
+as much and lose three times as much when one request fails.
+
+## 2. The dry runs
+
+No real model was called and no real key was used. Every request went to one of two
+stand-ins on 127.0.0.1: small servers that play the provider. One answers the agent
+(`backend/tests/model_stand_in.py`), one answers the judge
+(`evaluation/tests/judge_stand_in.py`). Their code is unchanged. The scripts of
+the trial gave them other planned answers.
+
+The full outputs, the logs and the small scripts were in a scratch folder of the session of
+2026-12-28, which is not kept. The lines that matter are printed here.
+
+### 2.1 How they were started
+
+- The command line is that of part 1, word for word, started in `evaluation/`
+  through `zsh -f -c`. The one difference in the line: a log is named by its full
+  path, because the logs were in the scratch folder.
+- The child process got `HOME`, `PATH`, `TERM` and `LANG`, as in the shell of the
+  owner, and six more: the two addresses, the two made-up keys and the two
+  folders. And `NO_PROXY=127.0.0.1`. Nothing else, so the limit of output tokens of
+  the judge is the 8000 of the real run.
+- Two settings let the files go to the scratch folder: `EVALUATION_LOG_DIRECTORY` and
+  `EVALUATION_RUNS_DIRECTORY`. So `evaluation/logs/` and `evaluation/runs/` were never
+  made.
+- The names of the models are the real ones.
+- Planned counts of tokens: 1111 in and 222 out for the agent, 3333 in and 444 out for
+  a judge. An answer of the agent is the words "PLANNED ANSWER of the stand-in ..."
+  with exactly 1,000 characters. The verdicts follow a fixed rule, with some changes
+  between scorings. **So no score and no price of a dry run says anything about the
+  real models.**
+
+### 2.2 The runs of step 5, at full size
+
+| Dry run | Command (after `python -m runner.`) | Exit code | Seconds | Requests agent / judge | Trace file made |
+|---|---|---|---|---|---|
+| 01 | `run_questions --ids qst_0011` | 0 | 4.7 | 1 / 2 | yes |
+| 02 | `score_again <log 01> --judge anthropic/claude-haiku-5-5` | 0 | 7.6 | 0 / 2 | none |
+| 03 | `run_questions --number 42` | 0 | 21.2 | 42 / 215 | yes |
+| 04 | `score_again <log 03> --judge anthropic/claude-haiku-5-5` | 0 | 7.9 | 0 / 215 | none |
+| 05 | `run_controls` | 0 | 8.4 | 0 / 377 | yes |
+| 06 | `run_controls --judge anthropic/claude-haiku-5-5` | 0 | 6.3 | 0 / 377 | yes |
+| 07 | `score_again <log 03>` (second of Sonnet) | 0 | 5.3 | 0 / 215 | none |
+| 08 | `score_again <log 03>` (third of Sonnet) | 0 | 10.8 | 0 / 215 | none |
+| 09 | `score_again <log 03> --judge anthropic/claude-haiku-5-5` (second) | 0 | 6.8 | 0 / 215 | none |
+| 10 | `run_questions --number 42 --repeats 3` | 0 | 15.8 | 126 / 645 | yes |
+| 11 | `score_again <log 10> --judge anthropic/claude-haiku-5-5` | 0 | 6.6 | 0 / 645 | none |
+| 36 | The lines of part 1, typed into a real zsh in a made-up terminal, then run 1 | 0 | not taken | 1 / 2 | yes |
+
+Run 11 is not in the plan. It shows that a second judge over the repeated runs works.
+
+- **Warnings of Inspect: none in these runs.** The whole outputs were searched for
+  "WARNING", "error" and "retries". Each said "HTTP retries: 0" where it is shown.
+- Every request had the right model: `claude-haiku-5-5` for the agent, the named judge
+  for the judge, `max_tokens` 128000 and 8000.
+- Dry run 36: the right key in each request, no key on the screen, none in
+  `~/.zsh_history`. The outer shell held a made-up proxy, and the inner one did not
+  get it. The line
+  `RUN=$(ls logs/...)` was tried in the scratch folder and gave the newest log.
+
+What the commands printed before the first request:
+
+```
+Model: claude-haiku-5-5                                   (03)
+Address of the provider: http://127.0.0.1:49984
+Questions: 42
+Runs of each question: 1
+Judge: anthropic/claude-sonnet-5-6
+Address of the judge's provider: http://127.0.0.1:49985
+
+Answers to score: 42                                      (07)
+Left out, with no finished answer: 0
+Names of the scores: correctness_claude-sonnet-5-6_scoring_2, completeness_claude-sonnet-5-6_scoring_2
+Judge: anthropic/claude-sonnet-5-6
+Address of the judge's provider: http://127.0.0.1:51232
+
+Controls: 207                                             (05)
+Judge: anthropic/claude-sonnet-5-6
+Address of the judge's provider: http://127.0.0.1:50467
+```
+
+The others print the same lines with their own numbers.
+
+#### The sizes, in characters
+
+| Kind of request | Number | Smallest | Middle (median) | Average | Largest |
+|---|---|---|---|---|---|
+| Agent: system prompt | 42 | 255 | 255 | 255 | 255 |
+| Agent: the time line and the question | 42 | 140 | 264 | 258 | 419 |
+| Agent: whole body | 42 | 838 | 962 | 956 | 1,117 |
+| Judge: prompt for correctness (runs 03, 04, 07 to 11) | 42 | 3,366 | 3,647 | 3,735 | 5,278 |
+| Judge: prompt for one fact (the same runs) | 173 | 1,919 | 1,996 | 2,012 | 2,356 |
+| Judge: whole body (03) | 215 | 2,155 | 2,253 | 2,593 | 5,559 |
+| Judge: prompt for correctness, controls (05, 06) | 207 | 2,367 | 2,705 | 2,870 | 6,126 |
+| Judge: prompt for one fact, controls | 170 | 1,046 | 1,352 | 1,522 | 2,998 |
+| Judge: whole body, controls (05) | 377 | 1,282 | 2,742 | 2,520 | 6,412 |
+
+- Each judge prompt of the runs 01 to 04 and 07 to 11 holds the 1,000 characters of the
+  planned answer. A real answer has another length: part 4 takes this out.
+- The body is counted after the JSON was read and written again, so it can differ by
+  a few characters from the bytes that were sent. The run 10 is run 03 three times.
+- The body of a request of the agent has no list of tools. It is one message, in a
+  conversation of its own.
+
+### 2.3 The commands that only read a log
+
+All ended with 0, in 3 to 7 seconds, with no key in the environment.
+
+- **`show_tables`** (dry runs 40 to 44). For the log of run 03 with five scorings it gave all
+  tables: what a judge could not score, the verdicts that changed, and the agreement
+  with Cohen's kappa (0.571 for correctness, from planned verdicts). For the
+  controls: 207 of 207 as expected, as the stand-in was planned.
+- **`show_run`** (50 to 54). Tokens, prices and CSV files. **Both models got a price.**
+  Checked by hand: 645 requests to Sonnet, each 3,333 in and 444 out, at $2 and $10
+  for a million, are $7.16337. The command printed 7.163370. The price of a judge
+  sums all its scorings in the log, as the record of step 4 says.
+- **`compare_runs`**, now typed on a command line, three times. It worked each time.
+  - 60, run 03 with run 10: it paired run 1 of each question, listed runs 2 and 3
+    as "only the second" (84 lines), and warned that the sums are not over the same
+    answers. So for these two logs read the scores that differ, not the sums.
+  - 61, the two logs of the controls: "The two runs have no score with the same
+    name", because the name holds the judge. It is of no use for two judges.
+  - 62, run 01 with run 03: 41 questions "only the second". Right.
+  - It is long: 1,246 lines for run 60 at 160 columns. The CSV files have the same.
+
+### 2.4 The runs that go wrong on purpose
+
+| Dry run | What the stand-in did, or the setting | Exit code | Requests agent / judge | Warning of Inspect | Trace file made |
+|---|---|---|---|---|---|
+| 20 | One error 400 for the agent and one for the judge, each repeats the key. 5 questions | 0 | 5 / 11 | "2 of 5 executed samples (40%) had errors and were not scored" | yes |
+| 21 | The same, and the judge's key also in the header `request-id` | 0 | 5 / 11 | the same | yes |
+| 22 | `run_questions --number 3`, limit of the judge 30,000 | 0 | 3 / 0 | "3 of 3 executed samples (100%) ..." | yes |
+| 23 | The judge answers 401 always | 0 | 3 / 3 | 3 of 3 | yes |
+| 24 | The agent gets 401 always | 0 | 9 / 0 | 3 of 3 | yes |
+| 25 | The judge gives no verdict | 0 | 3 / 9 | **none** | yes |
+| 26 | `score_again`, limit 30,000 | 1 | 0 / 0 | none, one clear line | none |
+| 27 | `score_again`, the 5th request fails with 400 | 1 | 0 / 9 | none, "The log is unchanged" | none |
+| 28 | `score_again`, no verdict | 0 | 0 / 9 | **none** | none |
+| 29 | `run_controls`, 401 always | 1 | 0 / 207 | 207 of 207 | yes |
+| 30 | `run_controls`, no verdict | 1 | 0 / 377 | none | yes |
+| 31 | `run_controls`, limit 30,000 | 1 | 0 / 0 | 207 of 207 | yes |
+| 32 | The agent gets 500 always, 1 question | 0 | **6** / 0 | 1 of 1 | yes |
+| 33 | Every answer of the agent is cut at the limit of tokens, 1 question | 0 | **3** / 0 | none | yes |
+| 34 | The judge answers 500 always, 1 question | 0 | 1 / **12** | 1 of 1 | yes |
+| 35 | One question with no fact, in a file of its own | 0 | 1 / 1 | none | yes |
+
+- 32 to 34 give the most requests that the code sends for one call: 6 for the agent,
+  up to 3 calls when an answer is cut, and 12 for one request to a judge. A refused
+  key (401) is tried 3 times by the runtime.
+- 25, 28 and 30 were run twice. In the first try the planned reply held the word "no", which
+  the pattern for a fact reads as a no, as it should. That was a fault of the trial.
+
+What the command printed in dry run 25, the judge that answers and gives no verdict, exit
+code 0 and no warning:
+
+```
+document_recall: 0.000 (3 with a score, 0 with no score)
+correctness_claude-sonnet-5-6: nan (0 with a score, 3 with no score)
+completeness_no_verdict_is_wrong: 0.000 (3 with a score, 0 with no score)
+completeness_no_verdict_left_out: nan (0 with a score, 3 with no score)
+Status: success
+```
+
+`show_tables` on the same log, after dry run 28 had added Haiku. This is the table to look at
+after runs 1 and 2:
+
+```
+== What a judge could not score
+       score                       judge  scoring  with a verdict  with no verdict  share with no verdict
+completeness  anthropic/claude-haiku-5-5        1               0                3                  1.000
+completeness anthropic/claude-sonnet-5-6        1               0                3                  1.000
+ correctness  anthropic/claude-haiku-5-5        1               0                3                  1.000
+ correctness anthropic/claude-sonnet-5-6        1               0                3                  1.000
+single facts  anthropic/claude-haiku-5-5        1               0                6                  1.000
+single facts anthropic/claude-sonnet-5-6        1               0                6                  1.000
+```
+
+Dry run 23, the judge that refuses every request, exit code 0:
+
+```
+WARNING: 3 of 3 executed samples (100%) had errors and were not scored.
+correctness_claude-sonnet-5-6: nan (0 with a score, 0 with no score)
+Status: success
+```
+
+Dry run 27, one failed request in a second scoring, exit code 1:
+
+```
+The scoring failed. The log is unchanged. BadRequestError: 400 planned (path: /v1/messages, type: api_error)
+```
+
+### 2.5 The keys in the files, and the search for them
+
+A small script looked first for the made-up keys in the files of dry runs 20 and 21:
+
+| Key | Dry run 20 | Dry run 21 |
+|---|---|---|
+| Agent | 3 times in one `events.jsonl` | 3 times in one `events.jsonl` |
+| Judge | nowhere | 1 time in the log, inside `samples/qst_0011_epoch_1.json` |
+| Traces, screen, other session files | neither key | neither key |
+
+This is what "Before step 5" recorded. Then `runner.search_for_keys` was built, and it ran by
+the same start as the owner's, with the settings of the dry runs. `S` is the scratch folder.
+
+Dry run 21, exit code 1:
+
+```
+FOUND the key of the agent, 3 times: S/sessions_logs_21/2026-12-28T07-56-57Z-648c6dbc/sessions/session-state/add84191ebdc2709df8d73e3aa41ba67/events.jsonl
+Files: 25. Read, with each member of a log: 25. In S/sessions_logs_21
+FOUND the key of the judge, 1 times: S/logs_21/2026-12-28T07-56-58-00-00_answer-questions_DMF7ocoDDEmZrDDs3MwPfz.eval, member samples/qst_0011_epoch_1.json
+Files: 1. Read, with each member of a log: 14. In S/logs_21
+Files: 11. Read, with each member of a log: 11. In ~/Library/Application Support/inspect_ai/traces
+A key was found: YES
+Not read, or empty: 0
+```
+
+- Dry run 20: exit code 1, the key of the agent 3 times in one `events.jsonl`, and nothing for
+  the judge. Both runs name the same files as the first script.
+- The dry runs with no error, exit code 0: 845 session files; 26 files in the folder of the
+  logs, with 663 members read; 11 traces; `A key was found: no`, `Not read, or empty: 0`.
+- **The logs are really read.** The log of dry run 03 alone has 47 members, all packed with
+  zstd, the zip method 93. The `unzip` and `tar` of macOS cannot open them, and neither can
+  the `zipfile` of Python 3.13 alone: it raises `NotImplementedError`.
+- **The search removes no trace.** There were 11 trace files before each start, so one more
+  than Inspect keeps. After it the same 11 were there, with the same names and times. No new
+  one was made. The search imports Inspect, and does not start its logger, which is what
+  removes and makes traces.
+- Dry run 37, one shell from the beginning to the end, in a made-up terminal: both keys typed
+  with `read -rs`, a run of 3 questions whose stand-ins repeat both keys, then the search. It
+  found both. Then `unset EVALUATION_JUDGE_API_KEY` and the search again: it asked "Type the
+  key of the judge:" and found the same. No key was on the screen or in `~/.zsh_history`.
+
+### 2.6 What was surprising, and stays open
+
+None of it stops step 5, and none is mended in this preparation. In the order of weight:
+
+1. `run_questions` and `score_again` end with 0, and with no warning, when a judge answers and
+   gives no usable verdict (25, 28). `completeness_no_verdict_is_wrong: 0.000 (3 with a score)`
+   then looks like a real result. It follows its definition. So the owner looks at the table
+   of `show_tables` after runs 1 and 2.
+2. `run_questions` ends with 0 also when nothing was scored because of errors (22, 23, 24, 32,
+   34). Only the warning and the word `nan` show it.
+3. No way to go on after a failed second scoring (27) or with a stopped run.
+4. Inspect keeps 10 traces. The runs of this trial pushed out all older ones, and those of its
+   own first runs too.
+5. A log cannot be opened by the usual tools, so a careless search says "no key".
+6. After a cut answer (33) nothing in the output says that it was cut, and three requests are
+   paid.
+7. `compare_runs` pairs only run 1 of each question of run 3 with run 8 (60), and is of no use
+   for the two logs of the controls (61).
+
+## 3. What leaves the machine in a real run
+
+Taken on 2026-12-28 from the 3,980 requests that the stand-ins got in the dry runs. A real
+run sends the same, by the same start, to `https://api.anthropic.com`.
+
+### In one list, for the question to the owner
+
+To one address, the provider Anthropic at `https://api.anthropic.com/v1/messages`, go:
+
+1. the two keys, each in a header;
+2. the system prompt of the product;
+3. the 42 test questions;
+4. the 42 expected answers and the 173 facts (to the judges only);
+5. the answers that the agent wrote (to the judges);
+6. the two judge prompts of the dataset;
+7. the short texts of the controls: "I do not know", "Solution" and a full stop;
+8. the local time of this computer with its distance from UTC, in front of each question;
+9. headers that name the kind of system, the kind of processor, and the versions of
+   Python, of the runtime and of the package;
+10. a random id for each conversation, and one for each request to a judge.
+
+As with every request, the provider also sees the internet address of the connection.
+
+**Not sent**: no document of the test set, since this run has no knowledge; no file name,
+no path, no name of the computer or its user; no ids of questions or documents.
+
+### 3.1 The agent, `claude-haiku-5-5`
+
+| What | Where it comes from | License |
+|---|---|---|
+| System prompt, 255 characters | `DEFAULT_SYSTEM_PROMPT` in `backend/app/config.py` | the project's own |
+| `<current_datetime>...</current_datetime>`, the local time to the millisecond and the distance from UTC | the runtime of the SDK adds it | - |
+| One question, 72 to 351 characters | `test_documents/chosen_questions.jsonl`, 42 of the 500 questions of EnterpriseRAG-Bench | MIT |
+| Settings: the name of the model, 128,000 output tokens, temperature 1, thinking "adaptive" with a summary, effort "medium", stream, two marks for the cache | the runtime | - |
+
+Each question is a conversation of its own, so no question carries another. If an answer
+is cut at the limit of tokens, the runtime sends the cut answer again with a short
+request to go on.
+
+Headers, and the kind of value:
+
+| Header | Kind of value |
+|---|---|
+| `x-api-key` | **the key of the agent** |
+| `x-client-session-id` | a random id, one for each conversation. It is also the name of the folder in `evaluation/runs/` |
+| `user-agent` | the name and version of the runtime, `copilot-agent-runtime/...` |
+| `anthropic-version`, `anthropic-beta` | the version of the interface, and two switches of it |
+| `x-initiator` | `user`, or `agent` when the runtime goes on by itself |
+| `x-interaction-type` | a fixed word |
+| `accept`, `accept-encoding`, `content-type`, `content-length`, `host` | the usual ones of a web request |
+
+No header of the agent names the system or the processor with this version of the runtime.
+
+### 3.2 The judges, `claude-sonnet-5-6` and `claude-haiku-5-5`
+
+Each request is one message with a filled prompt. No system prompt, no mark for the
+cache, no local time.
+
+| What | In which request | Where it comes from | License |
+|---|---|---|---|
+| The prompt for correctness | correctness | `evaluation/judge_prompts/correctness.txt`, from EnterpriseRAG-Bench | MIT |
+| The prompt for one fact | each fact | `evaluation/judge_prompts/one_fact.txt`, the same source | MIT |
+| The question and the expected answer | correctness | `chosen_questions.jsonl` | MIT |
+| One fact | each fact | `chosen_questions.jsonl` | MIT |
+| The answer of the agent | both | written by the model in the run | - |
+| In the controls, in the place of an answer: the expected answer, that of another question, or a short text | both | `chosen_questions.jsonl`, and three texts in `runner/run_controls.py` | MIT; the project's own |
+| Settings: the model, 8000 output tokens, no stream, thinking "adaptive", an empty list of tools | both | the settings and Inspect | - |
+
+`docs/sources.md` has the rows of the dataset. The people and companies in it are made up
+by its authors.
+
+Headers, and the kind of value:
+
+| Header | Kind of value |
+|---|---|
+| `authorization` | **the key of the judge**, behind the word "Bearer" |
+| `user-agent` | the name of the package and its version |
+| `x-stainless-os`, `x-stainless-arch` | **the kind of system and of processor**, such as macOS and an Apple chip |
+| `x-stainless-lang`, `-runtime`, `-runtime-version`, `-package-version`, `-async` | the language, the version of Python and of the package |
+| `x-stainless-retry-count`, `-timeout`, `-read-timeout`, `-raw-response` | how often it was tried, the time limits, a fixed word |
+| `x-irid` | a random id for each request; what it is for was not read |
+| `anthropic-version`, `anthropic-beta` | the version of the interface, and a switch |
+| `accept`, `accept-encoding`, `connection`, `content-type`, `content-length`, `host` | the usual ones |
+
+### 3.3 Does anything go to another address?
+
+This preparation did not capture network traffic. Earlier trials of the project say:
+
+- **The agent with the real model**, 2026-12-24 (`sdk_2_0_16_trial.md`, "The conversation
+  with the real model"): 2 requests to the provider, and none to another address. A
+  second listener stood in the place of a proxy and would have recorded one.
+- **The same runtime against a stand-in**, the same note, part 8: about 190 looks at the
+  open connections in each of two runs, only connections to the stand-in. The runtime
+  says of itself `"errorReporting": "enabled"`. What it would send, and when, is not
+  known. Nothing was seen.
+- **The whole command of the evaluation**, 2026-12-26 (`docs/tasks.md`, record of step 1 of
+  task 5): all 42 questions ran with every connection to another computer refused.
+  This shows that none is needed, and not that none was tried.
+- **Both judges** the same way (record of step 2): 18 requests each, all answered.
+- **Inspect**: its telemetry is off unless the variable `INSPECT_TELEMETRY` is set, by a
+  search of its source (the same record). The inner shell does not set it.
+- The price list is inside `genai-prices`. The part that fetches newer prices is never
+  started (`runner/prices.py`).
+
+So: no request to another address was ever seen. That none can happen is not proved.
+
+What the provider does with the texts after it got them was not looked at here.
+
+### 3.4 What stays on this computer
+
+| Files | What they hold |
+|---|---|
+| `evaluation/logs/*.eval` | The questions, expected answers, facts, answers, the full prompts and replies of the judges, tokens, times, the settings without the keys, the address of the provider, **the address of the git remote, and paths of this computer with the user's name** |
+| `evaluation/logs/*.csv` | The tables of `show_run` and `compare_runs` |
+| `evaluation/runs/<time>-<id>/sessions/session-state/<id>/` | One folder for each conversation: `events.jsonl` with the question, the time line, the answer and the tokens; `workspace.yaml`; an index; lock files. Paths of this computer too. **The key of the agent, if the provider repeats it in an error** |
+| `~/Library/Application Support/inspect_ai/traces/` | One file for each start of a run or of the controls: names, times, ids of questions, texts of errors. The newest 10 only |
+| `~/Library/Application Support/inspect_ai/view/last-eval-result` | The path of the last log |
+| The terminal tab | What the commands print. No key |
+
+Git ignores `evaluation/logs/` and `evaluation/runs/`. They are plain text or can be
+unpacked by anybody who can read them. They go when the worktree is removed.
+Do not hand on a log without a look: it names the user's folder.
+
+## 4. The estimate of the cost
+
+Made on 2026-12-28 by a small script, which is not kept; section 4.3 says how it worked. **Everything
+here is an estimate.** No tokenizer was used and no real model was asked. US dollars.
+
+A **token** is a piece of text of about 2 to 3 characters. The provider is paid for each
+token that it reads (input) and writes (output). What a model thinks before it answers
+counts as output.
+
+### 4.1 The result
+
+With the numbers that are recommended and not yet chosen: 3 scorings in all by each judge,
+and 3 runs of each question in the repeated runs.
+
+| Run | Requests agent / judge | Low | **Expected** | Every answer at its limit, nothing tried again | Upper bound |
+|---|---|---|---|---|---|
+| 1 and 2. Small run and small scoring | 1 / 4 | $0.005 | **$0.01** | $0.28 | $31 |
+| 3. The run with no knowledge, scored by Sonnet | 42 / 215 | $0.38 | **$1.13** | $24.49 | $2,429 |
+| 4. The scores of Haiku | 0 / 215 | $0.02 | **$0.04** | $1.09 | $548 |
+| 5. The controls, Sonnet | 0 / 377 | $0.94 | **$2.14** | $31.03 | $372 |
+| 6. The controls, Haiku | 0 / 377 | $0.04 | **$0.07** | $1.55 | $19 |
+| 7. Two more scorings by each judge | 0 / 860 | $0.80 | **$2.32** | $45.78 | $5,479 |
+| 8. The repeated runs, 3 of each question | 126 / 645 | $1.15 | **$3.40** | $73.46 | $7,288 |
+| 9. The tables | 0 / 0 | $0 | **$0** | $0 | $0 |
+| **Sum** | **169 / 2,693** | **$3.34** | **$9.11** | **$178** | **$16,166** |
+
+How to read it:
+
+- **Expected: about 9 dollars.** Sonnet as the judge is about 97 percent of it. The agent
+  itself costs about 5 cents in all.
+- **The upper bound is no forecast.** It is what the code does not forbid: every request at
+  its limit of output tokens, every request sent as often as the code can send it, and
+  every answer three times 128,000 tokens long and then read by the judge for each fact.
+  All of that together would have to happen in each of 2,862 requests. The time limits of
+  the code would stop most of it, and they are not counted here.
+- The column before it is the same with nothing sent twice and an answer of 20,000
+  characters. It is also far from likely: the real judge wrote 144 tokens for a request on
+  2026-12-24, and its limit is 8,000.
+- **The code has no limit on the cost.** The real cap is a spend limit in the console of the
+  provider. A suggestion, not yet answered by the owner: **25 dollars** for the workspace of
+  this step. If the judges write
+  twice as much as expected, the sum is about $15; at four times, about $26.
+
+### 4.2 The options for the two open numbers
+
+| | Low | Expected | At the limits, nothing twice | Upper bound |
+|---|---|---|---|---|
+| Fixed part: runs 1 to 6 | $1.39 | $3.40 | $58 | $3,399 |
+| Scorings in all by each judge: 2 | + $0.40 | + $1.16 | + $23 | + $2,739 |
+| 3 (recommended) | + $0.80 | + $2.32 | + $46 | + $5,479 |
+| 5 | + $1.60 | + $4.64 | + $92 | + $10,957 |
+| Runs of each question: 2 | + $0.77 | + $2.26 | + $49 | + $4,859 |
+| 3 (recommended) | + $1.15 | + $3.40 | + $73 | + $7,288 |
+| 5 | + $1.92 | + $5.66 | + $122 | + $12,147 |
+| **Whole step with 2 and 2** | $2.56 | **$6.82** | $130 | $10,997 |
+| **Whole step with 3 and 3** | $3.34 | **$9.11** | $178 | $16,166 |
+| **Whole step with 5 and 5** | $4.91 | **$13.69** | $272 | $26,504 |
+
+Not in any figure: a score for "the answer says that it does not know". It is not built. It
+would be one more request for each answer, so 42 more for each pass.
+
+### 4.3 How it was worked out
+
+**The number of requests** comes from the dry runs. Each request was priced on its own, with its
+own size, and the prices were added up.
+
+**Input.** The characters of the real prompts, as the stand-ins got them. The 1,000
+characters of the planned answer are taken out and an assumed length is put in. For each
+request 20 tokens are added for what stands around the text (assumed).
+
+| | Low | Expected | At the limits | Upper bound |
+|---|---|---|---|---|
+| Characters for one token | 2.8 | 2.5 | 2.0 | 2.0 |
+| Length of an answer of the agent | 300 characters | 1,000 characters | 20,000 characters | 384,000 tokens |
+
+Where the ratio comes from:
+
+- 2.5: the provider says that 1 million tokens is about 2.5 million characters with the
+  tokenizer of its models since Claude Opus 4.7. https://platform.claude.com/docs/en/models/overview,
+  read on 2026-12-28. It is a statement of the vendor for text in general.
+- 2.64: measured by this project on 2026-12-24 with `claude-haiku-5-5`, over 232 real requests
+  with a prompt of the same dataset (`check_of_the_expected_answers.md`: 3,812,450
+  characters, 1,443,711 tokens). It lies between "low" and "expected".
+- That Sonnet 5.6 counts like Haiku 5.5 is assumed from the first source.
+
+**Output**, in tokens for one request. A stand-in says nothing about it, so these are
+assumptions.
+
+| | Low | Expected | Why |
+|---|---|---|---|
+| Agent | 120 | 500 | Real answers of the product with this model had 15 to 531 tokens, and 989 to 1,066 for a puzzle (`sdk_trial_run.md`). With no knowledge the model may say in a few words that it does not know, or explain at length |
+| Haiku, one fact | 30 | 150 | 144 on average in the real run of 2026-12-24, nearly all of it thinking |
+| Haiku, correctness | 100 | 250 | A longer prompt, and a reply in JSON with a sentence |
+| Sonnet, one fact | 40 | 300 | **Never measured here.** Its thinking is always on. Taken as twice that of Haiku |
+| Sonnet, correctness | 120 | 450 | The same reason |
+
+The figure for Sonnet is the weak point of the whole estimate. Run 1 shows it after two
+requests, and run 3 after 215: `runner.show_run` gives the real tokens. So the estimate can be
+corrected before run 5 starts.
+
+**The limits and the retries**, for the upper bound:
+
+| | Value | Where it comes from |
+|---|---|---|
+| Output tokens of one request of the agent | 128,000 | the runtime; seen in each request |
+| Calls for one answer | 3 | the runtime goes on two times after a cut answer; dry run 33 |
+| Tries of one call of the agent | 6 | one and five more; dry run 32. That each of the three calls gets six is assumed |
+| Output tokens of one request to a judge | 8,000 | `EVALUATION_JUDGE_MAX_OUTPUT_TOKENS` |
+| Tries of one request to a judge | 12 | 4 of Inspect (`EVALUATION_JUDGE_MAX_RETRIES` = 3), and 3 of the package `anthropic` in each; dry run 34 |
+| Not counted | | 180 seconds for one try, 900 for the scoring and 1800 for a question, 120 with no event from the agent |
+
+The upper bound also counts every failed try as fully paid. Whether a failed try is paid at
+all is unverified.
+
+**The cache.** The provider can keep a prompt for five minutes: writing it costs 1.25 times
+the input price, reading it a tenth or less.
+
+- The agent: the runtime puts two marks for the cache into each request. This model keeps
+  nothing below 512 tokens (the provider's page of the model, as `sdk_2_0_1_tool_trial.md`
+  read it). The largest prompt here has 674 characters, about 270 to 340 tokens. So no write
+  and no read is expected in a first call. A call that goes on after a cut answer is
+  long enough. The two high columns count all input of the agent at the price of a write.
+- The judges: no request had a mark for the cache, because `judge.py` switches it off, and the
+  real run of 2026-12-24 with the same switch had 0 written and 0 read. So no write is possible.
+
+**The prices**, by `genai-prices` 0.4.1 in `evaluation/.venv`, with `price_of` of
+`evaluation/runner/prices.py`, for 2026-12-28 and the provider `anthropic`. **Both names of the
+settings got a price.** US dollars for a million tokens:
+
+| Model | Input | Write to the cache | Output |
+|---|---|---|---|
+| `claude-sonnet-5-6` | 2.00 | 2.50 | 10.00 |
+| `claude-haiku-5-5`, prompt up to 100,000 tokens | 0.10 | 0.125 | 0.50 |
+| `claude-haiku-5-5`, prompt over 100,000 tokens | 0.50 | 0.625 | 2.50 |
+
+The higher price of Haiku is only in the upper bound. No real prompt is near it.
+
+### 4.4 Compared with the earlier estimate of the plan
+
+The plan told the owner about $0.7 for one pass of both judges over the 215 requests, on
+guessed sizes. Now it is $1.16 expected and $0.40 low.
+
+| | Earlier guess (`running_and_scoring_questions.md`) | Now |
+|---|---|---|
+| Input, correctness | 1,000 tokens | about 1,510: the real prompt is longer |
+| Input, one fact | 800 tokens | about 825 |
+| Output, correctness | 150 tokens | 450 Sonnet, 250 Haiku |
+| Output, one fact | 150 tokens | 300 Sonnet, 150 Haiku |
+| Questions, facts for each | 40, 4 | 42, 4.1 |
+
+So the rise comes mostly from the thinking of Sonnet, which is an assumption. With the earlier
+150 tokens the pass would cost about $0.77. New in this step and not in the $0.7: the controls,
+the repeated scorings and the repeated runs. They are about 87 percent of the $9.11.
+
+### 4.5 What this estimate cannot know
+
+- How long real answers are, and how much Sonnet thinks.
+- How often the provider fails and a request is sent again.
+- Whether a limit on requests or tokens for a minute is met. By the provider's page the lowest
+  standard tier allows 4,000 requests, 2,000,000 input and 400,000 output tokens a minute for
+  each of the two models (https://platform.claude.com/docs/en/api/rate-limits, read on
+  2026-12-28). The runs stay far below. A new account can have less, and a sudden rise can be
+  refused too. The tier of the owner's account is not known.
+- The invoice. A price list is no invoice. Taxes are not in it.
+
+### 4.6 How long each run may take: unverified
+
+From two real figures: 232 requests to Haiku, 8 at a time, took 33 seconds; an answer of the agent
+took 1 to 5 seconds. Sonnet is taken as three to five times as slow as Haiku. All unverified.
+
+| Run | Time |
+|---|---|
+| 1 and 2 | under 1 minute each |
+| 3 | 5 to 15 minutes, one question after the other |
+| 4 | about 1 minute |
+| 5 | 3 to 6 minutes |
+| 6 | about 1 minute |
+| 7, for 3 scorings in all | 5 to 10 minutes for the four starts |
+| 8, for 3 runs | 15 to 45 minutes |
+| Together | 30 to 80 minutes, plus typing and reading |

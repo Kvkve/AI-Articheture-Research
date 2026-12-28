@@ -194,3 +194,45 @@ Read on 2026-12-26.
 - A wrong key at the Anthropic API, as others report it: https://docs.litellm.ai/docs/errors/anthropic/authentication-error
 - OpenAI, wrong key, from a search result only: https://help.openai.com/en/articles/6882433-incorrect-api-key-provided
 - Installed source: `copilot` 2.0.16 (`copilot_request_handler.py`, `session_fs_provider.py`, `client.py`, `session.py`, `_generated/rpc.py`), `anthropic` 2.25.0 (`_middleware.py`, `_base_client.py`), `inspect_ai` 0.3.298 (`_util/logger.py`, `_util/trace.py`, `_util/redact.py`, `hooks/_hooks.py`, `model/_providers/anthropic.py`, `model/_providers/util/hooks.py`).
+
+## The search for the keys after the runs
+
+Added on 2026-12-28, for step 5 of task 5. After each paid command the files of the runs are searched for the two keys, and one more time at the end. This section compares the ways to do it.
+
+**Where the facts come from.** The check for hand-made parts read the plan of the search on 2026-12-28 and looked at each way. It read all web pages through a small model that sums a page up, so the details from the web are second-hand. "Ran" marks what `implementer` ran on the same day. All links were read on 2026-12-28.
+
+**What the search must do.** Look for the exact text of two keys in three places: the session files (plain text), the logs of Inspect (`.eval`, a zip archive) and the traces of Inspect (`.log.gz`, or `.log` after a process that was killed). A key is never on a command line, in a file or on the screen. A file that cannot be read never counts as clean.
+
+### The ways
+
+| Way | Fits | What speaks for it or against it |
+|---|---|---|
+| **1. Python's standard library and what Inspect brings. Taken** | yes | `getpass`, `pathlib`, `gzip` and `zipfile`. `zipfile` cannot read the logs alone: Inspect packs them with zstd, zip method 93, and Python reads that from 3.14 on (https://docs.python.org/3/library/zipfile.html). The import of the public module `inspect_ai.log` gives `zipfile` that support, through the package `zipfile-zstd`, which Inspect brings. Ran: without the import a log gives `NotImplementedError`, and with it all members are read. `getpass` can fall back to a text that the screen shows, with a `GetPassWarning` (https://docs.python.org/3/library/getpass.html), so the command stops on that warning |
+| 2. Tools of macOS in a shell script | no | `grep -f -` takes the text from standard input, and `zgrep` reads gzip. But `unzip` 6.00 and `bsdtar` (libarchive 3.7.4) have no zstd. Ran: both refuse a real log of a dry run. In the shell of an agent here, `grep` is another program than in the owner's terminal, so a trial by an agent would not prove the owner's command |
+| 3. `ugrep` 7.8.5 of 2026-09-15, BSD-3-Clause, about 3,360 stars | probably | https://github.com/Genivia/ugrep. `-z` reads zip and gzip, and its source handles zip method 93 when it is built with zstd (https://raw.githubusercontent.com/Genivia/ugrep/master/src/zstream.hpp), as the formula of Homebrew does (https://formulae.brew.sh/api/formula/ugrep.json). `-F` takes an exact text, `-c` prints counts only, `--stats` gives the number of files (https://ugrep.com/). It could do most of the search. It is a new tool on the owner's computer, with a read of the parts inside it first, and two runs are needed to tell the keys apart. Unverified: that it reads a real `.eval` file, and that `-f -` works together with `-z -r` |
+| 4. `ripgrep` 16.0.0 of 2026-11-22, the Unlicense | no | Its guide names gzip, zstd and others for `-z`, and not zip (https://raw.githubusercontent.com/BurntSushi/ripgrep/master/GUIDE.md) |
+| 5. `scan-for-secrets` 0.3 of 2026-04-06, Apache-2.0, 105 stars | no | Made for exact known values. It skips binary files, names no archives and prints the first four characters of the key (https://github.com/simonw/scan-for-secrets) |
+| 6. `ripgrep-all` 0.10.10 of 2025-11-09 | no | AGPL-3.0, which is not in the list of `AGENTS.md`. By default it keeps the text that it unpacked in a cache on disk (https://github.com/phiresky/ripgrep-all) |
+| 7. Inspect Scout, `inspect-scout` 0.7.2 of 2026-12-16, MIT | no | It searches logs of Inspect, and writes its results to disk. Nothing was found on traces or session files (https://meridianlabs-ai.github.io/inspect_scout/) |
+| 8. Commands of Inspect itself | no | `inspect trace dump --filter` takes the text as an argument, so the key would be in the list of processes, and it prints what it finds. `inspect log dump` prints one log and searches nothing (https://inspect.aisi.org.uk/tracing.html, https://inspect.aisi.org.uk/eval-logs.html) |
+| 9. Scanners for secrets | no | They look for the known forms of keys, and not for one exact text. `gitleaks` 8.30.1 of 2026-03-21, MIT: a rule in a file would be needed (https://github.com/gitleaks/gitleaks). `trufflehog` 3.101.0 of 2026-12-22, AGPL-3.0: by default it sends a key that it finds to the provider to test it (https://github.com/trufflesecurity/trufflehog). `detect-secrets` 1.5.0 of 2024-05-06, Apache-2.0 (https://pypi.org/project/detect-secrets/). `credsweeper` 1.21.2 of 2026-12-26, MIT: its reading of archives is marked experimental (https://credsweeper.readthedocs.io/en/latest/guide.html) |
+
+### The choice
+
+The main agent chose the first way on 2026-12-28, under the owner's standing words, as a choice that is not major. The reasons: nothing is installed; the test is in the project's own checks; and two rules are easier to hold in a command of one's own: nothing of the content is printed, and a file that cannot be read is named and never counted as clean. **The owner can choose `ugrep` in its place.** The cost would be one install, one read of its license and parts, and a trial on a real `.eval` file.
+
+### What was built
+
+`evaluation/runner/search_for_keys.py`. How it is started and what it prints is in `real_runs_prepared.md`, sections 1.5 and 2.5. It takes each key from the variable that the runs use, and asks for one that is not set. Exit code 1: a key was found. 2: nothing was found, but something could not be read, or a place was empty or missing. 0: everything was read and is clean. `--only judge` or `--only agent` searches for one key, and the command then says which one it leaves out.
+
+- The folder of the traces is the one that `platformdirs` names for "inspect_ai". Inspect asks the same package in the same way. Its public command `inspect trace list --json` names the files too, and was not taken: it would be one more process, and it does not name the folder `samplebuffer`.
+- The source of Inspect says what removes old traces: `rotate_trace_files` in `_util/trace.py`, which runs when the logger of Inspect starts, in `eval` and in some of its commands. The search imports Inspect and does not start that logger. A test and the runs by hand hold this.
+
+### What it does not cover
+
+- A part of a key, or a key in another form or coding. Keys that expire are the cover for that.
+- Old bytes that a `.eval` file could still hold outside its listed members. `zipfile` does not see them.
+- A database file in `samplebuffer`: a text there can be split over two pages. The folder is searched as bytes when it holds a file, and a line says that a clean result says less.
+- Traces that Inspect has removed already, and a trace that the variable `INSPECT_TRACE_FILE` sent to another place. The shell of the runs does not set that variable.
+- Other places, such as the window of the terminal, or a copy of the logs.
+- An empty result does not prove that the provider never repeats a key.

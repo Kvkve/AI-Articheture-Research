@@ -2370,6 +2370,83 @@ The tasks:
       - The run with no knowledge, over the questions of the file.
       - The scores of both judges, the controls, the repeated scoring, and the repeated runs. How many times each is repeated is set with the estimate.
       - The record of the task gets: the scores; how many answers said that the model does not know; the questions that were answered right with no documents; what the controls gave, for each kind; how far the two judges agree; how many verdicts changed; the share of answers with no score; and what the runs cost.
+      - Prepared on 2026-12-28, with pull request #65. `implementer` made it, in two parts: first the commands, the dry runs, the list of what leaves the machine and the estimate; then the search for the keys and this record. No real model was called and no real key was used. **The owner has not yet agreed to the runs, and has not chosen the numbers below.** The note `docs/research/research_notes/成熟方案调研/real_runs_prepared.md` has everything in full.
+        - The runs, in their order. All start from `evaluation/`, with `PYTHONPATH=../backend uv run --no-sync python -m runner.` in front. "Sonnet" is the judge `claude-sonnet-5-6`, and "Haiku" the second judge `claude-haiku-5-5`, which is also the model of the agent.
+
+          | Run | Command | Keys | Requests agent / judge | Writes |
+          |---|---|---|---|---|
+          | 1. Small run | `run_questions --ids qst_0011` | both | 1 / 2 | a log, a folder of session files, a trace |
+          | 2. Small scoring | `score_again <log 1> --judge anthropic/claude-haiku-5-5` | judge | 0 / 2 | into log 1 |
+          | 3. No knowledge | `run_questions --number 42` | both | 42 / 215 | as run 1 |
+          | 4. Second judge | `score_again <log 3> --judge anthropic/claude-haiku-5-5` | judge | 0 / 215 | into log 3 |
+          | 5. Controls, Sonnet | `run_controls` | judge | 0 / 377 | a log, a trace |
+          | 6. Controls, Haiku | `run_controls --judge anthropic/claude-haiku-5-5` | judge | 0 / 377 | a log, a trace |
+          | 7. Repeated scoring | `score_again <log 3>`, and the same with `--judge` for Haiku; one start for each further scoring | judge | 0 / 215 for each start | into log 3 |
+          | 8. Repeated runs | `run_questions --number 42 --repeats 3` | both | 126 / 645 | as run 1 |
+          | 9. Tables | `show_tables`, `show_run`, `compare_runs` | none | 0 / 0 | CSV files next to the log |
+
+          - The settings: the owner sets the two keys, `POC_MODEL_API_KEY` and `EVALUATION_JUDGE_API_KEY`, and nothing else. All others are the defaults of the code: both addresses `https://api.anthropic.com`, 8000 output tokens for a judge, 3 retries, 180 seconds for one try, 8 connections, 1800 seconds for a question. The runtime of the SDK allows 128,000 output tokens for one request of the agent.
+          - The plan asks for one single request to each judge. The least that a command sends with the file of the questions is 2, one for each of the two prompts. A file with one question and no fact gives exactly one; it was tried, and is not recommended.
+          - The repeated runs must be one command: "right every time" is worked out inside one log.
+        - What the dry runs showed. Each command ran at full size, by the same start as the owner's, with the real names of the models: two addresses on 127.0.0.1, made-up keys and other folders were the only differences. All ended with 0 and with no warning of Inspect. The lines for typing the keys were tried in a real zsh in a made-up terminal: no key on the screen, none in the history. `runner.compare_runs` was typed on a command line for the first time, and works.
+        - The faults and surprises. None stops the step. **Each is open: none is mended here.**
+          - `run_questions` ends with 0 when nothing was scored: when the judge or the agent gets 401 always, when the provider fails for good, and when the judge's limit is 30,000 tokens. The warning of Inspect and the word `nan` show it. Dry runs 22, 23, 24, 32 and 34.
+          - When a judge answers and gives no usable verdict, `run_questions` and `score_again` end with 0 and there is no warning. `completeness_no_verdict_is_wrong: 0.000 (3 with a score)` then looks like a real result. Dry runs 25 and 28. So after runs 1 and 2, and before run 3, the owner starts `runner.show_tables` on the log: in "What a judge could not score", each of the six rows must have 1 under "with a verdict" and 0 under "with no verdict".
+          - Nothing in the output says that an answer was cut at the limit of tokens, and such an answer costs 3 requests. Dry run 33.
+          - There is no way to go on after a failed second scoring or with a stopped run. In dry run 27 the 5th request failed: 9 had been sent, no verdict was kept, and the log was unchanged.
+          - `runner.compare_runs` pairs only run 1 of each question of run 3 with the repeated runs, so its sums are not over the same answers, and it says so. For the two logs of the controls it is of no use: the names of their scores hold the judge.
+          - Inspect keeps only its 10 newest trace files. The programs `unzip` and `tar` of macOS cannot open a log, because it is packed with zstd.
+          - The most requests that the code sends: 6 tries for one call of the agent, up to 3 calls for one answer, and 12 tries for one request to a judge.
+        - What leaves the machine in a real run, all to `https://api.anthropic.com`: the two keys, each in a header; the system prompt of the product; the 42 questions, the 42 expected answers and the 173 facts, which are MIT; the answers of the agent, to the judges; the two judge prompts of the dataset; three short texts of the controls; the local time with its distance from UTC, in front of each question; headers that name the kind of system and of processor and the versions of Python, of the runtime and of the package; and random ids. No document of the test set, no path and no name of the computer or the user. No earlier trial saw a request to another address; that none can happen is not proved, and no traffic was captured now.
+        - The estimate, in US dollars, with 3 scorings in all by each judge and 3 runs of each question.
+
+          | Run | Low | Expected | Upper bound |
+          |---|---|---|---|
+          | 1 and 2 | 0.005 | 0.01 | 31 |
+          | 3. No knowledge, scored by Sonnet | 0.38 | 1.13 | 2,429 |
+          | 4. Scores of Haiku | 0.02 | 0.04 | 548 |
+          | 5. Controls, Sonnet | 0.94 | 2.14 | 372 |
+          | 6. Controls, Haiku | 0.04 | 0.07 | 19 |
+          | 7. Two more scorings by each judge | 0.80 | 2.32 | 5,479 |
+          | 8. Repeated runs | 1.15 | 3.40 | 7,288 |
+          | Sum | 3.34 | **9.11** | 16,166 |
+
+          - How it was made. The number and the size of the requests come from the dry runs. 2.5 characters count as one token (the provider's page https://platform.claude.com/docs/en/models/overview, read on 2026-12-28); the project measured 2.64 with Haiku on 2026-12-24. The length of the output is assumed: 500 tokens for an answer, 150 and 250 for a verdict of Haiku, 300 and 450 for one of Sonnet. The prices are those of `genai-prices` 0.4.1, and both names of the models have one.
+          - The upper bound is no forecast. It takes every request at its limit of output tokens and sent as often as the code can. With every request at its limit and sent once, and answers of 20,000 characters, the sum is about 178.
+          - What it cannot know: how much Sonnet thinks, which was never measured here and is most of the cost; retries; a limit on requests for a minute; and the invoice. If the judges write twice as much, the sum is about 15, and at four times about 26. `runner.show_run` on the log of run 3 gives the real tokens before the larger part is spent.
+          - Against the earlier estimate: one pass of both judges is 1.16 expected, and the plan had said about 0.7 on guessed sizes. Most of the rise is the assumed thinking of Sonnet. The controls, the repeated scorings and the repeated runs were not in the 0.7.
+          - The time of all runs, unverified: 30 to 80 minutes.
+        - What waits for the owner. None of it is answered.
+          - How often. The recommendation is 3 scorings and 3 runs: with 2 a changed verdict shows, but not which one is the odd one, and 5 costs half as much again for little gain.
+
+            | | 2 | 3 (recommended) | 5 |
+            |---|---|---|---|
+            | Scorings in all by each judge, added cost | 1.16 | 2.32 | 4.64 |
+            | Runs of each question, cost | 2.26 | 3.40 | 5.66 |
+            | The whole step, when both numbers are the same | 6.82 | 9.11 | 13.69 |
+
+          - A spend limit. The code has no limit on the cost. A suggestion: a workspace of its own in the console of the provider, with a monthly limit of 25 dollars. Only the owner can set it. When it is reached, requests get an error 400, so a second scoring that runs then is lost.
+          - Not built: the count of answers in which the model says that it does not know. The record of this step asks for it, and the way waits for the owner. It costs one more request for each answer, 42 for each pass, and can be scored later from a kept log, with a key that is valid then.
+          - Not built: the control with text that imitates the marks of the grader.
+        - The search for the keys: `runner.search_for_keys`.
+          - The check for hand-made parts read its plan before the build, on 2026-12-28. It found no hand-made part, and four things to change first: `zipfile` alone cannot read the logs; the comparison of the ways had to be corrected and recorded; `ugrep` 7.8.5 could do most of the search; and Inspect keeps only ten traces. The comparison is in `model_key_in_run_files.md`, in the same folder.
+          - The main agent chose the project's own small command over `ugrep`, under the owner's standing words. The reasons: nothing is installed, the test is in the project's own checks, and it is easier to print nothing of the content and to count no unread file as clean. The owner can choose `ugrep` in its place.
+          - What it does. It takes each key from the variable that the runs use, or asks for it at a prompt that does not show it. It reads every session file, every member of every log and every trace, and prints only which key is in which file, and how often. The exit code is 1 when a key was found, 2 when something could not be read or a place was empty, and 0 when all is clean.
+          - It follows each paid command, in the same shell, and runs one more time before `exit`. The reason: a run of the checks by any session, also by the hook at the end of a turn of the main agent, starts processes of Inspect that remove older traces. One run of the checks leaves 2 new trace files, as two runs on 2026-12-28 showed, so several runs would push out the traces of step 5.
+          - The tests: 13, in `evaluation/tests/test_search_for_keys.py`. The log in them is written by Inspect. `implementer` broke the code in 20 ways on a copy, and each made at least one test fail. The import that gives `zipfile` its zstd is one of them: at first no test failed without it, because the tests import Inspect themselves, so a test now starts the command as a process of its own.
+          - By hand, by the owner's start, on the folders of the dry runs: with stand-ins that repeat both keys it named the session file with the key of the agent and the one member of the log with the key of the judge, the same files that a script had found before; with no error it read 845 session files, 663 members of logs and 11 traces, found nothing and ended with 0. The log of dry run 03 alone has 47 members, all read. The 11 trace files were the same before and after each start.
+          - Not covered: a part of a key or a key in another form; old bytes in a log outside its members; a trace that Inspect has already removed; a text that a database file splits. An empty result does not prove that the provider never repeats a key.
+        - What the owner does on the day of the runs, in order.
+          1. After pull request #65 is merged and the branch of the worktree `task-5-step-4` is brought to `main`: make the two keys in the console. They expire after 1 day, and that cannot be changed later. **The scope of each is one workspace.** A key for the whole organization needs the header `anthropic-workspace-id` in each request, which the commands do not send, and would get an error 400 (https://platform.claude.com/docs/en/manage-claude/api-keys, read on 2026-12-28).
+          2. Open a clean shell in `evaluation/` of that worktree and type both keys. The lines are in section 1.1 of the note.
+          3. Run 1 and the search; run 2 and the search; then `runner.show_tables` as said above. Stop here if anything is wrong: about 1 cent is spent.
+          4. Runs 3 to 8, each start with the search after it. Between any two of them the owner can stop without loss. One request to a judge that fails for good in runs 4 and 7 loses the paid verdicts of that scoring.
+          5. The search one more time, then `exit`.
+          6. Delete both keys. "Disable" can be undone, and "Delete" cannot.
+          7. The main agent makes the tables, which need no key.
+          8. The logs and the session files are in that worktree only, and git ignores them. They must be copied before the worktree is removed.
+        - What nobody verified: that the real provider takes the requests; the lengths, the times and the invoice; how a spend limit behaves; a computer that needs a proxy, because the clean shell passes none on; a stop with Ctrl-C in these commands on this day; Linux; how the diagram looks when it is drawn; and `ugrep` on a log.
+        - The checks: `./scripts/check.sh` passed in 244 seconds, as `implementer` reports it. 502 tests pass and 27 skip in `backend/` and `scripts/`, 126 pass in `evaluation/`, which had 113, 88 in the frontend and 4 in a browser.
     - Not in this build, and why:
       - The control with an expected answer in which one number or one name is changed. The owner chose so on 2026-12-26.
       - The control with text that imitates the marks of the grader. The older text of this task adds it "if the owner agrees". The owner was not asked yet.
