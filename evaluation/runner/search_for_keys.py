@@ -5,8 +5,9 @@ Start it from the folder evaluation/, in the shell in which the runs were starte
     PYTHONPATH=../backend uv run --no-sync python -m runner.search_for_keys
 
 It takes each key from the variable that the runs use, and asks for one that is not
-set. It calls no model and writes nothing. The exit code is 1 when a key was found,
-2 when not everything could be searched, and 0 when all was read and is clean.
+set. Never type a key behind the command: a usage error prints it back. The command
+calls no model and writes nothing. The exit code is 1 when a key was found, 2 when not
+everything could be searched, and 0 when all was read and is clean.
 """
 
 import argparse
@@ -18,7 +19,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile, is_zipfile
 
 # Inspect packs its logs with zstd, which zipfile cannot read before Python 3.14.
 # This import gives zipfile what it lacks. The name is not used.
@@ -28,6 +29,10 @@ from pydantic import SecretStr
 
 from app.config import get_settings
 from runner.config import EvaluationSettings
+
+# Inspect writes a log under a name with the second ending first, and a process that
+# is killed can leave it. Named here, so that a broken one is no plain file.
+ENDINGS_OF_LOGS = (".eval", ".writing")
 
 
 def take_key(whose: str, from_settings: SecretStr | None) -> bytes:
@@ -40,8 +45,10 @@ def take_key(whose: str, from_settings: SecretStr | None) -> bytes:
 
 
 def parts_of(file: Path) -> Iterator[tuple[str, Callable[[], bytes]]]:
-    if file.suffix == ".eval":
+    if file.suffix in ENDINGS_OF_LOGS or is_zipfile(file):
         with ZipFile(file) as archive:
+            if not archive.infolist():
+                raise BadZipFile("no member")
             for member in archive.infolist():
                 yield f"{file}, member {member.filename}", partial(archive.read, member)
     elif file.suffix == ".gz":
@@ -89,7 +96,7 @@ def search_folder(folder: Path, keys: dict[str, bytes], unread: list[str]) -> bo
     return found
 
 
-def main(arguments: list[str]) -> int:
+def search(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="runner.search_for_keys")
     parser.add_argument(
         "--only", choices=["agent", "judge"], help="search for this key only"
@@ -125,6 +132,16 @@ def main(arguments: list[str]) -> int:
     print(f"A key was found: {'YES' if any(found) else 'no'}")
     print(f"Not read, or empty: {len(unread)}")
     return 1 if any(found) else 2 if unread else 0
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        return search(arguments)
+    # Python would end with 1, which says "found" here. The text of the error could
+    # hold a value of a setting.
+    except Exception as error:  # noqa: BLE001
+        print(f"The search did NOT finish: {type(error).__name__}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

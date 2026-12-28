@@ -28,6 +28,9 @@ from runner.search_for_keys import main
 AGENT_VARIABLE = "POC_MODEL_API_KEY"
 JUDGE_VARIABLE = "EVALUATION_JUDGE_API_KEY"
 
+# No other number on the screen is this one.
+LENGTH_OF_A_LONG_KEY = 1234
+
 # No part of a key that is as long as this may be on the screen.
 SHORTEST_PART = 6
 
@@ -226,6 +229,9 @@ def test_what_cannot_be_read_is_named_and_the_search_goes_on(
     named = {line.split(": ", 1)[1] for line in lines_with("NOT READ", printed)}
     assert named == {*map(str, broken), f"{log}, member {member}"}
     assert "Not read, or empty: 4\n" in printed
+    # The text of this error holds the first bytes of the file.
+    assert "BadGzipFile" in printed
+    assert "gzipped file" not in printed
 
     # A key in another file is still found, and that says more than the 2.
     (folders["traces"] / "trace-2.log").write_text(keys["agent"])
@@ -325,15 +331,88 @@ def test_a_key_is_not_asked_for_where_the_screen_would_show_it(
     assert "would show the key of the judge" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("only", "left_out", "variable"),
+    [("judge", "agent", AGENT_VARIABLE), ("agent", "judge", JUDGE_VARIABLE)],
+)
 def test_a_search_for_one_key_says_which_one_it_leaves_out(
+    only: str,
+    left_out: str,
+    variable: str,
     keys: dict[str, str],
     folders: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    fill(folders, keys["agent"], "no", "no")
-    monkeypatch.delenv(AGENT_VARIABLE)
+    fill(folders, keys[left_out], "no", "no")
+    monkeypatch.delenv(variable)
 
-    assert main(["--only", "judge"]) == 0
+    assert main(["--only", only]) == 0
 
-    assert "NOT searched for: the key of the agent\n" in capsys.readouterr().out
+    assert f"NOT searched for: the key of the {left_out}\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", [".inspect_tmp_ab12.writing", "copy.of_a_log"])
+def test_a_log_with_another_ending_is_opened_too(
+    name: str,
+    keys: dict[str, str],
+    folders: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fill(folders, "no", keys["judge"], "no")
+    log = folders["logs"] / name
+    (folders["logs"] / "run.eval").rename(log)
+
+    assert main([]) == 1
+
+    assert f"times: {log}, member samples/second" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("keys")
+def test_a_log_that_was_written_by_half_or_is_empty_is_not_clean(
+    folders: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    fill(folders, "no", "no", "no")
+    half = folders["logs"] / ".inspect_tmp_ab12.writing"
+    whole = (folders["logs"] / "run.eval").read_bytes()
+    half.write_bytes(whole[: len(whole) // 2])
+    empty = folders["logs"] / "empty.eval"
+    ZipFile(empty, "w").close()
+
+    assert main([]) == 2
+
+    assert set(lines_with("NOT READ", capsys.readouterr().out)) == {
+        f"NOT READ (BadZipFile): {half}",
+        f"NOT READ (BadZipFile): {empty}",
+    }
+
+
+@pytest.mark.usefixtures("keys", "folders")
+def test_a_search_that_breaks_off_does_not_end_as_found(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("EVALUATION_JUDGE_MAX_RETRIES", "a wrong value")
+
+    assert main([]) == 2
+
+    captured = capsys.readouterr()
+    assert captured.err == "The search did NOT finish: ValidationError\n"
+    assert captured.out == ""
+
+
+def test_the_length_of_a_key_is_not_on_the_screen(
+    folders: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    key = secrets.token_hex(LENGTH_OF_A_LONG_KEY // 2)
+    monkeypatch.setenv(AGENT_VARIABLE, key)
+    monkeypatch.setenv(JUDGE_VARIABLE, key)
+    fill(folders, key, key, key)
+
+    assert main([]) == 1
+
+    # pytest puts a number of its own into the name of the folder.
+    printed = capsys.readouterr().out.replace(str(tmp_path), "")
+    assert str(LENGTH_OF_A_LONG_KEY) not in printed

@@ -13,7 +13,7 @@ in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5
 
 - Each command ran at full size against the stand-ins, by the same start.
 - Expected cost of the whole step with 3 scorings and 3 runs of each question: about 9 US
-  dollars. Low: about 3. With 2 and 2 about 7, with 5 and 5 about 14. The code itself has no
+  dollars, and about 3 in the low case. With 2 and 2 about 7, with 5 and 5 about 14. The code itself has no
   limit on the cost.
 - Everything goes to one address, that of the provider. Part 3 lists it.
 - The search for the two keys is built, `runner.search_for_keys`, and follows each paid command.
@@ -47,12 +47,21 @@ Words used here:
 - The source of these points: https://platform.claude.com/docs/en/manage-claude/api-keys,
   read on 2026-12-28 by `implementer` and by the main agent.
 - A suggestion, which the owner has not answered: a workspace of its own for this step,
-  with a monthly spend limit. Only the owner can set it, in the console.
-  It is the one real cap on the cost. When it is reached, requests get an error
-  400, so a second scoring that runs then is lost. So set it well above the
-  expected cost: see part 4. Sources, read 2026-12-28:
-  https://platform.claude.com/docs/en/manage-claude/workspaces and
-  https://platform.claude.com/docs/en/api/rate-limits. Not tried here.
+  with a monthly spend limit of 50 dollars. Only the owner can set it, in the console.
+  What the pages of the provider say, read on 2026-12-28 and not tried:
+  - A limit that one sets is for a month. When it is reached, requests get the status 400
+    with the type `invalid_request_error`. A second scoring that runs then loses its paid
+    verdicts, so the limit is set well above the expected cost (https://platform.claude.com/docs/en/api/rate-limits).
+  - The tier of the account has a monthly cap of its own, 500 dollars in the Start tier.
+    When that is reached, requests get 429 (the same page).
+  - The limit of a workspace can keep it below the limit of the organization. Which role may
+    set it was not found on the page. A spend limit on the default workspace might not count
+    or stop some usage: one more reason for a workspace of its own (https://platform.claude.com/docs/en/manage-claude/workspaces).
+  - A new account may start in a tier with lower limits on requests, for which the page gives
+    no numbers, and a sharp rise can be refused with 429 (https://platform.claude.com/docs/en/api/rate-limits).
+  - A second reader checked four claims of this note against the pages on the same day: this
+    limit of a workspace, the status 400, the number of characters for a token (section 4.3)
+    and the limits for a minute (section 4.5). All four hold.
 
 #### The terminal
 
@@ -86,6 +95,7 @@ The main agent never sees a key: it is not on the screen. Never type `echo` or
 `env` with a key. `exit` ends this inner shell, and both keys are gone from it.
 The lines were typed into a real zsh in a made-up terminal with made-up keys: the
 keys were not on the screen and not in `~/.zsh_history` (dry runs 36 and 37).
+No other way to hand over a key, such as the keychain of macOS, was compared.
 
 ### 1.2 The settings of every real run
 
@@ -319,6 +329,18 @@ Its last lines must be `A key was found: no` and `Not read, or empty: 0`. If a k
 found, stop before the next run, and tell the main agent which key and which file it was, and
 never the key itself.
 
+When the search says something else:
+
+- **`Not read, or empty:` with a number above 0.** Start the search again. A trace of another
+  session can be packed or removed just while it is read. If the number stays above 0, stop
+  before the next paid command, and tell the main agent the name of the file that a line
+  `NOT READ` gives, or of the folder whose line says `Files: 0`, and never the content of a file.
+- **`The search did NOT finish:` and the kind of an error**, exit code 2. The search broke off,
+  for example because a setting has a wrong value. It says nothing about the keys, also when no
+  key was named before. Do the same: once more, then stop and tell the main agent that line.
+- **Never type a key behind the command.** A usage error prints it back on the screen. The key
+  comes from the variable, or is typed at the prompt that does not show it.
+
 1. The branch of the worktree is at `main`. Make the two keys. The day of the keys begins.
 2. Open the shell and type the keys (section 1.1).
 3. Run 1, then the search. Run 2, then the search. Then the look at the verdicts of both
@@ -361,8 +383,10 @@ nothing more. New keys are then needed.
 **The trace files.** Each start of `run_questions` and `run_controls` makes one, so step 5
 makes 5; `score_again` made none in the dry runs. One run of `./scripts/check.sh` left 2
 new ones and pushed out the oldest, seen in two runs on 2026-12-28. So one check removes
-little, and several checks or more dry runs remove all of step 5. It is better that no check runs on this computer between a
-paid command and its search.
+little, and several checks or more dry runs remove all of step 5. It is better that no check
+runs on this computer between a paid command and its search. The search takes the place of the
+traces from the version of Inspect that is installed, 0.3.298. When that version changes, look
+again where Inspect puts them.
 
 ### 1.6 What an existing command cannot do
 
@@ -375,7 +399,11 @@ Nothing of this is mended in the preparation.
   the judge. Not recommended: two requests try both prompts, for less than 1 cent more.
 - **Go on after a failed request in a second scoring.** Not possible. Inspect has no
   ready-made way, by the record of step 3.
-- **Go on with a stopped run.** Not possible with the commands of the project.
+- **Go on with a stopped run.** Not possible with the commands of the project. Inspect has a
+  command for it, `inspect eval-retry`, which uses the finished samples again
+  (`running_and_scoring_questions.md`). It was not used, because the project starts its runs
+  through a command of its own, which hands Inspect a started agent and a judge with its key.
+  Unverified: whether it works with the project's solver. Nobody tried it.
 - **Stop with an exit code that is not 0 when a run scored nothing.** `run_controls`
   does it, `run_questions` and `score_again` do not. The smallest change is a check
   such as `has_a_correctness_score` in `run_questions.py`. Not needed for step 5
@@ -402,14 +430,15 @@ not chosen.** The costs are the expected ones of part 4.
 | n, runs of each question in run 8 | 2, 3 or 5 | $2.26, $3.40 or $5.66 |
 
 The recommendation of `implementer` and of the main agent: **k = 3 and n = 3**.
-With 2, a changed verdict shows, but not which of the two is the odd one. With 3, "right every time" and "right at least once" say
-something different from the average. 5 costs about half as much again for the whole
+With 2, a changed verdict shows, but not which of the two is the odd one. With 3, "right
+every time" and "right at least once" say something different from the average. 5 costs about half as much again for the whole
 step, and one more digit of accuracy is not what this first run is for. Haiku as
 the judge costs about 4 cents for each scoring, so it gets the same k.
 
-A cheaper way: leave run 3 out and use run 8 for everything. It saves about $1.13.
-Not recommended: runs 4 and 7 would then score 126 answers, so they cost three times
-as much and lose three times as much when one request fails.
+To leave run 3 out and use run 8 for everything is **not** cheaper. It saves the $1.13 of run 3,
+and runs 4 and 7 would then score 126 answers and cost three times as much. With k = 3 they go
+from $2.36 to about $7.08, so the step costs about $3.6 more. With k = 2 it costs about $1.3
+more. And one failed request then loses three times as much.
 
 ## 2. The dry runs
 
@@ -636,6 +665,11 @@ Not read, or empty: 0
   than Inspect keeps. After it the same 11 were there, with the same names and times. No new
   one was made. The search imports Inspect, and does not start its logger, which is what
   removes and makes traces.
+- **A log that a killed process left behind.** Inspect writes a log first as
+  `.inspect_tmp_<random>.writing`, by its source. After the first review the log of dry run 21 was
+  copied under such a name: the key of the judge is found in it, with 14 members read. A half one
+  is named as not read, with the exit code 2. That a killed run really leaves such a file was not
+  tried.
 - Dry run 37, one shell from the beginning to the end, in a made-up terminal: both keys typed
   with `read -rs`, a run of 3 questions whose stand-ins repeat both keys, then the search. It
   found both. Then `unset EVALUATION_JUDGE_API_KEY` and the search again: it asked "Type the
@@ -788,6 +822,15 @@ Do not hand on a log without a look: it names the user's folder.
 Made on 2026-12-28 by a small script, which is not kept; section 4.3 says how it worked. **Everything
 here is an estimate.** No tokenizer was used and no real model was asked. US dollars.
 
+The provider can count the tokens of a prompt itself, free of charge, for both models
+(https://platform.claude.com/docs/en/build-with-claude/token-counting, read on 2026-12-28; it
+calls its own result an estimate). The installed package `anthropic` has it as
+`messages.count_tokens`. It was not used, because it needs a real key and sends the prompts to
+the provider, and this preparation does neither. It would take the place of the assumed ratio.
+It cannot say how long an answer is, which is the weak point here. Not tried. A caution from the
+check for hand-made parts: the function of Inspect for the same falls back to 4 characters for a
+token when the call fails.
+
 A **token** is a piece of text of about 2 to 3 characters. The provider is paid for each
 token that it reads (input) and writes (output). What a model thinks before it answers
 counts as output.
@@ -821,10 +864,15 @@ How to read it:
 - The column before it is the same with nothing sent twice and an answer of 20,000
   characters. It is also far from likely: the real judge wrote 144 tokens for a request on
   2026-12-24, and its limit is 8,000.
-- **The code has no limit on the cost.** The real cap is a spend limit in the console of the
-  provider. A suggestion, not yet answered by the owner: **25 dollars** for the workspace of
-  this step. If the judges write
-  twice as much as expected, the sum is about $15; at four times, about $26.
+- **The code has no limit on the cost.** What stops the spending is a spend limit in the console
+  of the provider, and far above it the monthly cap of the account's tier: see section 1.1. A
+  suggestion, not yet answered by the owner: **50 dollars** for the workspace of this step. If the
+  judges write twice as much as expected, the sum is about $15; at four times, about $26. A limit
+  of 25 would be reached in that last case, late in the step and perhaps inside a scoring.
+- Inspect has a limit of its own, `cost_limit`, for each sample. `prices_for_token_counts.md`
+  calls it a useful guard and no hard cap. It was not used: it needs prices that are set in
+  Inspect by hand, and the requests of the agent do not go through a model of Inspect, so it would
+  probably cover only the judge. Unverified: that, and whether it holds during a scoring.
 
 ### 4.2 The options for the two open numbers
 
