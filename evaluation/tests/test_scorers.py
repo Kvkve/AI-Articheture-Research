@@ -19,6 +19,7 @@ from inspect_ai.model import (
 from inspect_ai.scorer import Scorer
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.tool import ToolChoice, ToolInfo
+from inspect_ai.util import LimitExceededError
 
 from runner.scorers import (
     NO_VERDICT_IS_WRONG,
@@ -39,8 +40,15 @@ class PlannedJudge:
     """Gives the planned reply of the first text that is in the prompt."""
 
     def __init__(
-        self, replies: dict[str, str | list[str]], name: str = "planned"
+        self,
+        replies: dict[str, str | list[str]],
+        name: str = "planned",
+        usage: ModelUsage | None = None,
     ) -> None:
+        # With no counts, mockllm works them out with a file that it downloads.
+        self._usage = usage or ModelUsage(
+            input_tokens=1, output_tokens=1, total_tokens=2
+        )
         self._replies = {
             text: [reply] if isinstance(reply, str) else list(reply)
             for text, reply in replies.items()
@@ -65,8 +73,7 @@ class PlannedJudge:
         if reply == "ERROR":
             raise RuntimeError("A planned error of the judge.")
         output = ModelOutput.from_content("mockllm/planned", reply)
-        # With no counts, mockllm works them out with a file that it downloads.
-        output.usage = ModelUsage(input_tokens=1, output_tokens=1, total_tokens=2)
+        output.usage = self._usage
         return output
 
 
@@ -74,8 +81,12 @@ class PlannedJudge:
 def made_up_answer() -> Solver:
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         state.output = ModelOutput.from_content(
-            "made-up", state.metadata["made_up_answer"]
+            state.metadata.get("made_up_model", "made-up"),
+            state.metadata["made_up_answer"],
         )
+        if state.metadata.get("reaches_the_time_limit"):
+            # What Inspect raises itself when the time is over.
+            raise LimitExceededError("time", value=2, limit=1)
         return state
 
     return solve
