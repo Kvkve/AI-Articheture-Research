@@ -288,8 +288,8 @@ def test_requests_with_no_count_of_tokens_are_named(
 def test_a_row_shows_how_many_requests_have_no_count_of_tokens(
     tmp_path: Path,
 ) -> None:
-    # The request about one of the two facts fails, and the one for correctness has
-    # its count. The price of the row is the price of the requests with a count.
+    # The request about the one fact fails, and the one for correctness has its
+    # count. The price of the row is the price of the requests with a count.
     judge = sonnet({"aligned": ALIGNED, "Tin": "ERROR"})
     log_file = make_log(
         tmp_path,
