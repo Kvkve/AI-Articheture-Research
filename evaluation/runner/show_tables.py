@@ -254,8 +254,12 @@ def cohens_kappa(both: pd.DataFrame) -> str:
 
 def print_agreement(verdicts: pd.DataFrame) -> None:
     first = verdicts[verdicts["scoring"] == 1]
+    scores = [CORRECTNESS, SINGLE_FACTS]
+    # A log from before this score has no class.
+    if first["score"].eq(CLASS_NOT_ATTEMPTED).any():
+        scores.append(CLASS_NOT_ATTEMPTED)
     for one, other in combinations(first["judge"].unique(), 2):
-        for score in (CORRECTNESS, SINGLE_FACTS, CLASS_NOT_ATTEMPTED):
+        for score in scores:
             table = first[first["score"] == score].pivot(
                 index=ITEM, columns="judge", values="verdict"
             )

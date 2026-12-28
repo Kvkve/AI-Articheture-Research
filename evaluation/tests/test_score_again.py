@@ -135,7 +135,8 @@ def test_each_scoring_stands_next_to_the_ones_before(
         assert config["attempt_timeout"] == settings.judge_try_time_limit_seconds
         assert config["max_connections"] == settings.judge_max_connections
 
-    # Two answers, each asked about two times, and one fact, three times. The answers are those of the log.
+    # Two answers, each asked about two times, and one fact, three times. The answers
+    # are those of the log.
     prompts = [request.body["messages"][0]["content"] for request in judge.requests]
     assert len(prompts) == 15
     assert sum("The first answer." in prompt for prompt in prompts) == 9

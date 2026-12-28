@@ -46,7 +46,8 @@ FACT_VERDICT = r"(?i)\A\s*(?:.*?\b(?=yes\b)|(?!.*\byes\b).*?\b(?=no\b))(yes|no)"
 # any other reply gives no verdict. The two published readers do not do this. That
 # of openai/simple-evals takes the first A, B or C anywhere, so "CORRECT" becomes
 # "not attempted". Both also take a reply with no such letter as "not attempted",
-# which would hide a judge that gives no verdict.
+# which would hide a judge that gives no verdict. The plain reader of inspect_evals
+# looks for \b([ABC])\b, which reads "C." too, but takes "A or C" for an A.
 SIMPLEQA_VERDICT = r"\A\s*([ABC])\s*\Z"
 
 CLASSED_AS_NOT_ATTEMPTED = "not attempted"

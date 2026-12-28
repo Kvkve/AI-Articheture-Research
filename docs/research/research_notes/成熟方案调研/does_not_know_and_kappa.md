@@ -148,7 +148,7 @@ Everything else rests on the note alone. The note says that it read web pages an
 
 ## After the owner's choice (2026-12-28)
 
-Added by `implementer`. The facts come from the main agent's plan and from the report of `reuse-checker`, both of 2026-12-28. That report read its web pages through a tool that sums a page up, so what it says of them has the mark [tool]. Access date of the links below: 2026-12-28.
+Added by `implementer`. The facts come from the main agent's plan and from the two reports of `reuse-checker`, on the plan and on the change, all of 2026-12-28. The reports read their web pages through a tool that sums a page up, so what they say of them has the mark [tool]. Access date of the links below: 2026-12-28.
 
 **What the owner chose:** the grader of SimpleQA, with its figure under its own name, "not attempted". It is option 1 of the proposal above. It does not count the answers that say "I do not know". The control with text that imitates the marks of the grader was not chosen.
 
@@ -161,13 +161,17 @@ The ways to build it:
 | C. Copy the text from `inspect_evals` 0.30.0 and use it with `model_graded_qa` of Inspect | MIT, "Copyright (c) 2024 UK AI Security Institute" [5]; the origin of the text is MIT too, and its `NOTICE` names simple-evals [6] | **Yes.** The text has the four fields that Inspect fills [4]. The repository is kept up: release 0.30.0 of 2026-11-23 [2][3] |
 | D. A prompt of the project's own | none needed | No. It would be a hand-made part |
 | evalscope 1.16.0 | Apache-2.0 | No. It has the same three classes [16], but it is a second evaluation framework and requires many packages [14]. Release of 15 December [15]; the page shows no year: unverified |
-| `LLMClassifier` of autoevals 0.6.2 | **unverified**: PyPI names none, and the license file was not read [17] | No. Inspect does the same, and the requests to the judge would go around the log of Inspect and its count of tokens (an inference of the report). Release date: unverified |
-| `find_verdict` and `parse_verdict` of `inspect-evals-utils` 0.3.0 | MIT [12][18] | No. They read a bare letter too, but `grade_pattern` does this inside Inspect |
+| `LLMClassifier` of autoevals 0.6.2 | MIT, "Copyright (c) 2023 BrainTrust Data", by its license file [20]; PyPI names none [17] | No. Inspect does the same, and the requests to the judge would go around the log of Inspect and its count of tokens (an inference of the report). Release date: unverified |
+| `find_verdict` and `parse_verdict` of `inspect-evals-utils` 0.3.0 | MIT [12][18] | No. They do more than `grade_pattern`: by their source they read "C.", and they refuse "A or C" as two verdicts. The reason is one more package, and that the prompt asks for a bare letter. If the real judges write "C.", look at these first |
 | A public gist with SimpleQA Verified for Inspect [19] | none named | No. Without a license it may not be used |
 
 One correction to part 1 above: `schema_tool_graded_scorer` is defined in `inspect_evals` itself and not in `inspect-evals-utils` [11][12]. That package is still required by `inspect-evals`.
 
-What was built differs from both published readers in one point: only a bare letter counts, and any other reply gives no verdict. Issue #2887 of `inspect_evals`, open since 2026-11-14, proposes the same [13].
+What was built differs from both published readers in one point: only a bare letter counts, and any other reply gives no verdict. Issue #2887 of `inspect_evals`, open since 2026-11-14, proposes no score when nothing matches, which is the same. But it first reads the words CORRECT, INCORRECT and NOT ATTEMPTED, which this project does not [13].
+
+The plain scorer of `inspect_evals` has a strict pattern, `\b([ABC])\b` [1]. Given to `grade_pattern`, it would also give no verdict when nothing matches, and it reads "C." and "**C**". It was not taken, because it reads "A or C" as an A, which is wrong. `reuse-checker` ran both patterns on made-up replies.
+
+Three pieces of Inspect were looked at and not used. `value_to_float` turns a letter into a number, but it would only take the place of the small dictionary and not of the wrapper: the ways to put repeated runs together are set for the whole task and would still read the bare letter, and the dictionary also gives the class in words. `frequency` and `categorical` count each letter, but they count every run on its own and ignore those ways, and inside `grouped` they give a table inside a table.
 
 Still not known: whether the text equals that of `openai/simple-evals` character by character; whether the judges of the project accept a forced tool call; and how often they answer with more than the bare letter. The search for other graders was two web searches, and no full survey.
 
@@ -192,6 +196,7 @@ Links:
 17. https://pypi.org/pypi/autoevals/json
 18. https://pypi.org/pypi/inspect-evals-utils/json
 19. https://gist.github.com/tadamcz/27b929c0923a4c539b0655536cd220ea
+20. https://raw.githubusercontent.com/braintrustdata/autoevals/main/LICENSE
 
 ---
 

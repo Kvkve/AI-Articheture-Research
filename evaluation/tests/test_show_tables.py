@@ -491,3 +491,18 @@ def test_a_log_without_the_class_of_simpleqa_says_so(
 
     printed = printed_by(log_file, capsys)
     assert "No judge was asked for the class of an answer.\n" in printed
+
+
+def test_two_judges_without_the_class_get_no_empty_block_for_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A log from before this score, with a second judge that was not asked for it
+    # either.
+    judges = [PlannedJudge({"": ALIGNED}, name) for name in ("one", "other")]
+    log = score_all(
+        tmp_path, [correctness(judge.model) for judge in judges], question("a")
+    )
+
+    printed = printed_by(Path(log.location), capsys)
+    assert "correctness: mockllm/one (rows) and mockllm/other (columns)\n" in printed
+    assert "the class 'not attempted'" not in printed

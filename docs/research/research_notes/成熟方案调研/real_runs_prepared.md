@@ -7,8 +7,9 @@ The preparation of step 5 of task 5 of the second milestone. Written by `impleme
 each question, and to a spend limit of 50 dollars. The owner also chose one more score, "not
 attempted", with the grader of SimpleQA. It brings one more request to the judge for each
 answer and for each control. The numbers of requests, part 3 and part 4 are brought up to
-date for it. **The owner agreed when the estimate was about 9 dollars and two judge prompts
-were named. Now it is about 13 dollars, and three.** The dry runs of part 2 were made before
+date for it. The first yes named about
+9 dollars and two judge prompts. With this score it is about 13 dollars, and three. **The owner
+was asked again with the new numbers on the same day, and agreed.** The dry runs of part 2 were made before
 this score. They were not tried again, but for the three of section 2.7.
 
 The four parts: the commands as the owner will type them; the dry runs against stand-ins; what
@@ -201,12 +202,16 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $RUN
 ```
 
 - The table "What a judge could not score" has eight rows: completeness, correctness, single
-  facts and the class 'not attempted', for each of the two judges. Section 2.7 shows it. In each row the column "with a verdict" must
-  be 1 and the column "with no verdict" must be 0.
+  facts and the class 'not attempted', for each of the two judges. Section 2.7 shows it. In
+  each row the column "with a verdict" must be 1 and the column "with no verdict" must be 0.
 - A row with 1 under "with no verdict" means: the judge answered, and the code found no
   verdict in the reply. For the class 'not attempted' the reply must be the bare letter A, B
-  or C: "C." or "**C**" gives no verdict. Do not start run 3. Exit codes and warnings do not show this case:
-  see section 1.4.
+  or C: "C." or "**C**" gives no verdict. Do not start run 3. Exit codes and warnings do not
+  show this case: see section 1.4.
+- If a judge writes more than the bare letter for the class, such as "C.", the next step is a
+  look at `find_verdict` and `parse_verdict` of `inspect-evals-utils`, and not a wider pattern
+  made by hand. By their source they read "C." and refuse "A or C"
+  (`does_not_know_and_kappa.md`, "After the owner's choice"). They would be a new package.
 - Right after run 1 the same can be seen for Sonnet in three lines of that command: those
   that begin with `correctness_`, with `completeness_no_verdict_left_out` and with
   `not_attempted_` must all say `(1 with a score, 0 with no score)`. The
@@ -316,8 +321,8 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.show_run $CONTROLS
   average of the runs of each question first.
 - `show_tables` prints only. `show_run` writes three CSV files next to the log, and
   `compare_runs` two next to the second log. A wide terminal helps: `show_run`
-  printed 699 lines for run 3 with five scorings, at 160 columns. The CSV files are easier
-  to read.
+  printed 699 lines for run 3 with five scorings, at 160 columns. This was measured before
+  the score "not attempted", which adds more. The CSV files are easier to read.
 - After an `exit`, type the lines with `RUN=`, `REPEATED=` and the `cd` again. Take
   care then: `tail -1` gives the newest log, which is the one of run 8.
 
@@ -473,8 +478,8 @@ more. And one failed request then loses three times as much.
 No real model was called and no real key was used. Every request went to one of two
 stand-ins on 127.0.0.1: small servers that play the provider. One answers the agent
 (`backend/tests/model_stand_in.py`), one answers the judge
-(`evaluation/tests/judge_stand_in.py`). Their code is unchanged. The scripts of
-the trial gave them other planned answers.
+(`evaluation/tests/judge_stand_in.py`). Their code was unchanged in these
+runs; for section 2.7 see there. The scripts of the trial gave them other planned answers.
 
 The full outputs, the logs and the small scripts were in a scratch folder of the session of
 2026-12-28, which is not kept. The lines that matter are printed here.
@@ -772,8 +777,8 @@ the class 'not attempted'  anthropic/claude-haiku-5-5        1               1  
 the class 'not attempted' anthropic/claude-sonnet-5-6        1               1                0                  0.000
 ```
 
-No run at full size, no run of the controls and no run that goes wrong was tried again. The tests in `evaluation/tests/` cover the controls, repeated runs, a
-failed request and a reply that is no bare letter.
+No run at full size, no run of the controls and no run that goes wrong was tried again. The
+tests in `evaluation/tests/` cover the controls, repeated runs, a failed request and a reply that is no bare letter.
 
 ## 3. What leaves the machine in a real run
 
