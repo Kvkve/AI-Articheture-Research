@@ -21,11 +21,25 @@ from nltk.metrics.agreement import AnnotationTask
 
 from runner.run_controls import CONTROLS_TASK
 from runner.score_again import WrongLogError, read_log
-from runner.scorers import COMPLETENESS, CORRECTNESS
+from runner.scorers import COMPLETENESS, CORRECTNESS, NOT_ATTEMPTED
 
 # Completeness is looked at in two ways: for a whole answer, which passes when
 # every fact was found in it, and for each fact on its own.
 SINGLE_FACTS = "single facts"
+
+# The answer to one question about an answer: did the grader of SimpleQA give it
+# this class? So a yes is no praise here, and a no can be a wrong answer.
+CLASS_NOT_ATTEMPTED = "the class 'not attempted'"
+
+WHAT_THE_SHARE_IS_OVER = (
+    "The share is over the answers with a verdict, each run of a question on its own.\n"
+    "The figure in the log takes the average of the runs of each question first."
+)
+
+WHAT_YES_AND_NO_MEAN = (
+    f'For {CLASS_NOT_ATTEMPTED}, yes is "not attempted" and no is another class.\n'
+    'So "correct" and "incorrect" count as the same there.'
+)
 
 VERDICTS = ["yes", "no"]
 
@@ -71,7 +85,7 @@ def list_scorings(log: EvalLog) -> pd.DataFrame:
             "column": f"score_{scorer.score_name or scorer.name}",
         }
         for scorer in log.eval.scorers or []
-        for score in (CORRECTNESS, COMPLETENESS)
+        for score in (CORRECTNESS, COMPLETENESS, NOT_ATTEMPTED)
         if scorer.name.startswith(f"{score}_") and scorer.options
     ]
     scorings = pd.DataFrame(rows, columns=["score", "judge", "column"])
@@ -85,6 +99,16 @@ def verdicts_on_answers(samples: pd.DataFrame, column: str) -> pd.DataFrame:
     return values.rename(columns={column: "verdict"}).assign(
         fact=0,
         verdict=lambda table: table["verdict"].astype("string").str.lower(),
+    )
+
+
+def verdicts_on_the_class(samples: pd.DataFrame, column: str) -> pd.DataFrame:
+    values = samples.reindex(columns=["id", "epoch", column])
+    return values.rename(columns={column: "verdict"}).assign(
+        fact=0,
+        verdict=lambda table: (
+            table["verdict"].map({1: "yes", 0: "no"}).astype("string")
+        ),
     )
 
 
@@ -129,6 +153,10 @@ def list_verdicts(samples: pd.DataFrame, scorings: pd.DataFrame) -> pd.DataFrame
     for scoring in scorings.itertuples():
         if scoring.score == CORRECTNESS:
             parts = {CORRECTNESS: verdicts_on_answers(samples, scoring.column)}
+        elif scoring.score == NOT_ATTEMPTED:
+            parts = {
+                CLASS_NOT_ATTEMPTED: verdicts_on_the_class(samples, scoring.column)
+            }
         else:
             facts = verdicts_on_facts(samples, scoring.column)
             parts = {COMPLETENESS: whole_answers(facts), SINGLE_FACTS: facts}
@@ -139,11 +167,17 @@ def list_verdicts(samples: pd.DataFrame, scorings: pd.DataFrame) -> pd.DataFrame
     return pd.concat(tables, ignore_index=True)
 
 
-def count_controls(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
+def add_kinds(verdicts: pd.DataFrame, samples: pd.DataFrame) -> pd.DataFrame:
     kinds = samples[
         ["id", "metadata_kind_and_expected_verdict", "metadata_expected_verdict"]
     ].rename(columns={"metadata_kind_and_expected_verdict": "kind"})
-    controls = verdicts[verdicts["score"] != SINGLE_FACTS].merge(kinds, on="id")
+    return verdicts.merge(kinds, on="id")
+
+
+def count_controls(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
+    # No control has an expected class of SimpleQA.
+    with_expectation = verdicts["score"].isin([CORRECTNESS, COMPLETENESS])
+    controls = add_kinds(verdicts[with_expectation], samples)
     as_expected = controls["verdict"].eq(controls["metadata_expected_verdict"])
     outcome = (
         as_expected.map({True: "as expected", False: "other verdict"})
@@ -155,6 +189,18 @@ def count_controls(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFram
     )
     counts.insert(0, "controls", counts.sum(axis="columns"))
     return counts
+
+
+def count_not_attempted(classes: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    # An answer with no verdict is in none of the three numbers. Without the type
+    # "string", pandas would compare a missing verdict as a no.
+    is_not_attempted = classes["verdict"].astype("string").eq("yes")
+    groups = classes.assign(is_not_attempted=is_not_attempted).groupby(by)
+    counts = groups["is_not_attempted"].agg(
+        **{"with a verdict": "count", "not attempted": "sum", "share": "mean"}
+    )
+    # So that a share with no verdict at all prints as "not defined".
+    return counts.astype({"share": "float64"})
 
 
 def count_missing(verdicts: pd.DataFrame) -> pd.DataFrame:
@@ -209,7 +255,7 @@ def cohens_kappa(both: pd.DataFrame) -> str:
 def print_agreement(verdicts: pd.DataFrame) -> None:
     first = verdicts[verdicts["scoring"] == 1]
     for one, other in combinations(first["judge"].unique(), 2):
-        for score in (CORRECTNESS, SINGLE_FACTS):
+        for score in (CORRECTNESS, SINGLE_FACTS, CLASS_NOT_ATTEMPTED):
             table = first[first["score"] == score].pivot(
                 index=ITEM, columns="judge", values="verdict"
             )
@@ -230,7 +276,11 @@ def print_agreement(verdicts: pd.DataFrame) -> None:
 
 
 def print_table(table: pd.DataFrame) -> None:
-    print(table.reset_index().to_string(index=False, float_format="{:.3f}".format))
+    print(
+        table.reset_index().to_string(
+            index=False, float_format="{:.3f}".format, na_rep=NOT_DEFINED
+        )
+    )
 
 
 def print_tables(log: EvalLog) -> None:
@@ -253,6 +303,18 @@ def print_tables(log: EvalLog) -> None:
     else:
         print_table(count_controls(samples, verdicts))
 
+    print('\n== Answers that the grader of SimpleQA classed as "not attempted"')
+    classes = verdicts[verdicts["score"] == CLASS_NOT_ATTEMPTED]
+    if classes.empty:
+        print("No judge was asked for the class of an answer.")
+    elif is_controls:
+        # A share over all kinds would say nothing, as in run_controls.py.
+        by_kind = ["kind", "judge", "scoring"]
+        print_table(count_not_attempted(add_kinds(classes, samples), by_kind))
+    else:
+        print_table(count_not_attempted(classes, ["judge", "scoring"]))
+        print(WHAT_THE_SHARE_IS_OVER)
+
     print("\n== What a judge could not score")
     if samples.empty:
         # The run may have had a judge, which was then never asked.
@@ -267,12 +329,16 @@ def print_tables(log: EvalLog) -> None:
         print("No judge scored this log more than once.")
     else:
         print_table(count_changes(verdicts))
+        if not classes.empty:
+            print(WHAT_YES_AND_NO_MEAN)
 
     print("\n== How far two judges agree, from the first scoring of each")
     if verdicts["judge"].nunique() < 2:
         print("This log has no scorings of two judges.")
     else:
         print_agreement(verdicts)
+        if not classes.empty:
+            print(f"\n{WHAT_YES_AND_NO_MEAN}")
 
 
 def main(arguments: list[str]) -> int:

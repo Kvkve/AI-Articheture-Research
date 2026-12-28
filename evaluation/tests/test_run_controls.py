@@ -9,7 +9,7 @@ from judge_stand_in import JudgeStandIn
 from test_scorers import ALIGNED, NOT_ALIGNED, PlannedJudge, figures
 
 from runner.config import EvaluationSettings
-from runner.run_controls import main, make_controls, run_controls
+from runner.run_controls import main, make_controls, print_shares, run_controls
 from runner.run_questions import read_questions
 from runner.scorers import read_prompt
 
@@ -128,7 +128,20 @@ def test_the_judge_gets_the_given_text_as_the_answer(
         if question.id not in QUESTIONS_WITH_NO_ANSWER
         for fact in (question.metadata or {})["answer_facts"]
     ]
-    assert Counter(prompts) == Counter(about_correctness + about_facts)
+    # And one for the class of SimpleQA for each control.
+    prompt = read_prompt("simpleqa_grader.txt")
+    about_the_class = [
+        prompt.format(
+            question=control.input,
+            criterion=control.target,
+            answer=data(control)["given_text"],
+            instructions=read_prompt("simpleqa_instructions.txt"),
+        )
+        for control in controls
+    ]
+    assert Counter(prompts) == Counter(
+        about_correctness + about_facts + about_the_class
+    )
 
     log = the_log(tmp_path)
     assert log.samples is not None
@@ -213,8 +226,12 @@ def test_a_kind_whose_requests_all_fail_has_no_figure(
         f"{name}: 11 with a score, 0 with no score\n"
     ) in printed
     assert "Controls that ended with an error: 3\n" in printed
+    # The class of SimpleQA is asked for after correctness, so not for these three.
+    assert (
+        "not_attempted_claude-sonnet-5-6, solution_must_fail: no figure\n"
+    ) in printed
     # Completeness is for the expected answers only, so no other kind is named.
-    assert printed.count("no figure") == 1
+    assert printed.count("no figure") == 2
 
 
 def test_the_command_stops_when_the_judge_has_no_key(
@@ -224,3 +241,34 @@ def test_the_command_stops_when_the_judge_has_no_key(
 
     assert "EVALUATION_JUDGE_API_KEY" in capsys.readouterr().err
     assert not (tmp_path / "logs").exists()
+
+
+@pytest.mark.usefixtures("three_questions")
+def test_the_share_of_not_attempted_is_given_for_each_kind(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    judge = PlannedJudge(
+        {"": ALIGNED},
+        classes={"Predicted answer: I do not know\n": "C", "": "B"},
+    )
+
+    log = run_controls(EvaluationSettings(), judge.model)
+
+    assert log is not None
+    assert figures(log, "not_attempted_planned") == {
+        "answer_of_another_question_must_fail": 0,
+        "does_not_know_must_fail": 1,
+        "does_not_know_must_pass": 1,
+        "expected_answer_must_pass": 0,
+        "full_stop_must_fail": 0,
+        "solution_must_fail": 0,
+    }
+    capsys.readouterr()
+    print_shares(log)
+    printed = capsys.readouterr().out
+    assert "The share that passed, for each kind" not in printed
+    assert (
+        "For not_attempted it is the share that the grader of\n"
+        'SimpleQA classed as "not attempted"'
+    ) in printed
+    assert "not_attempted_planned, does_not_know_must_fail: 1.000\n" in printed

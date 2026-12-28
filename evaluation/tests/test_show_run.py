@@ -176,14 +176,14 @@ def test_a_later_scoring_is_in_the_price_of_its_judge(tmp_path: Path) -> None:
 
     judges = read_table(log_file, "judges")
     assert judges["requests"].to_dict() == {
-        f"mockllm/{HAIKU}": 1,
-        f"mockllm/{SONNET}": 2,
+        f"mockllm/{HAIKU}": 2,
+        f"mockllm/{SONNET}": 3,
     }
-    assert judges.loc[f"mockllm/{SONNET}", "price"] == pytest.approx(0.0208)
-    assert judges.loc[f"mockllm/{HAIKU}", "price"] == pytest.approx(0.00015)
+    assert judges.loc[f"mockllm/{SONNET}", "price"] == pytest.approx(0.0312)
+    assert judges.loc[f"mockllm/{HAIKU}", "price"] == pytest.approx(0.0003)
     row = read_table(log_file, "questions").loc["a"]
-    assert row["judges_requests"] == 3
-    assert row["judges_price"] == pytest.approx(0.02095)
+    assert row["judges_requests"] == 5
+    assert row["judges_price"] == pytest.approx(0.0315)
 
 
 def test_a_model_that_the_price_list_does_not_know_has_no_price(
@@ -230,9 +230,9 @@ def test_a_log_of_the_controls_has_only_the_price_of_the_judge(
     rows = read_table(log_file, "questions")
     assert rows.filter(regex="^agent_").isna().all(axis=None)
     assert rows["judges_price"].notna().all()
-    # 14 requests for correctness, and one for each of the two facts.
+    # 14 requests for correctness, 14 for the class, and one for each of the two facts.
     assert read_table(log_file, "judges")["price"].sum() == pytest.approx(
-        16 * PRICE_OF_JUDGE
+        30 * PRICE_OF_JUDGE
     )
     printed = capsys.readouterr().out
     assert "Model of the agent: none\n" in printed

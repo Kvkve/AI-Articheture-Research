@@ -30,8 +30,10 @@ from runner.run_questions import (
 from runner.scorers import (
     COMPLETENESS,
     CORRECTNESS,
+    NOT_ATTEMPTED,
     completeness,
     correctness,
+    not_attempted,
     score_name,
 )
 
@@ -85,6 +87,7 @@ def name_scorers(log: EvalLog, judge: Model) -> dict[str, Scorer]:
     return {
         score_name(CORRECTNESS, judge) + behind: correctness(judge),
         score_name(COMPLETENESS, judge) + behind: completeness(judge),
+        score_name(NOT_ATTEMPTED, judge) + behind: not_attempted(judge),
     }
 
 

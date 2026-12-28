@@ -14,8 +14,9 @@ from model_stand_in import ModelStandIn
 
 from runner.config import EVALUATION_FOLDER, EvaluationSettings
 from runner.run_questions import main
+from runner.score_again import main as score_again
 
-# Each question has one fact, so it takes two requests to the judge. The second
+# Each question has one fact, so it takes three requests to the judge. The second
 # one lists no document.
 QUESTIONS = ["--ids", "qst_0011", "qst_0485"]
 
@@ -66,6 +67,7 @@ def test_the_command_scores_with_the_judge_of_the_settings(
             "document_recall",
             f"correctness_{judge_name}",
             f"completeness_{judge_name}",
+            f"not_attempted_{judge_name}",
         }
     assert log.eval.metadata is not None
     assert log.eval.metadata["judge_settings"] == {
@@ -77,8 +79,8 @@ def test_the_command_scores_with_the_judge_of_the_settings(
         "judge_max_connections": settings.judge_max_connections,
     }
 
-    # Two questions, two runs of each, and two requests for each run.
-    assert len(judge.requests) == 8
+    # Two questions, two runs of each, and three requests for each run.
+    assert len(judge.requests) == 12
     for request in judge.requests:
         assert request.headers["authorization"] == f"Bearer {judge_key}"
         assert "x-another" not in request.headers
@@ -103,7 +105,7 @@ def test_no_reply_of_the_judge_is_used_again(
     first_requests = [request.body for request in judge.requests]
     assert main(["--ids", "qst_0011"]) == 0
 
-    assert len(first_requests) == 2
+    assert len(first_requests) == 3
     assert [request.body for request in judge.requests] == first_requests * 2
 
 
@@ -224,9 +226,26 @@ def test_the_judge_is_never_asked_for_a_stream(
 
     assert main(["--ids", "qst_0011"]) == 0
 
-    assert len(judge.requests) == 2
+    assert len(judge.requests) == 3
     for request in judge.requests:
         assert request.body["max_tokens"] == 9000
         assert not request.body.get("stream")
     [sample] = kept_log(tmp_path).samples or []
     assert sample.error is None
+
+
+@pytest.mark.usefixtures("model_key", "judge_key", "judge")
+def test_a_run_and_a_second_scoring_hold_the_class_of_simpleqa(tmp_path: Path) -> None:
+    assert main(["--ids", "qst_0011"]) == 0
+    [log_file] = (tmp_path / "logs").glob("*.eval")
+    assert score_again([str(log_file)]) == 0
+
+    [sample] = kept_log(tmp_path).samples or []
+    judge_name = EvaluationSettings().judge_model_name.split("/")[1]
+    for name in (
+        f"not_attempted_{judge_name}",
+        f"not_attempted_{judge_name}_scoring_2",
+    ):
+        score = (sample.scores or {})[name]
+        assert score.value == 1
+        assert (score.metadata or {})["class"] == "not attempted"

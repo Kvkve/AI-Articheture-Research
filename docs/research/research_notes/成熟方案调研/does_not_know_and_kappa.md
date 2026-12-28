@@ -146,6 +146,53 @@ Everything else rests on the note alone. The note says that it read web pages an
 - The CRAG prompt itself.
 - The size of the templates in tokens.
 
+## After the owner's choice (2026-12-28)
+
+Added by `implementer`. The facts come from the main agent's plan and from the report of `reuse-checker`, both of 2026-12-28. That report read its web pages through a tool that sums a page up, so what it says of them has the mark [tool]. Access date of the links below: 2026-12-28.
+
+**What the owner chose:** the grader of SimpleQA, with its figure under its own name, "not attempted". It is option 1 of the proposal above. It does not count the answers that say "I do not know". The control with text that imitates the marks of the grader was not chosen.
+
+The ways to build it:
+
+| Way | License | Taken? Why |
+|---|---|---|
+| A. Install `inspect-evals` 0.30.0 and call its scorers | MIT | No. Its plain scorer counts a reply that matches nothing as "not attempted", which would hide a judge that gives no verdict [1]. Its default scorer, `schema_tool_graded_scorer`, gives no score when the tool call is missing or not valid, so it does not hide this [11]. But it forces a tool call, which one model is reported to refuse [10]. And the package brings many others for one text [2] |
+| B. Copy the text from `openai/simple-evals` | MIT, "Copyright (c) 2024 OpenAI" [9] | No. The repository says that it is not actively maintained [8]. Its code takes the first A, B or C anywhere in the reply, so "CORRECT" and "INCORRECT" become "not attempted", and so does a reply with no match [7] |
+| C. Copy the text from `inspect_evals` 0.30.0 and use it with `model_graded_qa` of Inspect | MIT, "Copyright (c) 2024 UK AI Security Institute" [5]; the origin of the text is MIT too, and its `NOTICE` names simple-evals [6] | **Yes.** The text has the four fields that Inspect fills [4]. The repository is kept up: release 0.30.0 of 2026-11-23 [2][3] |
+| D. A prompt of the project's own | none needed | No. It would be a hand-made part |
+| evalscope 1.16.0 | Apache-2.0 | No. It has the same three classes [16], but it is a second evaluation framework and requires many packages [14]. Release of 15 December [15]; the page shows no year: unverified |
+| `LLMClassifier` of autoevals 0.6.2 | **unverified**: PyPI names none, and the license file was not read [17] | No. Inspect does the same, and the requests to the judge would go around the log of Inspect and its count of tokens (an inference of the report). Release date: unverified |
+| `find_verdict` and `parse_verdict` of `inspect-evals-utils` 0.3.0 | MIT [12][18] | No. They read a bare letter too, but `grade_pattern` does this inside Inspect |
+| A public gist with SimpleQA Verified for Inspect [19] | none named | No. Without a license it may not be used |
+
+One correction to part 1 above: `schema_tool_graded_scorer` is defined in `inspect_evals` itself and not in `inspect-evals-utils` [11][12]. That package is still required by `inspect-evals`.
+
+What was built differs from both published readers in one point: only a bare letter counts, and any other reply gives no verdict. Issue #2887 of `inspect_evals`, open since 2026-11-14, proposes the same [13].
+
+Still not known: whether the text equals that of `openai/simple-evals` character by character; whether the judges of the project accept a forced tool call; and how often they answer with more than the bare letter. The search for other graders was two web searches, and no full survey.
+
+Links:
+
+1. https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_evals/v0.30.0/src/inspect_evals/simpleqa/scorer.py
+2. https://pypi.org/pypi/inspect-evals/json
+3. https://github.com/UKGovernmentBEIS/inspect_evals/releases
+4. https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_evals/v0.30.0/src/inspect_evals/simpleqa/grader_templates.py
+5. https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_evals/v0.30.0/LICENSE
+6. https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_evals/v0.30.0/NOTICE
+7. https://raw.githubusercontent.com/openai/simple-evals/main/simpleqa_eval.py
+8. https://github.com/openai/simple-evals
+9. https://raw.githubusercontent.com/openai/simple-evals/main/LICENSE
+10. https://github.com/UKGovernmentBEIS/inspect_evals/issues/2695
+11. https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_evals/v0.30.0/src/inspect_evals/utils/scorers.py
+12. https://raw.githubusercontent.com/Generality-Labs/inspect-evals-utils/main/src/inspect_evals_utils/scorers.py
+13. https://github.com/UKGovernmentBEIS/inspect_evals/issues/2887
+14. https://pypi.org/pypi/evalscope/json
+15. https://github.com/modelscope/evalscope/releases
+16. https://raw.githubusercontent.com/modelscope/evalscope/main/evalscope/benchmarks/simple_qa/simple_qa_adapter.py
+17. https://pypi.org/pypi/autoevals/json
+18. https://pypi.org/pypi/inspect-evals-utils/json
+19. https://gist.github.com/tadamcz/27b929c0923a4c539b0655536cd220ea
+
 ---
 
 # Part 2. Cohen's kappa for two judges

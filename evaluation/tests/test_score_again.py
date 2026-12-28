@@ -88,13 +88,15 @@ def test_each_scoring_stands_next_to_the_ones_before(
         "Answers to score: 2\n"
         "Left out, with no finished answer: 0\n"
         f"Names of the scores: correctness_{SONNET}_scoring_2, "
-        f"completeness_{SONNET}_scoring_2\n"
+        f"completeness_{SONNET}_scoring_2, "
+        f"not_attempted_{SONNET}_scoring_2\n"
         f"Judge: {settings.judge_model_name}\n"
         f"Address of the judge's provider: {judge.address}\n"
         # Only the figures of this scoring.
         f"correctness_{SONNET}_scoring_2: 1.000 (2 with a score, 0 with no score)\n"
         "completeness_no_verdict_is_wrong: 1.000 (1 with a score, 1 with no score)\n"
         "completeness_no_verdict_left_out: 1.000 (1 with a score, 1 with no score)\n"
+        f"not_attempted_{SONNET}_scoring_2: 1.000 (2 with a score, 0 with no score)\n"
         f"Log: {kept_log}\n"
     ) in printed.out
 
@@ -102,7 +104,7 @@ def test_each_scoring_stands_next_to_the_ones_before(
     new_names = [
         f"{score}_{SONNET}{number}"
         for number in ("", "_scoring_2", "_scoring_3")
-        for score in ("correctness", "completeness")
+        for score in ("correctness", "completeness", "not_attempted")
     ]
     for name in ("one", "two"):
         old_scores = sample_of(before, name).scores
@@ -133,11 +135,11 @@ def test_each_scoring_stands_next_to_the_ones_before(
         assert config["attempt_timeout"] == settings.judge_try_time_limit_seconds
         assert config["max_connections"] == settings.judge_max_connections
 
-    # Two answers and one fact, three times. The answers are those of the log.
+    # Two answers, each asked about two times, and one fact, three times. The answers are those of the log.
     prompts = [request.body["messages"][0]["content"] for request in judge.requests]
-    assert len(prompts) == 9
-    assert sum("The first answer." in prompt for prompt in prompts) == 6
-    assert sum("The second answer." in prompt for prompt in prompts) == 3
+    assert len(prompts) == 15
+    assert sum("The first answer." in prompt for prompt in prompts) == 9
+    assert sum("The second answer." in prompt for prompt in prompts) == 6
     assert stand_in.message_requests() == []
     for text in (after.model_dump_json(), printed.out, printed.err):
         assert judge_key not in text
@@ -156,12 +158,14 @@ def test_another_judge_can_be_named(kept_log: Path, judge: JudgeStandIn) -> None
         "completeness_planned",
         f"correctness_{SONNET}",
         f"completeness_{SONNET}",
+        f"not_attempted_{SONNET}",
         f"correctness_{HAIKU}",
         f"completeness_{HAIKU}",
+        f"not_attempted_{HAIKU}",
     }
     assert judge_of(log, f"correctness_{HAIKU}")["model"] == f"anthropic/{HAIKU}"
     models = [request.body["model"] for request in judge.requests]
-    assert models == [SONNET] * 3 + [HAIKU] * 3
+    assert models == [SONNET] * 5 + [HAIKU] * 5
 
 
 @pytest.mark.usefixtures("judge_key")
@@ -221,7 +225,7 @@ def test_only_finished_answers_are_scored(
     for name in ("judge failed", "good"):
         scores = sample_of(scored, name).scores or {}
         assert scores[f"correctness_{SONNET}"].value == "yes"
-    assert len(judge.requests) == 2
+    assert len(judge.requests) == 4
 
 
 def test_a_run_scores_the_document_recall_first(
@@ -239,7 +243,7 @@ def test_a_run_scores_the_document_recall_first(
     assert questions.scorer is not None
     names = [registry_info(scorer).name for scorer in questions.scorer]
     assert names[0].endswith("document_recall")
-    assert len(names) == 3
+    assert len(names) == 4
 
 
 def test_a_failed_scoring_leaves_the_log_as_it_was(
