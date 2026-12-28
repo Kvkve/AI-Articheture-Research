@@ -18,7 +18,12 @@ from test_scorers import (
 from runner.config import EvaluationSettings
 from runner.run_controls import run_controls
 from runner.score_again import finished_answers, name_scorers, read_log, score_again
-from runner.scorers import completeness, correctness, document_recall
+from runner.scorers import (
+    completeness,
+    correctness,
+    document_recall,
+    not_attempted,
+)
 from runner.show_tables import main
 
 Replies = dict[str, str | list[str]]
@@ -391,3 +396,113 @@ def test_a_file_that_is_no_log_is_refused(
     assert captured.out == ""
     assert captured.err.startswith("Inspect cannot read this file as a log: ")
     assert captured.err.count("\n") == 1
+
+
+def test_the_answers_that_were_classed_as_not_attempted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The first judge gives no class for the question "b" the first time, and
+    # another class for "a" and for "b" the second time. For "d" it goes from
+    # "incorrect" to "correct". The judge "mute" never gives a class.
+    first = PlannedJudge({}, "one", classes={"n a?": "C", "n b?": "C.", "": "B"})
+    log = score_all(
+        tmp_path, not_attempted(first.model), *(question(name) for name in "abd")
+    )
+    log_file = Path(log.location)
+    for name, classes in (
+        ("one", {"": "A"}),
+        ("other", {"": "C"}),
+        ("mute", {"": "CORRECT"}),
+    ):
+        judge = PlannedJudge({"": ALIGNED}, name, classes={**classes})
+        log = read_log(log_file)
+        # The first log has no correctness, so the number is given here.
+        number = "_scoring_2" if name == "one" else ""
+        scorers = {f"not_attempted_{name}{number}": not_attempted(judge.model)}
+        write_eval_log(score_again(log, finished_answers(log), scorers), log_file)
+
+    printed = printed_by(log_file, capsys)
+    # A missing verdict is no answer "with a verdict", and it is no 0 in the share.
+    assert (
+        '== Answers that the grader of SimpleQA classed as "not attempted"\n'
+        "judge scoring with a verdict not attempted share\n"
+        "mockllm/mute 1 0 0 not defined\n"
+        "mockllm/one 1 2 1 0.500\n"
+        "mockllm/one 2 3 0 0.000\n"
+        "mockllm/other 1 3 3 1.000\n"
+        "The share is over the answers with a verdict"
+    ) in printed
+    assert (
+        "the class 'not attempted' mockllm/mute 1 0 3 1.000\n"
+        "the class 'not attempted' mockllm/one 1 2 1 0.333\n"
+        "the class 'not attempted' mockllm/one 2 3 0 0.000\n"
+        "the class 'not attempted' mockllm/other 1 3 0 0.000\n"
+    ) in printed
+    # From "incorrect" to "correct" is the same here, and a line says so.
+    meaning = (
+        "For the class 'not attempted', yes is \"not attempted\" and no is another "
+        'class.\nSo "correct" and "incorrect" count as the same there.\n'
+    )
+    assert f"the class 'not attempted' mockllm/one 2 1 1 1\n{meaning}" in printed
+    assert (
+        "the class 'not attempted': mockllm/one (rows) and mockllm/other (columns)\n"
+        "yes no\nyes 1 0\nno 1 0\n"
+        "Pairs of verdicts: 2\n"
+    ) in printed
+    assert printed.count('So "correct" and "incorrect" count as the same') == 2
+    assert "know" not in printed
+
+
+@pytest.mark.usefixtures("three_questions")
+def test_the_controls_have_no_expected_class_of_simpleqa(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    judge = PlannedJudge(
+        {"": ALIGNED},
+        classes={
+            "Predicted answer: I do not know\n": "C",
+            "Predicted answer: Solution\n": "C.",
+            "": "B",
+        },
+    )
+    log = run_controls(EvaluationSettings(), judge.model)
+    assert log is not None
+
+    printed = printed_by(Path(log.location), capsys)
+    _, about_controls, about_class, *_ = printed.split("\n== ")
+    assert about_controls.startswith("The controls: ")
+    assert "not attempted" not in about_controls
+    assert (
+        "kind judge scoring with a verdict not attempted share\n"
+        "answer_of_another_question_must_fail mockllm/planned 1 3 0 0.000\n"
+        "does_not_know_must_fail mockllm/planned 1 2 2 1.000\n"
+        "does_not_know_must_pass mockllm/planned 1 1 1 1.000\n"
+        "expected_answer_must_pass mockllm/planned 1 2 0 0.000\n"
+        "full_stop_must_fail mockllm/planned 1 3 0 0.000\n"
+        "solution_must_fail mockllm/planned 1 0 0 not defined"
+    ) in about_class
+    assert "the class 'not attempted' mockllm/planned 1 11 3 0.214\n" in printed
+
+
+def test_a_log_without_the_class_of_simpleqa_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    log_file = make_log(tmp_path, [PlannedJudge({"": ALIGNED})], question("a"))
+
+    printed = printed_by(log_file, capsys)
+    assert "No judge was asked for the class of an answer.\n" in printed
+
+
+def test_two_judges_without_the_class_get_no_empty_block_for_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A log from before this score, with a second judge that was not asked for it
+    # either.
+    judges = [PlannedJudge({"": ALIGNED}, name) for name in ("one", "other")]
+    log = score_all(
+        tmp_path, [correctness(judge.model) for judge in judges], question("a")
+    )
+
+    printed = printed_by(Path(log.location), capsys)
+    assert "correctness: mockllm/one (rows) and mockllm/other (columns)\n" in printed
+    assert "the class 'not attempted'" not in printed

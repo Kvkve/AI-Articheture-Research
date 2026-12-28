@@ -1,8 +1,16 @@
 # The runs on the real model, prepared (2026-12-28)
 
 The preparation of step 5 of task 5 of the second milestone. Written by `implementer` on
-2026-12-28, US Eastern Time. **No real model was called and no real key was used.** The
-owner has not yet agreed to the runs, to a number of repeats or to a spend limit.
+2026-12-28, US Eastern Time. **No real model was called and no real key was used.**
+
+**Changed later on the same day.** The owner agreed to the runs, to 3 scorings and 3 runs of
+each question, and to a spend limit of 50 dollars. The owner also chose one more score, "not
+attempted", with the grader of SimpleQA. It brings one more request to the judge for each
+answer and for each control. The numbers of requests, part 3 and part 4 are brought up to
+date for it. The first yes named about
+9 dollars and two judge prompts. With this score it is about 13 dollars, and three. **The owner
+was asked again with the new numbers on the same day, and agreed.** The dry runs of part 2 were made before
+this score. They were not tried again, but for the three of section 2.7.
 
 The four parts: the commands as the owner will type them; the dry runs against stand-ins; what
 leaves the machine; and the estimate of the cost. The ways to search for the keys are compared
@@ -11,10 +19,11 @@ in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5
 
 ## The result in short
 
-- Each command ran at full size against the stand-ins, by the same start.
-- Expected cost of the whole step with 3 scorings and 3 runs of each question: about 9 US
-  dollars, and about 3 in the low case. With 2 and 2 about 7, with 5 and 5 about 14. The code itself has no
-  limit on the cost.
+- Each command ran at full size against the stand-ins, by the same start, before the score "not
+  attempted" was added. With it, only the small runs were tried (section 2.7).
+- Expected cost of the whole step with 3 scorings and 3 runs of each question: about 13 US
+  dollars, and about 6 in the low case. With 2 and 2 about 10, with 5 and 5 about 19. The code
+  itself has no limit on the cost.
 - Everything goes to one address, that of the provider. Part 3 lists it.
 - The search for the two keys is built, `runner.search_for_keys`, and follows each paid command.
 - The dry runs showed nothing that stops the step. Seven things stay open: section 2.6.
@@ -46,8 +55,8 @@ Words used here:
 - "Disable" can be undone. "Delete" is permanent.
 - The source of these points: https://platform.claude.com/docs/en/manage-claude/api-keys,
   read on 2026-12-28 by `implementer` and by the main agent.
-- A suggestion, which the owner has not answered: a workspace of its own for this step,
-  with a monthly spend limit of 50 dollars. Only the owner can set it, in the console.
+- The owner agreed on 2026-12-28: a workspace of its own for this step, with a monthly spend
+  limit of 50 dollars and both keys in it. Only the owner can set it, in the console.
   What the pages of the provider say, read on 2026-12-28 and not tried:
   - A limit that one sets is for a month. When it is reached, requests get the status 400
     with the type `invalid_request_error`. A second scoring that runs then loses its paid
@@ -129,24 +138,26 @@ output tokens for one request of the agent, effort "medium", temperature 1.
 
 ### 1.3 The runs
 
-"Sonnet" and "Haiku" stand for the two judges. "n" is the number that is open.
+"Sonnet" and "Haiku" stand for the two judges. "n" is the number of runs of each question.
+The owner chose 3.
 
 | Run | What | Key | Requests of the agent | Requests to a judge |
 |---|---|---|---|---|
-| 1 | Small run, 1 question | both | 1 | 2 to Sonnet |
-| 2 | Small scoring | judge | 0 | 2 to Haiku |
-| 3 | The run with no knowledge | both | 42 | 215 to Sonnet |
-| 4 | The scores of the second judge | judge | 0 | 215 to Haiku |
-| 5 | The controls, Sonnet | judge | 0 | 377 to Sonnet |
-| 6 | The controls, Haiku | judge | 0 | 377 to Haiku |
-| 7 | The repeated scoring, each further one | judge | 0 | 215 to one judge |
-| 8 | The repeated runs, n of each question | both | 42 n | 215 n to Sonnet |
+| 1 | Small run, 1 question | both | 1 | 3 to Sonnet |
+| 2 | Small scoring | judge | 0 | 3 to Haiku |
+| 3 | The run with no knowledge | both | 42 | 257 to Sonnet |
+| 4 | The scores of the second judge | judge | 0 | 257 to Haiku |
+| 5 | The controls, Sonnet | judge | 0 | 584 to Sonnet |
+| 6 | The controls, Haiku | judge | 0 | 584 to Haiku |
+| 7 | The repeated scoring, each further one | judge | 0 | 257 to one judge |
+| 8 | The repeated runs, n of each question | both | 42 n | 257 n to Sonnet |
 | 9 | The tables | none | 0 | 0 |
 
-These are the numbers when nothing is tried again. 215 is one request for each of
-the 42 questions and one for each of the 173 facts. 377 is one for each of the
-207 controls and one for each of 170 facts: the three questions with no answer in
-the documents have no control "expected answer".
+These are the numbers when nothing is tried again. 257 is two requests for each of
+the 42 questions, for correctness and for "not attempted", and one for each of the
+173 facts. 584 is the same two for each of the 207 controls and one for each of 170
+facts: the three questions with no answer in the documents have no control "expected
+answer".
 
 **Look at the address first.** Each command prints the model, the address and the
 number before its first request. Runs 1, 3 and 8 print `Address of the provider:`
@@ -163,13 +174,14 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
 
 - The plan asks for one single request to each judge. No command sends exactly
   one with the file of the questions. This is the smallest start: one question
-  with one fact is 1 request of the agent and **2** to the judge. The two have
-  different prompts, so both forms are tried. See section 1.6 for exactly one.
+  with one fact is 1 request of the agent and **3** to the judge. The three have
+  different prompts, so all forms are tried. See section 1.6 for fewer.
 - It writes one log, one folder in `evaluation/runs/` and one trace file.
 - The second line puts the name of the newest log into the variable `RUN`. Its
   names begin with the time, so the last one is the newest.
 - Went well: `correctness_claude-sonnet-5-6: ... (1 with a score, 0 with no score)`,
-  the same for the two lines of completeness, no word `WARNING`, `Status: success`.
+  the same for the two lines of completeness and for the line `not_attempted_...`, no word
+  `WARNING`, `Status: success`.
 - Went wrong: `WARNING: 1 of 1 executed samples (100%) had errors and were not
   scored.` and `nan (0 with a score, ...)`. **The exit code is 0 all the same.**
 
@@ -179,8 +191,8 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
 PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge anthropic/claude-haiku-5-5
 ```
 
-- 2 requests to Haiku as the judge. It writes the scores into the log of run 1.
-- Went well: `Answers to score: 1`, then three lines with `1 with a score`.
+- 3 requests to Haiku as the judge. It writes the scores into the log of run 1.
+- Went well: `Answers to score: 1`, then four lines with `1 with a score`.
 - Went wrong: `The scoring failed. The log is unchanged. <reason>`, exit code 1.
 
 **Then look whether the code could read the verdicts of both judges, before run 3:**
@@ -189,15 +201,20 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge
 PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $RUN
 ```
 
-- The table "What a judge could not score" has six rows: completeness, correctness and
-  single facts, for each of the two judges. In each row the column "with a verdict" must
-  be 1 and the column "with no verdict" must be 0.
+- The table "What a judge could not score" has eight rows: completeness, correctness, single
+  facts and the class 'not attempted', for each of the two judges. Section 2.7 shows it. In
+  each row the column "with a verdict" must be 1 and the column "with no verdict" must be 0.
 - A row with 1 under "with no verdict" means: the judge answered, and the code found no
-  verdict in the reply. Do not start run 3. Exit codes and warnings do not show this case:
-  see section 1.4.
-- Right after run 1 the same can be seen for Sonnet in two lines of that command: the one
-  that begins with `correctness_` and the one that begins with
-  `completeness_no_verdict_left_out` must both say `(1 with a score, 0 with no score)`. The
+  verdict in the reply. For the class 'not attempted' the reply must be the bare letter A, B
+  or C: "C." or "**C**" gives no verdict. Do not start run 3. Exit codes and warnings do not
+  show this case: see section 1.4.
+- If a judge writes more than the bare letter for the class, such as "C.", the next step is a
+  look at `find_verdict` and `parse_verdict` of `inspect-evals-utils`, and not a wider pattern
+  made by hand. By their source they read "C." and refuse "A or C"
+  (`does_not_know_and_kappa.md`, "After the owner's choice"). They would be a new package.
+- Right after run 1 the same can be seen for Sonnet in three lines of that command: those
+  that begin with `correctness_`, with `completeness_no_verdict_left_out` and with
+  `not_attempted_` must all say `(1 with a score, 0 with no score)`. The
   line `completeness_no_verdict_is_wrong` says that also when no verdict was read.
 - It costs nothing. `runner.show_run $RUN` gives the real tokens of both judges too.
 
@@ -213,6 +230,10 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
 - It writes one log, one folder in `runs/` with 42 conversations, one trace.
 - Went well: `Questions: 42`, `Runs of each question: 1`, then
   `correctness_claude-sonnet-5-6: <share> (42 with a score, 0 with no score)`.
+  The line `not_attempted_claude-sonnet-5-6` has 42 too. Its figure is the share of the
+  answers that the grader of SimpleQA classed as "not attempted". This is not the share that
+  said "I do not know": the class also takes an answer that lacks an important part and
+  contradicts nothing (`does_not_know_and_kappa.md`).
   `document_recall: 0.000 (39 with a score, 3 with no score)` is right: the agent
   has no documents, and 3 questions list none.
 - Went wrong: a line `WARNING: <k> of 42 executed samples ... had errors`. One
@@ -225,10 +246,10 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
 PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge anthropic/claude-haiku-5-5
 ```
 
-- It adds the scores `correctness_claude-haiku-5-5` and
-  `completeness_claude-haiku-5-5` to the log of run 3.
+- It adds the scores `correctness_claude-haiku-5-5`, `completeness_claude-haiku-5-5` and
+  `not_attempted_claude-haiku-5-5` to the log of run 3.
 - Went well: `Answers to score: 42`, `Left out, with no finished answer: 0`, and
-  three lines with 42 scores.
+  four lines with 42 scores.
 
 #### Runs 5 and 6: the controls
 
@@ -238,10 +259,15 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls --judge ant
 ```
 
 - Each writes a log of its own, `..._controls_....eval`, and one trace.
-- Went well: `Controls: 207`, `207 with a score, 0 with no score` for correctness,
+- Went well: `Controls: 207`, `207 with a score, 0 with no score` for correctness
+  and for `not_attempted`,
   `Controls that ended with an error: 0`. `39 with a score, 168 with no score` for
   completeness is right: only the 39 expected answers are scored for it.
-- For a kind `..._must_fail` the best share is 0.000, for `..._must_pass` 1.000.
+- For correctness and completeness: for a kind `..._must_fail` the best share is 0.000, for
+  `..._must_pass` 1.000.
+- For `not_attempted` the share says how many texts of the kind the grader classed as "not
+  attempted". The words "must_pass" and "must_fail" say nothing about it. Look at the kind
+  with "I do not know": it shows how the grader classes a plain "I do not know".
 - Exit code 1 when no control got a score for correctness.
 
 #### Run 7: the repeated scoring
@@ -254,8 +280,8 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge
 - `$RUN` is still the log of run 3. Each start adds one more scoring, with
   `_scoring_2`, `_scoring_3` and so on behind its name.
 - "k scorings in all" is k - 1 starts of each line, because runs 3 and 4 are the first.
-- Use it on the log of run 3 and not on that of run 8: a failure then loses 215
-  requests and not 215 n.
+- Use it on the log of run 3 and not on that of run 8: a failure then loses 257
+  requests and not 257 n.
 
 #### Run 8: the repeated runs, here with n = 3
 
@@ -268,6 +294,8 @@ REPEATED=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $REPEATED
   worked out inside one log, so three starts of run 3 would not give them.
 - Went well: `Questions: 42`, `Runs of each question: 3`, and lines with `mean`,
   `at_least_1` and `at_least_3`. The numbers behind them count questions, so 42.
+- For `not_attempted`, `at_least_1` and `at_least_3` mean "not attempted in at least 1, or in
+  at least 3, of the runs", and not "right".
 - **With repeats these lines can hide failures**: a question counts as scored when
   one of its runs is. Look for the line `WARNING: ... had errors`.
 
@@ -287,10 +315,14 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.show_run $CONTROLS
 
 - Do the last three also for the other log of the controls, and the first two for
   `$REPEATED`. `tail -1` gives Haiku, `tail -2 | head -1` gives Sonnet.
+- `show_tables` gives the number and the share of the answers classed as "not attempted", for
+  each judge and scoring. The share is over the answers with a verdict, each run on its own.
+  With repeats and missing verdicts it can differ from the figure of the log, which takes the
+  average of the runs of each question first.
 - `show_tables` prints only. `show_run` writes three CSV files next to the log, and
   `compare_runs` two next to the second log. A wide terminal helps: `show_run`
-  printed 699 lines for run 3 with five scorings, at 160 columns. The CSV files are easier
-  to read.
+  printed 699 lines for run 3 with five scorings, at 160 columns. This was measured before
+  the score "not attempted", which adds more. The CSV files are easier to read.
 - After an `exit`, type the lines with `RUN=`, `REPEATED=` and the `cd` again. Take
   care then: `tail -1` gives the newest log, which is the one of run 8.
 
@@ -303,7 +335,7 @@ Seen in the dry runs. So read the lines, not the exit code.
 | `run_questions` | The judge refuses every request (401) | 0 | `nan (0 with a score, ...)`, `WARNING: 3 of 3 ... (100%)` |
 | `run_questions` | The agent's key is refused (401) | 0 | No line of a score at all, the same warning |
 | `run_questions` | The limit of the judge is 30,000 output tokens: no request to the judge is sent | 0 | `nan`, the warning, "Streaming is required" |
-| `run_questions` | The judge answers, but gives no verdict | 0 | `nan (0 with a score, 3 with no score)` for correctness, **and no warning**. `completeness_no_verdict_is_wrong: 0.000 (3 with a score)` looks like a real result |
+| `run_questions` | The judge answers, but gives no verdict | 0 | `nan (0 with a score, 3 with no score)` for correctness, and by the code for `not_attempted` too (not tried again), **and no warning**. `completeness_no_verdict_is_wrong: 0.000 (3 with a score)` looks like a real result |
 | `run_questions` | The provider fails for good (500) | 0 | The warning |
 | `score_again` | The judge gives no verdict | 0 | The same as above, no warning |
 | `show_tables`, `show_run`, `compare_runs` | The log has no score | 0 | A line such as "This log has no finished answer." |
@@ -347,7 +379,7 @@ When the search says something else:
 2. Open the shell and type the keys (section 1.1).
 3. Run 1, then the search. Run 2, then the search. Then the look at the verdicts of both
    judges, with `runner.show_tables` (at run 2 above). **Stop here if anything is wrong**:
-   about 1 cent is spent.
+   about 2 cents are spent.
 4. Run 3, then the search. **Safe stop after it.** The answers and the scores of Sonnet are
    kept. `runner.show_run $RUN` now gives the real tokens, so the estimate of the rest can be
    corrected before more is spent.
@@ -377,7 +409,7 @@ What a stop in the middle of a run loses:
   together, because each log is a file of its own.
 
 What must fit into the one day of the keys: steps 2 to 9, the searches too, since they
-need the keys. The runs may take 30 to 80 minutes, plus typing and reading (unverified, see
+need the keys. The runs may take 40 to 100 minutes, plus typing and reading (unverified, see
 part 4). Step 11 needs no key. If the day ends too early, a request gets an
 error 401: runs 3 and 8 go on through all questions, end with exit code 0 and score
 nothing more. New keys are then needed.
@@ -394,11 +426,11 @@ again where Inspect puts them.
 
 Nothing of this is mended in the preparation.
 
-- **Exactly one request to a judge.** With the file of the questions the least is 2,
-  since each question lists a fact. The smallest change needs no code: a file with
-  one question and an empty list of facts, given with `EVALUATION_QUESTIONS_FILE`,
-  and `--number 1`. Dry run 35 did this: 1 request of the agent and exactly 1 to
-  the judge. Not recommended: two requests try both prompts, for less than 1 cent more.
+- **Exactly one request to a judge.** With the file of the questions the least is 3,
+  since each question lists a fact. With a file that has one question and an empty list of
+  facts, given with `EVALUATION_QUESTIONS_FILE`, and `--number 1`, it is 2 by the code. Dry
+  run 35 did this before the score "not attempted", when it was 1; it was not tried again. Not
+  recommended: three requests try all three prompts, for about 1 cent more.
 - **Go on after a failed request in a second scoring.** Not possible. Inspect has no
   ready-made way, by the record of step 3.
 - **Go on with a stopped run.** Not possible with the commands of the project. Inspect has a
@@ -410,36 +442,35 @@ Nothing of this is mended in the preparation.
   does it, `run_questions` and `score_again` do not. The smallest change is a check
   such as `has_a_correctness_score` in `run_questions.py`. Not needed for step 5
   when the owner reads the lines.
-- **Count the answers that say "I do not know".** The record of step 5 asks for it. No
-  score gives it: the way waits for the owner (`docs/status.md`, point 12). It would be one
-  more request for each answer, 42 for each pass. It can be scored later from a kept log,
-  with a key that is valid then.
+- **Count the answers that say "I do not know".** No score gives exactly this. The owner chose
+  the nearest one on 2026-12-28, and it is built: the class "not attempted" of the grader of
+  SimpleQA, under its own name.
 - **Compare run 3 with run 8 as a whole.** `compare_runs` pairs only run 1 of each question.
 - **Put the two judges of the controls into one table.** `compare_runs` runs on the two
   logs, but their scores have different names, so it only says so. Read the two
   outputs of `show_tables`.
 - **The control with text that imitates the marks of the grader** is not built. The owner was
-  not asked yet (`docs/status.md`, point 12).
+  asked on 2026-12-28 and did not choose it.
 
-### 1.7 The two open numbers
+### 1.7 The two numbers of repeats
 
-The plan leaves open how often a scoring and a run are repeated. **The owner has
-not chosen.** The costs are the expected ones of part 4.
+The plan left open how often a scoring and a run are repeated. **The owner chose 3 and 3
+on 2026-12-28.** The costs are the expected ones of part 4.
 
 | Number | Options | Expected cost |
 |---|---|---|
-| k, scorings in all by each judge, on the log of run 3 | 2, 3 or 5 | $1.16, $2.32 or $4.64 more than one scoring |
-| n, runs of each question in run 8 | 2, 3 or 5 | $2.26, $3.40 or $5.66 |
+| k, scorings in all by each judge, on the log of run 3 | 2, 3 or 5 | $1.55, $3.11 or $6.22 more than one scoring |
+| n, runs of each question in run 8 | 2, 3 or 5 | $3.02, $4.53 or $7.55 |
 
 The recommendation of `implementer` and of the main agent: **k = 3 and n = 3**.
 With 2, a changed verdict shows, but not which of the two is the odd one. With 3, "right
 every time" and "right at least once" say something different from the average. 5 costs about half as much again for the whole
 step, and one more digit of accuracy is not what this first run is for. Haiku as
-the judge costs about 4 cents for each scoring, so it gets the same k.
+the judge costs about 5 cents for each scoring, so it gets the same k.
 
-To leave run 3 out and use run 8 for everything is **not** cheaper. It saves the $1.13 of run 3,
+To leave run 3 out and use run 8 for everything is **not** cheaper. It saves the $1.51 of run 3,
 and runs 4 and 7 would then score 126 answers and cost three times as much. With k = 3 they go
-from $2.36 to about $7.08, so the step costs about $3.6 more. With k = 2 it costs about $1.3
+from $3.16 to about $9.49, so the step costs about $4.8 more. With k = 2 it costs about $1.7
 more. And one failed request then loses three times as much.
 
 ## 2. The dry runs
@@ -447,8 +478,8 @@ more. And one failed request then loses three times as much.
 No real model was called and no real key was used. Every request went to one of two
 stand-ins on 127.0.0.1: small servers that play the provider. One answers the agent
 (`backend/tests/model_stand_in.py`), one answers the judge
-(`evaluation/tests/judge_stand_in.py`). Their code is unchanged. The scripts of
-the trial gave them other planned answers.
+(`evaluation/tests/judge_stand_in.py`). Their code was unchanged in these
+runs; for section 2.7 see there. The scripts of the trial gave them other planned answers.
 
 The full outputs, the logs and the small scripts were in a scratch folder of the session of
 2026-12-28, which is not kept. The lines that matter are printed here.
@@ -473,6 +504,10 @@ The full outputs, the logs and the small scripts were in a scratch folder of the
   real models.**
 
 ### 2.2 The runs of step 5, at full size
+
+**These runs are from before the score "not attempted", and were not tried again.** So their
+numbers of requests to the judge are lower than those of section 1.3, and the names of the
+new score are missing in what they print. The same holds for sections 2.3 to 2.5.
 
 | Dry run | Command (after `python -m runner.`) | Exit code | Seconds | Requests agent / judge | Trace file made |
 |---|---|---|---|---|---|
@@ -532,11 +567,17 @@ The others print the same lines with their own numbers.
 | Agent: whole body | 42 | 838 | 962 | 956 | 1,117 |
 | Judge: prompt for correctness (runs 03, 04, 07 to 11) | 42 | 3,366 | 3,647 | 3,735 | 5,278 |
 | Judge: prompt for one fact (the same runs) | 173 | 1,919 | 1,996 | 2,012 | 2,356 |
+| Judge: prompt for "not attempted", the same answers. Worked out, see below | 42 | 7,099 | 7,380 | 7,468 | 9,011 |
 | Judge: whole body (03) | 215 | 2,155 | 2,253 | 2,593 | 5,559 |
 | Judge: prompt for correctness, controls (05, 06) | 207 | 2,367 | 2,705 | 2,870 | 6,126 |
 | Judge: prompt for one fact, controls | 170 | 1,046 | 1,352 | 1,522 | 2,998 |
+| Judge: prompt for "not attempted", controls. Worked out, see below | 207 | 6,100 | 6,438 | 6,603 | 9,859 |
 | Judge: whole body, controls (05) | 377 | 1,282 | 2,742 | 2,520 | 6,412 |
 
+- The two rows "worked out" are not from requests of these runs. A script filled the text of the
+  grader with the question, the expected answer and the answer of each prompt for correctness.
+  For the one answer of section 2.7 the result was the same, character by character, as the
+  prompt that the stand-in got. Of the 7,468 characters, 5,900 or so are the fixed text.
 - Each judge prompt of the runs 01 to 04 and 07 to 11 holds the 1,000 characters of the
   planned answer. A real answer has another length: part 4 takes this out.
 - The body is counted after the JSON was read and written again, so it can differ by
@@ -603,8 +644,8 @@ completeness_no_verdict_left_out: nan (0 with a score, 3 with no score)
 Status: success
 ```
 
-`show_tables` on the same log, after dry run 28 had added Haiku. This is the table to look at
-after runs 1 and 2:
+`show_tables` on the same log, after dry run 28 had added Haiku. After runs 1 and 2 the table to
+look at has two rows more, for the class 'not attempted': section 2.7.
 
 ```
 == What a judge could not score
@@ -696,10 +737,54 @@ None of it stops step 5, and none is mended in this preparation. In the order of
 7. `compare_runs` pairs only run 1 of each question of run 3 with run 8 (60), and is of no use
    for the two logs of the controls (61).
 
+### 2.7 Tried again with the score "not attempted"
+
+On 2026-12-28, by the same start and with the same scripts. The only change in them: the
+stand-in for the judge answers the new prompt with the planned letter "C".
+
+| Dry run | Exit code | Seconds | Requests agent / judge |
+|---|---|---|---|
+| Run 1, `run_questions --ids qst_0011` | 0 | 3.7 | 1 / 3: correctness, one fact, the class |
+| Run 2, `score_again <log> --judge anthropic/claude-haiku-5-5` | 0 | 2.7 | 0 / 3, the same |
+| `show_tables <log>` | 0 | 3.6 | 0 / 0 |
+
+Run 1 and run 2 each print one more line:
+
+```
+not_attempted_claude-sonnet-5-6: 1.000 (1 with a score, 0 with no score)
+not_attempted_claude-haiku-5-5: 1.000 (1 with a score, 0 with no score)
+```
+
+`show_tables` prints, among the rest:
+
+```
+== Answers that the grader of SimpleQA classed as "not attempted"
+                      judge  scoring  with a verdict  not attempted  share
+ anthropic/claude-haiku-5-5        1               1              1  1.000
+anthropic/claude-sonnet-5-6        1               1              1  1.000
+The share is over the answers with a verdict, each run of a question on its own.
+The figure in the log takes the average of the runs of each question first.
+
+== What a judge could not score
+                    score                       judge  scoring  with a verdict  with no verdict  share with no verdict
+             completeness  anthropic/claude-haiku-5-5        1               1                0                  0.000
+             completeness anthropic/claude-sonnet-5-6        1               1                0                  0.000
+              correctness  anthropic/claude-haiku-5-5        1               1                0                  0.000
+              correctness anthropic/claude-sonnet-5-6        1               1                0                  0.000
+             single facts  anthropic/claude-haiku-5-5        1               1                0                  0.000
+             single facts anthropic/claude-sonnet-5-6        1               1                0                  0.000
+the class 'not attempted'  anthropic/claude-haiku-5-5        1               1                0                  0.000
+the class 'not attempted' anthropic/claude-sonnet-5-6        1               1                0                  0.000
+```
+
+No run at full size, no run of the controls and no run that goes wrong was tried again. The
+tests in `evaluation/tests/` cover the controls, repeated runs, a failed request and a reply that is no bare letter.
+
 ## 3. What leaves the machine in a real run
 
-Taken on 2026-12-28 from the 3,980 requests that the stand-ins got in the dry runs. A real
-run sends the same, by the same start, to `https://api.anthropic.com`.
+Taken on 2026-12-28 from the 3,980 requests that the stand-ins got in the dry runs, and from the
+seven of section 2.7 for the score "not attempted". A real run sends the same, by the same start,
+to `https://api.anthropic.com`.
 
 ### In one list, for the question to the owner
 
@@ -710,7 +795,8 @@ To one address, the provider Anthropic at `https://api.anthropic.com/v1/messages
 3. the 42 test questions;
 4. the 42 expected answers and the 173 facts (to the judges only);
 5. the answers that the agent wrote (to the judges);
-6. the two judge prompts of the dataset;
+6. three judge prompts: the two of the dataset, and since the score "not attempted" the grader
+   of SimpleQA, a published text whose examples name real public persons;
 7. the short texts of the controls: "I do not know", "Solution" and a full stop;
 8. the local time of this computer with its distance from UTC, in front of each question;
 9. headers that name the kind of system, the kind of processor, and the versions of
@@ -758,11 +844,12 @@ cache, no local time.
 |---|---|---|---|
 | The prompt for correctness | correctness | `evaluation/judge_prompts/correctness.txt`, from EnterpriseRAG-Bench | MIT |
 | The prompt for one fact | each fact | `evaluation/judge_prompts/one_fact.txt`, the same source | MIT |
-| The question and the expected answer | correctness | `chosen_questions.jsonl` | MIT |
+| The grader of SimpleQA with its instructions, 5,964 characters | the class "not attempted" | `evaluation/judge_prompts/simpleqa_grader.txt` and `simpleqa_instructions.txt`, from `inspect_evals` 0.30.0, by origin from `openai/simple-evals` | MIT |
+| The question and the expected answer | correctness, the class | `chosen_questions.jsonl` | MIT |
 | One fact | each fact | `chosen_questions.jsonl` | MIT |
-| The answer of the agent | both | written by the model in the run | - |
-| In the controls, in the place of an answer: the expected answer, that of another question, or a short text | both | `chosen_questions.jsonl`, and three texts in `runner/run_controls.py` | MIT; the project's own |
-| Settings: the model, 8000 output tokens, no stream, thinking "adaptive", an empty list of tools | both | the settings and Inspect | - |
+| The answer of the agent | all three | written by the model in the run | - |
+| In the controls, in the place of an answer: the expected answer, that of another question, or a short text | all three; one fact only for the expected answer | `chosen_questions.jsonl`, and three texts in `runner/run_controls.py` | MIT; the project's own |
+| Settings: the model, 8000 output tokens, no stream, thinking "adaptive", an empty list of tools | all three | the settings and Inspect | - |
 
 `docs/sources.md` has the rows of the dataset. The people and companies in it are made up
 by its authors.
@@ -821,8 +908,10 @@ Do not hand on a log without a look: it names the user's folder.
 
 ## 4. The estimate of the cost
 
-Made on 2026-12-28 by a small script, which is not kept; section 4.3 says how it worked. **Everything
-here is an estimate.** No tokenizer was used and no real model was asked. US dollars.
+Made on 2026-12-28 by a small script; section 4.3 says how it worked. It was worked out again on
+the same day with the score "not attempted", by a changed copy of the script, `count_estimate.py`,
+which is not in the repository. Without the new score the copy gives the old figures again, digit
+by digit. **Everything here is an estimate.** No tokenizer was used and no real model was asked. US dollars.
 
 The provider can count the tokens of a prompt itself, free of charge, for both models
 (https://platform.claude.com/docs/en/build-with-claude/token-counting, read on 2026-12-28; it
@@ -839,65 +928,67 @@ counts as output.
 
 ### 4.1 The result
 
-With the numbers that are recommended and not yet chosen: 3 scorings in all by each judge,
-and 3 runs of each question in the repeated runs.
+With the numbers that the owner chose: 3 scorings in all by each judge, and 3 runs of each
+question in the repeated runs.
 
 | Run | Requests agent / judge | Low | **Expected** | Every answer at its limit, nothing tried again | Upper bound |
 |---|---|---|---|---|---|
-| 1 and 2. Small run and small scoring | 1 / 4 | $0.005 | **$0.01** | $0.28 | $31 |
-| 3. The run with no knowledge, scored by Sonnet | 42 / 215 | $0.38 | **$1.13** | $24.49 | $2,429 |
-| 4. The scores of Haiku | 0 / 215 | $0.02 | **$0.04** | $1.09 | $548 |
-| 5. The controls, Sonnet | 0 / 377 | $0.94 | **$2.14** | $31.03 | $372 |
-| 6. The controls, Haiku | 0 / 377 | $0.04 | **$0.07** | $1.55 | $19 |
-| 7. Two more scorings by each judge | 0 / 860 | $0.80 | **$2.32** | $45.78 | $5,479 |
-| 8. The repeated runs, 3 of each question | 126 / 645 | $1.15 | **$3.40** | $73.46 | $7,288 |
+| 1 and 2. Small run and small scoring | 1 / 6 | $0.01 | **$0.02** | $0.39 | $44 |
+| 3. The run with no knowledge, scored by Sonnet | 42 / 257 | $0.61 | **$1.51** | $28.96 | $2,860 |
+| 4. The scores of Haiku | 0 / 257 | $0.03 | **$0.05** | $1.31 | $656 |
+| 5. The controls, Sonnet | 0 / 584 | $2.01 | **$3.86** | $48.96 | $588 |
+| 6. The controls, Haiku | 0 / 584 | $0.10 | **$0.14** | $2.45 | $29 |
+| 7. Two more scorings by each judge | 0 / 1,028 | $1.26 | **$3.11** | $55.17 | $6,555 |
+| 8. The repeated runs, 3 of each question | 126 / 771 | $1.82 | **$4.53** | $86.88 | $8,580 |
 | 9. The tables | 0 / 0 | $0 | **$0** | $0 | $0 |
-| **Sum** | **169 / 2,693** | **$3.34** | **$9.11** | **$178** | **$16,166** |
+| **Sum** | **169 / 3,487** | **$5.83** | **$13.23** | **$224** | **$19,312** |
+| Sum before the score "not attempted" | 169 / 2,693 | $3.34 | $9.11 | $178 | $16,166 |
+
+The new score adds 794 requests and about $4.12. Nearly half of it is in the controls, $1.79:
+207 of the requests of each judge there. Each prompt is long, about 3,000 tokens, because the
+text of the grader is.
 
 How to read it:
 
-- **Expected: about 9 dollars.** Sonnet as the judge is about 97 percent of it. The agent
+- **Expected: about 13 dollars.** Sonnet as the judge is about 97 percent of it. The agent
   itself costs about 5 cents in all.
 - **The upper bound is no forecast.** It is what the code does not forbid: every request at
   its limit of output tokens, every request sent as often as the code can send it, and
   every answer three times 128,000 tokens long and then read by the judge for each fact.
-  All of that together would have to happen in each of 2,862 requests. The time limits of
+  All of that together would have to happen in each of 3,656 requests. The time limits of
   the code would stop most of it, and they are not counted here.
 - The column before it is the same with nothing sent twice and an answer of 20,000
   characters. It is also far from likely: the real judge wrote 144 tokens for a request on
   2026-12-24, and its limit is 8,000.
 - **The code has no limit on the cost.** What stops the spending is a spend limit in the console
-  of the provider, and far above it the monthly cap of the account's tier: see section 1.1. A
-  suggestion, not yet answered by the owner: **50 dollars** for the workspace of this step. If the
-  judges write twice as much as expected, the sum is about $15; at four times, about $26. A limit
-  of 25 would be reached in that last case, late in the step and perhaps inside a scoring.
+  of the provider, and far above it the monthly cap of the account's tier: see section 1.1. The
+  owner chose **50 dollars** for the workspace of this step. If the judges write twice as much as
+  expected, the sum is about $20; at four times, about $35. So 50 still leaves room in both cases.
 - Inspect has a limit of its own, `cost_limit`, for each sample. `prices_for_token_counts.md`
   calls it a useful guard and no hard cap. It was not used: it needs prices that are set in
   Inspect by hand, and the requests of the agent do not go through a model of Inspect, so it would
   probably cover only the judge. Unverified: that, and whether it holds during a scoring.
 
-### 4.2 The options for the two open numbers
+### 4.2 The options for the two numbers of repeats
 
 | | Low | Expected | At the limits, nothing twice | Upper bound |
 |---|---|---|---|---|
-| Fixed part: runs 1 to 6 | $1.39 | $3.40 | $58 | $3,399 |
-| Scorings in all by each judge: 2 | + $0.40 | + $1.16 | + $23 | + $2,739 |
-| 3 (recommended) | + $0.80 | + $2.32 | + $46 | + $5,479 |
-| 5 | + $1.60 | + $4.64 | + $92 | + $10,957 |
-| Runs of each question: 2 | + $0.77 | + $2.26 | + $49 | + $4,859 |
-| 3 (recommended) | + $1.15 | + $3.40 | + $73 | + $7,288 |
-| 5 | + $1.92 | + $5.66 | + $122 | + $12,147 |
-| **Whole step with 2 and 2** | $2.56 | **$6.82** | $130 | $10,997 |
-| **Whole step with 3 and 3** | $3.34 | **$9.11** | $178 | $16,166 |
-| **Whole step with 5 and 5** | $4.91 | **$13.69** | $272 | $26,504 |
-
-Not in any figure: a score for "the answer says that it does not know". It is not built. It
-would be one more request for each answer, so 42 more for each pass.
+| Fixed part: runs 1 to 6 | $2.75 | $5.59 | $82 | $4,177 |
+| Scorings in all by each judge: 2 | + $0.63 | + $1.55 | + $28 | + $3,278 |
+| 3 (chosen) | + $1.26 | + $3.11 | + $55 | + $6,555 |
+| 5 | + $2.53 | + $6.22 | + $110 | + $13,110 |
+| Runs of each question: 2 | + $1.21 | + $3.02 | + $58 | + $5,720 |
+| 3 (chosen) | + $1.82 | + $4.53 | + $87 | + $8,580 |
+| 5 | + $3.03 | + $7.55 | + $145 | + $14,300 |
+| **Whole step with 2 and 2** | $4.59 | **$10.17** | $168 | $13,174 |
+| **Whole step with 3 and 3** | $5.83 | **$13.23** | $224 | $19,312 |
+| **Whole step with 5 and 5** | $8.31 | **$19.36** | $337 | $31,587 |
 
 ### 4.3 How it was worked out
 
 **The number of requests** comes from the dry runs. Each request was priced on its own, with its
-own size, and the prices were added up.
+own size, and the prices were added up. The requests for the class "not attempted" were not sent
+at full size: there is one for each prompt for correctness, filled by the script (section 2.2).
 
 **Input.** The characters of the real prompts, as the stand-ins got them. The 1,000
 characters of the planned answer are taken out and an assumed length is put in. For each
@@ -924,13 +1015,14 @@ assumptions.
 | | Low | Expected | Why |
 |---|---|---|---|
 | Agent | 120 | 500 | Real answers of the product with this model had 15 to 531 tokens, and 989 to 1,066 for a puzzle (`sdk_trial_run.md`). With no knowledge the model may say in a few words that it does not know, or explain at length |
+| Each judge, the class "not attempted" | as one fact | as one fact | **Never measured.** The reply is one letter, after the thinking. That the longer prompt brings no more thinking is assumed |
 | Haiku, one fact | 30 | 150 | 144 on average in the real run of 2026-12-24, nearly all of it thinking |
 | Haiku, correctness | 100 | 250 | A longer prompt, and a reply in JSON with a sentence |
 | Sonnet, one fact | 40 | 300 | **Never measured here.** Its thinking is always on. Taken as twice that of Haiku |
 | Sonnet, correctness | 120 | 450 | The same reason |
 
-The figure for Sonnet is the weak point of the whole estimate. Run 1 shows it after two
-requests, and run 3 after 215: `runner.show_run` gives the real tokens. So the estimate can be
+The figure for Sonnet is the weak point of the whole estimate. Run 1 shows it after three
+requests, and run 3 after 257: `runner.show_run` gives the real tokens. So the estimate can be
 corrected before run 5 starts.
 
 **The limits and the retries**, for the upper bound:
@@ -973,7 +1065,8 @@ The higher price of Haiku is only in the upper bound. No real prompt is near it.
 ### 4.4 Compared with the earlier estimate of the plan
 
 The plan told the owner about $0.7 for one pass of both judges over the 215 requests, on
-guessed sizes. Now it is $1.16 expected and $0.40 low.
+guessed sizes. For the same requests it is now $1.16 expected and $0.40 low. With the class "not
+attempted" one pass has 257 requests and costs $1.55 expected and $0.63 low.
 
 | | Earlier guess (`running_and_scoring_questions.md`) | Now |
 |---|---|---|
@@ -985,7 +1078,7 @@ guessed sizes. Now it is $1.16 expected and $0.40 low.
 
 So the rise comes mostly from the thinking of Sonnet, which is an assumption. With the earlier
 150 tokens the pass would cost about $0.77. New in this step and not in the $0.7: the controls,
-the repeated scorings and the repeated runs. They are about 87 percent of the $9.11.
+the class "not attempted", the repeated scorings and the repeated runs.
 
 ### 4.5 What this estimate cannot know
 
@@ -1001,15 +1094,16 @@ the repeated scorings and the repeated runs. They are about 87 percent of the $9
 ### 4.6 How long each run may take: unverified
 
 From two real figures: 232 requests to Haiku, 8 at a time, took 33 seconds; an answer of the agent
-took 1 to 5 seconds. Sonnet is taken as three to five times as slow as Haiku. All unverified.
+took 1 to 5 seconds. Sonnet is taken as three to five times as slow as Haiku. For the score "not
+attempted" the times were raised by the share of requests that it adds. All unverified.
 
 | Run | Time |
 |---|---|
 | 1 and 2 | under 1 minute each |
-| 3 | 5 to 15 minutes, one question after the other |
+| 3 | 6 to 18 minutes, one question after the other |
 | 4 | about 1 minute |
-| 5 | 3 to 6 minutes |
-| 6 | about 1 minute |
-| 7, for 3 scorings in all | 5 to 10 minutes for the four starts |
-| 8, for 3 runs | 15 to 45 minutes |
-| Together | 30 to 80 minutes, plus typing and reading |
+| 5 | 5 to 10 minutes |
+| 6 | 1 to 2 minutes |
+| 7, for 3 scorings in all | 6 to 12 minutes for the four starts |
+| 8, for 3 runs | 18 to 54 minutes |
+| Together | 40 to 100 minutes, plus typing and reading |

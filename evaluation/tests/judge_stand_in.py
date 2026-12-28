@@ -13,14 +13,25 @@ from model_stand_in import RecordedRequest, recorded
 from pytest_httpserver import HTTPServer
 from werkzeug import Request, Response
 
+from runner.scorers import read_prompt
+
 MESSAGES_PATH = "/v1/messages"
+
+# The grader of SimpleQA says with it: not attempted.
+CLASS_LETTER = "C"
 
 
 def whole_answer(request: Request) -> Response:
-    # Says yes in the form that the prompt of the request asks for.
+    # Says yes in the form that the prompt of the request asks for, or gives the
+    # letter of a class.
     body = json.loads(request.get_data())
-    asks_for_json = '"aligned"' in body["messages"][0]["content"]
-    text = '{"reason": "Same facts.", "aligned": "yes"}' if asks_for_json else "yes"
+    prompt = body["messages"][0]["content"]
+    if '"aligned"' in prompt:
+        text = '{"reason": "Same facts.", "aligned": "yes"}'
+    elif read_prompt("simpleqa_instructions.txt") in prompt:
+        text = CLASS_LETTER
+    else:
+        text = "yes"
     answer = {
         "id": "msg_judge_stand_in",
         "type": "message",

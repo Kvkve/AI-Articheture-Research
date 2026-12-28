@@ -36,6 +36,7 @@ from runner.scorers import (
     NO_VERDICT_LEFT_OUT,
     completeness,
     correctness,
+    not_attempted,
     score_name,
 )
 
@@ -147,6 +148,7 @@ def controls(judge: Model, questions_file: str) -> Task:
         scorer=[
             correctness(judge, FIGURES_FOR_EACH_KIND),
             completeness(judge, FIGURES_FOR_EACH_KIND),
+            not_attempted(judge, FIGURES_FOR_EACH_KIND),
         ],
     )
 
@@ -196,10 +198,15 @@ def groups_of(score: EvalScore, log: EvalLog) -> list[str]:
 
 
 def print_shares(log: EvalLog) -> None:
-    # Of the texts that must fail, the best share is 0. A control whose request to
-    # the judge failed is in neither number of its score. Completeness has a score
-    # only for the expected answers.
-    print("The share that passed, for each kind of control:")
+    # Of the texts that must fail, the best share is 0 for correctness. A control
+    # whose request to the judge failed is in neither number of its score.
+    # Completeness has a score only for the expected answers.
+    print(
+        "The share for each kind of control. For correctness and completeness it is\n"
+        "the share that passed. For not_attempted it is the share that the grader of\n"
+        'SimpleQA classed as "not attempted": there, "must_pass" and "must_fail" in\n'
+        "the name of a kind say nothing about the right share."
+    )
     for score in log.results.scores if log.results else []:
         shares = {metric.name: metric.value for metric in score.metrics.values()}
         for group in groups_of(score, log):

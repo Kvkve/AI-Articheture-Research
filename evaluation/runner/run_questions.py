@@ -33,7 +33,13 @@ from runner.agent_solver import ask_the_agent
 from runner.config import EvaluationSettings
 from runner.judge import NoJudgeKeyError, make_judge, print_judge
 from runner.product_agent import PRODUCT_TOOLS, make_agent
-from runner.scorers import completeness, correctness, document_recall, repeats
+from runner.scorers import (
+    completeness,
+    correctness,
+    document_recall,
+    not_attempted,
+    repeats,
+)
 
 # The settings that say how the agent answers. They are named one by one, so
 # that a new setting that holds a secret cannot come into the log by itself.
@@ -137,7 +143,7 @@ def answer_questions(
     # request to the judge fails.
     scorers = [document_recall()]
     if judge is not None:
-        scorers += [correctness(judge), completeness(judge)]
+        scorers += [correctness(judge), completeness(judge), not_attempted(judge)]
     return Task(
         dataset=questions,
         solver=ask_the_agent(agent, model_name),
@@ -300,7 +306,8 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--no-judge",
         action="store_true",
-        help="leave out the scores that ask a judge: correctness and completeness",
+        help="leave out the scores that ask a judge: correctness, completeness "
+        "and not_attempted",
     )
     values = parser.parse_args(arguments)
     if values.number is not None and values.number < 1:

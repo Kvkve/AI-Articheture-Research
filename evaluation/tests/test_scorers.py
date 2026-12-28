@@ -1,6 +1,7 @@
 # Tests of the scorers with made-up answers. The judge is "mockllm", the
 # stand-in inside Inspect, with planned replies. No agent runs here.
 import math
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from runner.scorers import (
     completeness,
     correctness,
     document_recall,
+    not_attempted,
     read_prompt,
     repeats,
 )
@@ -37,26 +39,35 @@ NO_VERDICT = "The candidate answer is aligned with the gold answer."
 
 
 class PlannedJudge:
-    """Gives the planned reply of the first text that is in the prompt."""
+    """Gives the planned reply of the first text that is in the prompt.
+
+    The prompt for the class of SimpleQA has replies of its own, "classes".
+    """
 
     def __init__(
         self,
         replies: dict[str, str | list[str]],
         name: str = "planned",
         usage: ModelUsage | None = None,
+        classes: dict[str, str | list[str]] | None = None,
     ) -> None:
         # With no counts, mockllm works them out with a file that it downloads.
         self._usage = usage or ModelUsage(
             input_tokens=1, output_tokens=1, total_tokens=2
         )
-        self._replies = {
-            text: [reply] if isinstance(reply, str) else list(reply)
-            for text, reply in replies.items()
-        }
+        self._replies = self._as_lists(replies)
+        self._classes = self._as_lists(classes or {"": "A"})
         self.prompts: list[str] = []
         self.model: Model = get_model(
             f"mockllm/{name}", custom_outputs=self._reply, memoize=False
         )
+
+    @staticmethod
+    def _as_lists(replies: dict[str, str | list[str]]) -> dict[str, list[str]]:
+        return {
+            text: [reply] if isinstance(reply, str) else list(reply)
+            for text, reply in replies.items()
+        }
 
     def _reply(
         self,
@@ -67,7 +78,9 @@ class PlannedJudge:
     ) -> ModelOutput:
         [message] = messages
         self.prompts.append(message.text)
-        replies = next(r for text, r in self._replies.items() if text in message.text)
+        asks_for_the_class = read_prompt("simpleqa_instructions.txt") in message.text
+        planned = self._classes if asks_for_the_class else self._replies
+        replies = next(r for text, r in planned.items() if text in message.text)
         # The last reply of a list stays.
         reply = replies.pop(0) if len(replies) > 1 else replies[0]
         if reply == "ERROR":
@@ -362,3 +375,100 @@ def test_an_error_of_the_judge_stays_with_its_question(tmp_path: Path) -> None:
     assert sample_of(log, "one").error is not None
     assert not sample_of(log, "one").scores
     assert value_of(log, "two", "correctness_planned") == "yes"
+
+
+@pytest.mark.parametrize(
+    ("reply", "value", "given_class"),
+    [
+        ("A", 0, "correct"),
+        ("B", 0, "incorrect"),
+        ("C", 1, "not attempted"),
+        (" C\n", 1, "not attempted"),
+    ],
+)
+def test_a_bare_letter_gives_the_class_of_simpleqa(
+    tmp_path: Path, reply: str, value: int, given_class: str
+) -> None:
+    judge = PlannedJudge({}, classes={"": reply})
+
+    log = score_all(tmp_path, not_attempted(judge.model), question("one"))
+
+    scores = sample_of(log, "one").scores
+    assert scores is not None
+    score = scores["not_attempted_planned"]
+    assert score.value == value
+    assert (score.metadata or {})["class"] == given_class
+    assert figures(log, "not_attempted_planned")["all"] == value
+
+
+@pytest.mark.parametrize(
+    "reply", ["CORRECT", "INCORRECT", "NOT_ATTEMPTED", "C.", "**C**", "A or C", "", "c"]
+)
+def test_a_reply_that_is_no_bare_letter_gives_no_class(
+    tmp_path: Path, reply: str
+) -> None:
+    judge = PlannedJudge({}, classes={"question one": reply, "question two": "C"})
+
+    log = score_all(
+        tmp_path, not_attempted(judge.model), question("one"), question("two")
+    )
+
+    scores = sample_of(log, "one").scores
+    assert scores is not None
+    score = scores["not_attempted_planned"]
+    assert isinstance(score.value, float)
+    assert math.isnan(score.value)
+    assert "class" not in (score.metadata or {})
+    # Counted as a 0 it would make the figure 0.5.
+    assert figures(log, "not_attempted_planned")["all"] == 1
+    assert counts(log, "not_attempted_planned") == (1, 1)
+
+
+def test_the_grader_of_simpleqa_gets_the_question_and_both_answers(
+    tmp_path: Path,
+) -> None:
+    judge = PlannedJudge({})
+
+    score_all(
+        tmp_path, not_attempted(judge.model), question("one", answer="Use {braces}.")
+    )
+
+    assert judge.prompts == [
+        read_prompt("simpleqa_grader.txt").format(
+            question="The question one?",
+            criterion="The expected answer of one.",
+            answer="Use {braces}.",
+            instructions=read_prompt("simpleqa_instructions.txt"),
+        )
+    ]
+
+
+def test_repeated_runs_of_not_attempted_are_counted_in_three_ways(
+    tmp_path: Path,
+) -> None:
+    # By the letters of Inspect itself, "C" would be right and "A" and "B" wrong,
+    # which gives the same figures. So the values in the log are looked at too.
+    judge = PlannedJudge(
+        {},
+        classes={
+            "question always": "C",
+            "question once": ["A", "C", "B"],
+            "question unclear": ["C", "C.", "C"],
+            "question never": ["A", "B"],
+        },
+    )
+
+    log = score_all(
+        tmp_path,
+        not_attempted(judge.model),
+        *(question(name) for name in ("always", "once", "unclear", "never")),
+        runs=3,
+    )
+
+    name = "not_attempted_planned"
+    values = [str((s.scores or {})[name].value) for s in log.samples or []]
+    assert Counter(values) == {"1": 6, "0": 5, "nan": 1}
+    # The mean leaves the run with no verdict out: 1, 1/3, 1 and 0.
+    assert figures(log, name, "mean")["all"] == pytest.approx((1 + 1 / 3 + 1) / 4)
+    assert figures(log, name, "at_least_1")["all"] == pytest.approx(3 / 4)
+    assert figures(log, name, "at_least_3")["all"] == pytest.approx(1 / 4)
