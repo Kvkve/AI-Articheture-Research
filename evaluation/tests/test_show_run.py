@@ -4,12 +4,15 @@
 # written and read by Inspect. The names of the models are real, so that the price
 # list knows them. No agent runs here.
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
 from inspect_ai.dataset import Sample
+from inspect_ai.event import ModelEvent
+from inspect_ai.log import read_eval_log, write_eval_log
 from inspect_ai.model import ModelUsage
 from test_scorers import ALIGNED, NOT_ALIGNED, PlannedJudge, question, score_all
 from test_show_tables import Replies, make_log
@@ -90,7 +93,16 @@ def show(log_file: Path) -> None:
 def read_table(log_file: Path, name: str) -> pd.DataFrame:
     # The first column has the names of the rows: the id of a question, the
     # category or the judge.
-    return pd.read_csv(log_file.with_name(f"{log_file.stem}_{name}.csv"), index_col=0)
+    return read_file(log_file.with_name(f"{log_file.stem}_{name}.csv"))
+
+
+def read_file(file: Path) -> pd.DataFrame:
+    table = pd.read_csv(file, index_col=0)
+    # Every file also says where its prices come from.
+    source = {"genai_prices_version": "0.4.1", "price_list_provider": "anthropic"}
+    for column, value in source.items():
+        assert (table.pop(column) == value).all()
+    return table
 
 
 def test_the_price_of_the_agent_with_tokens_of_the_cache(tmp_path: Path) -> None:
@@ -271,6 +283,79 @@ def test_requests_with_no_count_of_tokens_are_named(
     assert f"Requests of the agent {end}: 2\n" in printed
     assert f"Requests of the judges {end}: 1\n" in printed
     assert read_table(log_file, "questions").loc["a", "agent_requests"] == 3
+
+
+def test_a_row_shows_how_many_requests_have_no_count_of_tokens(
+    tmp_path: Path,
+) -> None:
+    # The request about one of the two facts fails, and the one for correctness has
+    # its count. The price of the row is the price of the requests with a count.
+    judge = sonnet({"aligned": ALIGNED, "Tin": "ERROR"})
+    log_file = make_log(
+        tmp_path,
+        [judge],
+        answered("a", tokens(1000, 100), failed_requests=2, answer_facts=["Tin"]),
+        answered("b", tokens(1000, 100)),
+        question("c"),
+    )
+    show(log_file)
+
+    rows = read_table(log_file, "questions")
+    of_agent = rows["agent_requests_without_counts"]
+    assert (of_agent["a"], of_agent["b"]) == (2, 0)
+    assert pd.isna(of_agent["c"])
+    assert list(rows["judges_requests"]) == [2, 1, 1]
+    assert list(rows["judges_requests_without_counts"]) == [1, 0, 0]
+    assert rows.loc["a", "judges_price"] == pytest.approx(PRICE_OF_JUDGE)
+
+
+def test_more_tokens_of_the_cache_than_input_give_no_price(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    log_file = make_log(
+        tmp_path,
+        [sonnet()],
+        answered("a", tokens(0, 200, read=600)),
+        answered("b", tokens(1000, 100)),
+        # Each count is below the input, and the two together are above it.
+        answered("c", tokens(1000, 100, read=600, written=600)),
+    )
+    show(log_file)
+
+    printed = capsys.readouterr().out
+    assert (
+        "Requests of the agent with no price, because they report more tokens of "
+        "the cache than input: 2\n"
+    ) in printed
+    assert "No price for the model" not in printed
+    prices = read_table(log_file, "questions")["agent_price"]
+    assert prices["b"] == pytest.approx(0.00015)
+    assert prices.isna().to_dict() == {"a": True, "b": False, "c": True}
+
+
+def test_the_price_is_the_one_of_the_time_in_the_log(tmp_path: Path) -> None:
+    # By the price list, claude-opus-4-6 cost more for a prompt over 200,000 tokens
+    # before 2026-03-13: 10 and 37.50 in the place of 5 and 25.
+    model = "claude-opus-4-6"
+    usage = ModelUsage(input_tokens=250_000, output_tokens=1000, total_tokens=251_000)
+    log_file = make_log(
+        tmp_path,
+        [PlannedJudge({"": ALIGNED}, model, usage)],
+        answered("a", tokens(250_000, 1000), model=model),
+    )
+    log = read_eval_log(log_file)
+    log.eval.created = "2026-02-01T12:00:00+00:00"
+    for sample in log.samples or []:
+        for event in sample.events:
+            if isinstance(event, ModelEvent):
+                event.timestamp = datetime(2026, 2, 1, 12, tzinfo=UTC)
+    write_eval_log(log, log_file)
+    show(log_file)
+
+    # 250,000 x 10 + 1,000 x 37.50 = 2,537,500, for a million. Today it is 1.275.
+    row = read_table(log_file, "questions").loc["a"]
+    assert row["agent_price"] == pytest.approx(2.5375)
+    assert row["judges_price"] == pytest.approx(2.5375)
 
 
 def test_the_sums_and_the_medians_for_each_category(tmp_path: Path) -> None:

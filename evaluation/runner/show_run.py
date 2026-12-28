@@ -22,9 +22,10 @@ import genai_prices
 import pandas as pd
 from inspect_ai.analysis import EventColumn, SampleColumn, events_df, samples_df
 from inspect_ai.log import EvalLog
+from inspect_ai.model import ModelName
 
 from runner.config import EvaluationSettings
-from runner.prices import COUNTS, add_prices, models_without_price
+from runner.prices import COUNTS, add_prices, has_too_much_cache, models_without_price
 from runner.run_controls import CONTROLS_TASK
 from runner.score_again import WrongLogError, read_log
 
@@ -34,14 +35,18 @@ ITEM = ["id", "run"]
 AGENT_TOKENS = [f"agent_{count}" for count in COUNTS]
 JUDGES_TOKENS = [f"judges_{count}" for count in COUNTS]
 TIMES = ["seconds_until_first_text", "seconds_until_end"]
-WHOLE_NUMBERS = ["agent_requests", *AGENT_TOKENS, "judges_requests", *JUDGES_TOKENS]
+# How many requests there were, and how many of them have no count of tokens. Those
+# are not in the price of the row.
+AGENT_REQUESTS = ["agent_requests", "agent_requests_without_counts"]
+JUDGES_REQUESTS = ["judges_requests", "judges_requests_without_counts"]
+WHOLE_NUMBERS = [*AGENT_REQUESTS, *AGENT_TOKENS, *JUDGES_REQUESTS, *JUDGES_TOKENS]
 
 MEASURES = [
-    "agent_requests",
+    *AGENT_REQUESTS,
     *AGENT_TOKENS,
     "agent_price",
     *TIMES,
-    "judges_requests",
+    *JUDGES_REQUESTS,
     *JUDGES_TOKENS,
     "judges_price",
 ]
@@ -150,7 +155,7 @@ def list_judge_requests(log: EvalLog) -> pd.DataFrame:
     cached = requests[["cache_read", "cache_write"]].fillna(0)
     return requests.assign(
         # Inspect puts the name of its provider in front.
-        model=requests["judge"].str.replace("^[^/]*/", "", regex=True),
+        model=requests["judge"].map(lambda judge: ModelName(judge).name),
         cache_read=cached["cache_read"],
         cache_write=cached["cache_write"],
         # Inspect counts the tokens of the cache apart, and the price needs all.
@@ -175,11 +180,21 @@ def make_questions(
     scores = [
         name for name in names if not any(o.startswith(f"{name}/") for o in names)
     ]
-    of_agent = add_up(agent, ITEM).drop(columns="requests").add_prefix("agent_")
-    of_judges = add_up(judge, ITEM).add_prefix("judges_")
+    of_agent = add_up(agent, ITEM).rename(columns={"requests": "with_counts"})
+    of_judges = add_up(judge, ITEM)
+    of_judges["requests_without_counts"] = (
+        judge["input"].isna().groupby([judge[name] for name in ITEM]).sum()
+    )
+    questions = samples.merge(
+        of_agent.add_prefix("agent_").reset_index(), on=ITEM, how="left"
+    ).merge(of_judges.add_prefix("judges_").reset_index(), on=ITEM, how="left")
+    # The report gives the number of all requests, and tokens only for those that
+    # ended well.
+    without_counts = questions["agent_requests"].astype("float64") - questions[
+        "agent_with_counts"
+    ].fillna(0)
     return (
-        samples.merge(of_agent.reset_index(), on=ITEM, how="left")
-        .merge(of_judges.reset_index(), on=ITEM, how="left")
+        questions.assign(agent_requests_without_counts=without_counts)
         .astype(dict.fromkeys(MEASURES, "float64"))
         .astype(dict.fromkeys(WHOLE_NUMBERS, "Int64"))
         .reindex(columns=[*ITEM, "question_type", *scores, *MEASURES, "error", "limit"])
@@ -242,6 +257,13 @@ def describe(
             f"No price for the model {model}: the price list has no entry with "
             f"exactly this name for the provider {provider}."
         )
+    for who, requests in (("agent", agent), ("judges", judge)):
+        number = int(has_too_much_cache(requests).sum())
+        if number:
+            lines.append(
+                f"Requests of the {who} with no price, because they report more "
+                f"tokens of the cache than input: {number}"
+            )
     without_counts = {
         "agent": int(samples["agent_requests"].astype("float64").sum()) - len(agent),
         "judges": int(judge["input"].isna().sum()),
@@ -275,7 +297,10 @@ def make_tables(log: EvalLog, provider: str) -> RunTables:
 
 
 def as_text(column: pd.Series) -> pd.Series:
-    # A price can be far below a cent. A missing value is an empty cell.
+    # A price can be far below a cent. A missing value is an empty cell. The options
+    # of to_string do not do this: "na_rep" leaves the missing values None and <NA>
+    # as these words, and "formatters" go by column, so they do not fit a table that
+    # is turned.
     digits = 6 if "price" in str(column.name) else 3
     cells = column.astype("object").where(column.notna(), "")
     return cells.map(
@@ -336,17 +361,20 @@ def print_tables(tables: RunTables, provider: str) -> None:
         print_table(tables.judges)
 
 
-def write_table(table: pd.DataFrame, log_file: Path, name: str) -> None:
+def write_table(table: pd.DataFrame, log_file: Path, name: str, provider: str) -> None:
     file = log_file.with_name(f"{log_file.stem}_{name}.csv")
-    table.to_csv(file)
+    # In every row, so that a price can be traced when only the file is left.
+    table.assign(
+        genai_prices_version=genai_prices.__version__, price_list_provider=provider
+    ).to_csv(file)
     print(f"Written: {file}")
 
 
-def write_tables(tables: RunTables, log_file: Path) -> None:
+def write_tables(tables: RunTables, log_file: Path, provider: str) -> None:
     print()
-    write_table(tables.questions.set_index(ITEM), log_file, "questions")
-    write_table(tables.sums.join(tables.scores), log_file, "sums")
-    write_table(tables.judges, log_file, "judges")
+    write_table(tables.questions.set_index(ITEM), log_file, "questions", provider)
+    write_table(tables.sums.join(tables.scores), log_file, "sums", provider)
+    write_table(tables.judges, log_file, "judges", provider)
 
 
 def main(arguments: list[str]) -> int:
@@ -367,7 +395,7 @@ def main(arguments: list[str]) -> int:
         print(error, file=sys.stderr)
         return 1
     print_tables(tables, provider)
-    write_tables(tables, values.log_file)
+    write_tables(tables, values.log_file, provider)
     return 0
 
 

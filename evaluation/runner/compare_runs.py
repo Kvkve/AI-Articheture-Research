@@ -17,6 +17,7 @@ import pandas as pd
 
 from runner.config import EvaluationSettings
 from runner.score_again import WrongLogError, read_log
+from runner.scorers import NO_VERDICT_IS_WRONG
 from runner.show_run import (
     ITEM,
     MEASURES,
@@ -89,7 +90,13 @@ def print_scores(both: pd.DataFrame, first: list[str], second: list[str]) -> Non
         has_first, has_second = scores["first"].notna(), scores["second"].notna()
         differ = scores["first"] != scores["second"]
         print("\n== Scores that differ")
-        print_rows(scores[has_first & has_second & differ])
+        differing = scores[has_first & has_second & differ]
+        print_rows(differing)
+        if differing["score"].str.endswith(NO_VERDICT_IS_WRONG).any():
+            print(
+                f"The figure {NO_VERDICT_IS_WRONG} also differs where a judge gave "
+                "no verdict on a fact in one of the runs."
+            )
         print("\n== Answers with a score in one run and with no score in the other")
         print_rows(scores[has_first != has_second])
     else:
@@ -144,12 +151,15 @@ def main(arguments: list[str]) -> int:
     print_table(questions[["in_runs", *shown, *endings]])
 
     print("\n== The sums, the medians and the scores of both runs")
+    if len(alone):
+        print("The two runs do not hold the same questions, or not the same runs of")
+        print("them, so these sums are not over the same answers.")
     print_table_turned(sums)
 
     print()
     name = f"compared_with_{values.first_log.stem}"
-    write_table(questions, values.second_log, f"{name}_questions")
-    write_table(sums, values.second_log, f"{name}_sums")
+    write_table(questions, values.second_log, f"{name}_questions", provider)
+    write_table(sums, values.second_log, f"{name}_sums", provider)
     return 0
 
 

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from inspect_ai.dataset import Sample
 from test_scorers import ALIGNED, NO_VERDICT, NOT_ALIGNED, PlannedJudge
-from test_show_run import HAIKU, SONNET, answered, sonnet, tokens
+from test_show_run import HAIKU, SONNET, answered, read_file, sonnet, tokens
 from test_show_tables import make_log
 
 from runner.compare_runs import main
@@ -33,7 +33,7 @@ def compare(
 
 def read_table(first: Path, second: Path, name: str) -> pd.DataFrame:
     file = f"{second.stem}_compared_with_{first.stem}_{name}.csv"
-    return pd.read_csv(second.with_name(file), index_col=0)
+    return read_file(second.with_name(file))
 
 
 def test_two_runs_side_by_side(
@@ -111,12 +111,13 @@ def test_two_runs_side_by_side(
     assert sums.loc["all", f"score_{CORRECTNESS_NAME}_2"] == pytest.approx(2 / 3)
     printed_sums = printed["The sums, the medians and the scores of both runs"]
     assert "agent_input_sum_1 4000 4000\n" in printed_sums
+    assert printed_sums.startswith("The two runs do not hold the same questions")
 
     # The figures are those of the first command.
     assert show_run([str(second)]) == 0
-    alone = pd.read_csv(
-        second.with_name(f"{second.stem}_questions.csv"), index_col=0
-    ).drop(columns="run")
+    alone = read_file(second.with_name(f"{second.stem}_questions.csv")).drop(
+        columns="run"
+    )
     both = rows.loc[alone.index, [f"{name}_2" for name in alone.columns]]
     pd.testing.assert_frame_equal(
         both.set_axis(alone.columns, axis="columns"), alone, check_dtype=False
@@ -141,6 +142,29 @@ def test_two_runs_with_other_judges_have_no_score_to_compare(
     only = printed["Scores that only one run has, for example by another judge"]
     assert f"Only the first: completeness_{SONNET}, {CORRECTNESS_NAME}\n" in only
     assert f"Only the second: completeness_{HAIKU}, correctness_{HAIKU}" in only
+
+
+def test_a_fact_with_no_verdict_is_explained(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "5000")
+    first, second = [
+        make_run(
+            tmp_path / name,
+            sonnet({"aligned": ALIGNED, "": reply}),
+            answered("a", tokens(1000, 100), answer_facts=["Tin"]),
+        )
+        for name, reply in (("first", "yes"), ("second", "Perhaps."))
+    ]
+
+    printed = compare(first, second, capsys)
+
+    *_, row, line = printed["Scores that differ"].splitlines()
+    figure = "completeness_no_verdict_is_wrong"
+    assert row == f"a 1 completeness_{SONNET}/{figure} 1.000 0.000"
+    assert line.startswith(f"The figure {figure} also differs where a judge gave no ")
+    sums = printed["The sums, the medians and the scores of both runs"]
+    assert "do not hold the same questions" not in sums
 
 
 def test_a_file_that_is_no_log_is_refused(

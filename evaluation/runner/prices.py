@@ -40,12 +40,19 @@ def price_of(request: Any, provider: str) -> float | None:
     return float(price.total_price)
 
 
+def has_too_much_cache(requests: pd.DataFrame) -> pd.Series:
+    # The tokens of the cache are a part of the input. When a provider reports more
+    # of them than input, genai-prices raises an error, and no price would be right.
+    return requests["cache_read"] + requests["cache_write"] > requests["input"]
+
+
 def add_prices(requests: pd.DataFrame, provider: str) -> pd.DataFrame:
     # Each request on its own, because a model can cost more for a prompt over a
     # certain length. A request that failed has no counts, and so no price.
+    can_be_priced = requests["input"].notna() & ~has_too_much_cache(requests)
     prices = [
-        None if pd.isna(request.input) else price_of(request, provider)
-        for request in requests.itertuples()
+        price_of(request, provider) if priced else None
+        for request, priced in zip(requests.itertuples(), can_be_priced, strict=True)
     ]
     return requests.assign(
         price=pd.Series(prices, index=requests.index, dtype="float64")
@@ -53,5 +60,5 @@ def add_prices(requests: pd.DataFrame, provider: str) -> pd.DataFrame:
 
 
 def models_without_price(requests: pd.DataFrame) -> list[str]:
-    unpriced = requests[requests["input"].notna() & requests["price"].isna()]
-    return sorted(unpriced["model"].unique())
+    unpriced = requests["input"].notna() & requests["price"].isna()
+    return sorted(requests[unpriced & ~has_too_much_cache(requests)]["model"].unique())
