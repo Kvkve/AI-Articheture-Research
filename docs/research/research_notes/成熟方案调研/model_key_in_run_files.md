@@ -243,5 +243,7 @@ The main agent chose the first way on 2026-12-28, under the owner's standing wor
 - A database file in `samplebuffer`: a text there can be split over two pages. The folder is searched as bytes when it holds a file, and a line says that a clean result says less.
 - Traces that Inspect has removed already, and a trace that the variable `INSPECT_TRACE_FILE` sent to another place. The shell of the runs does not set that variable.
 - A packed file of a kind that is no zip and no `.gz`, and a broken archive under an unknown name. They are read as plain bytes. Nothing is known that writes one there.
+- A plain file that holds a key and has a zip archive behind its text. `is_zipfile` says that it is an archive, so only its members are read, and the text in front is not searched. `reviewer` made such a file in the second read, and the search called it clean. Nothing is known that writes one there.
+- The ending `.writing` is the name that Inspect 0.3.298 gives a log while it writes it. When the version of Inspect changes, look again at that name, and at the place of the traces.
 - Other places, such as the window of the terminal, or a copy of the logs.
 - An empty result does not prove that the provider never repeats a key.

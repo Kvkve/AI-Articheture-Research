@@ -336,8 +336,10 @@ When the search says something else:
   before the next paid command, and tell the main agent the name of the file that a line
   `NOT READ` gives, or of the folder whose line says `Files: 0`, and never the content of a file.
 - **`The search did NOT finish:` and the kind of an error**, exit code 2. The search broke off,
-  for example because a setting has a wrong value. It says nothing about the keys, also when no
-  key was named before. Do the same: once more, then stop and tell the main agent that line.
+  for example because a setting has a wrong value. It says nothing about the files that were not
+  read yet, also when no key was named before. A line `FOUND` above it still counts: then stop,
+  as for a find. If there is none, do the same as above: once more, then stop and tell the main
+  agent that line.
 - **Never type a key behind the command.** A usage error prints it back on the screen. The key
   comes from the variable, or is typed at the prompt that does not show it.
 
