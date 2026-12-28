@@ -7,6 +7,8 @@ dependencies = [
     # The packages of the backend, from its own pyproject.toml.
     "backend",
     # A new release comes about every four days, so the version is pinned.
+    # With a new version, look again at runner/search_for_keys.py: it rests on where
+    # Inspect puts its traces and on the name of a log that is being written.
     "inspect-ai==0.3.298",
     # Inspect needs it to ask a judge of this provider, and does not install it.
     # Pinned next to Inspect, so that a judge gets the same requests every time.
