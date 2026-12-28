@@ -72,3 +72,8 @@ class EvaluationSettings(BaseSettings):
 
     # How many requests to the judge may be open at once.
     judge_max_connections: int = Field(default=8, gt=0)
+
+    # Whose prices a run is priced with: the name of a provider in the price list
+    # of genai-prices. It holds for the agent and for the judges. One model can
+    # have another price at another provider that sells it.
+    price_list_provider: str = "anthropic"

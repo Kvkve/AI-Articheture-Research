@@ -20,6 +20,10 @@ dependencies = [
     "pandas==3.1.2",
     # Inspect makes its tables with it, and does not install it or pandas.
     "pyarrow==27.0.0",
+    # The price of a run, for runner/prices.py. Pinned for two reasons: its license
+    # and the parts inside it were read for this version only, and its list of
+    # prices is inside it, so another version can give another price for one log.
+    "genai-prices==0.4.1",
 ]
 
 [tool.uv.sources]

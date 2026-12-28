@@ -1,6 +1,6 @@
 # Current status
 
-Updated 2026-12-27 (US Eastern Time).
+Updated 2026-12-28 (US Eastern Time).
 
 This file tells the state of the work now. The history of each task is in its record in `docs/tasks.md`.
 
@@ -36,10 +36,11 @@ The owner approved its plan on 2026-12-21 (pull request #30). The plan and all r
 - Task 3, the test documents and the questions: done (#35, #40 to #42, #45, #46). There are two sets of documents, `first` and `with-jira`, and 42 chosen questions. The expected answers of the 39 that name documents are checked.
 - Task 4, the agent module can carry tools and reports what an answer used: done (#47 to #50 and #52). The product still gives the agent no tool: task 6 gives it the first. The SDK is pinned at exactly 2.0.16.
 - Task 5, run the questions and score the answers: in work.
-  - Merged: the choices and the plan (#53), the piece that the agent module needed (#54), step 1, the project `evaluation/` (#58), step 2, the scores (#59), "Before step 5", the model key in the files of a run (#60), "Before step 3", the trial of ScanCode Toolkit (#61), and step 3 (#63).
+  - Merged: the choices and the plan (#53), the piece that the agent module needed (#54), step 1, the project `evaluation/` (#58), step 2, the scores (#59), "Before step 5", the model key in the files of a run (#60), "Before step 3", the trial of ScanCode Toolkit (#61), step 3 (#63), and step 4 (#64).
   - Step 3 gave three commands: `runner.score_again` scores the answers of a kept log again, `runner.run_controls` checks a judge with 207 texts whose right verdict is known, and `runner.show_tables` prints how far the judges can be trusted.
-  - Open: step 4, the table for a reader, the price and two runs side by side; step 5, the runs on the real model, which wait for the owner's yes and keys.
-  - Everything was tried against stand-ins only.
+  - Step 4 gave two commands: `runner.show_run` prints the table of one run with its price, and `runner.compare_runs` puts two runs side by side.
+  - Open: step 5, the runs on the real model, which wait for the owner's yes and keys.
+  - Everything was tried against stand-ins and made-up logs only.
 - Tasks 6 to 8, the first knowledge source, new knowledge with old versions, and a keyword search: wait. They are coarse. They get their acceptance criteria, and the owner's approval of them, when tasks 1 to 5 are done.
 - Task 9, what the image and the page hold inside their packages, and three reads of tools of the checks: waits. It does not wait for tasks 6 to 8. It comes after the trial of ScanCode Toolkit, which is done.
 - Task 10, a trial of short-lived tokens for the product on Azure: waits for the end of task 5. The owner approves its acceptance criteria before it is built.
@@ -54,21 +55,27 @@ The owner approved its plan on 2026-12-21 (pull request #30). The plan and all r
 
 ## Next step
 
-**At the start of the next session.** This file is written as it will be once pull request #63 is merged: look at GitHub first. If it is still open, the main agent may merge it by the owner's standing words, once `reviewer`, the check for hand-made parts and both checks on GitHub have passed it. Pull requests #33 to #62 are merged. Merged branches are still on GitHub.
+**At the start of the next session.** This file is written as it will be once pull request #64 is merged: look at GitHub first. If it is still open, the main agent may merge it by the owner's standing words, once `reviewer`, the check for hand-made parts and both checks on GitHub have passed it. Pull requests #33 to #63 are merged. Merged branches are still on GitHub.
 
-The next piece of work is step 4 of task 5: the table for a reader, the price, and two runs side by side. After it comes step 5. Step 4 adds `genai-prices` 0.4.1, which the owner agreed to by name on 2026-12-26. The read of its license, and of what it brings, comes first, before the install, in the order that the first point of step 3 in `docs/tasks.md` gives. For this ScanCode Toolkit is needed.
+The next piece of work is step 5 of task 5: the runs on the real model. It needs the owner's yes, with an estimate of the cost, and two keys that expire after 1 day. Before the owner is asked, the main agent prepares three things:
 
-The tool is in the scratch folder of the session of 2026-12-27, `/private/tmp/claude-501/s/962677659975/scratchpad/scanner_trial`, with `wheels/`, `lists/`, `scripts/`, `results/` and an environment `env/` that was made again from the wheels with no download. The folder `/private/tmp/claude-501/s/962677659975/scratchpad/license_read_step3` holds the fetched and the unpacked wheels of the eight packages of step 3, and the results of that read. A restart of the computer can clear both folders, and so can the end of the session.
+- the command of each run;
+- a dry run of each against the stand-ins, by the same start;
+- the estimate of the cost, made from the sizes that the dry runs show. `runner.show_run` gives the tokens and the price of a log.
 
-- Before the session of 2026-12-27 is archived, the next session copies the folders `wheels/`, `lists/`, `scripts/` and `results/` of the scanner into its own scratch folder. It makes the environment again from these wheels, with no download: the command for the install in `docs/research/research_notes/成熟方案调研/scancode_trial.md` works from the wheels and the list with their hashes. The scripts of the trial that compared the lists of parts were for that test only: `jq` is the reader for lists of parts.
-- If the folders are lost all the same, the commands of the note alone do not give the same tool. Pin the 78 versions of the note's table, and read the licenses and the parts of any package whose version differs. The owner agreed to the tool and to the parts that the note names in this version only.
-- Six files in `scripts/` of the trial, the profile of the sandbox `no_network.sb` among them, hold the path of the scratch folder of the session. Put the new path into them before the first scan, and start the first scan with a look at what the sandbox refuses.
+"Step 5" in the plan of task 5 in `docs/tasks.md` has the rest.
+
+Step 5 names no new package. For the next package that comes, the read of its license comes first, before the install, and ScanCode Toolkit is needed for it. A restart of the computer on 2026-12-27 cleared the scratch folder of the session of that day, and the copy of the tool and the folder `license_read_step3` went with it. The tool was made again on 2026-12-28, from the same 78 versions, in the scratch folder of the session of that day: `/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial`, with `wheels/`, `lists/`, `scripts/`, `results/` and the environment `env/`. A restart clears that folder too.
+
+- The tool can be made again from the repository alone. The note `docs/research/research_notes/成熟方案调研/wheels_of_genai_prices.md` has the commands as they were run, and the table of the 78 wheels with the size and the SHA-256 of each. Each time it is a download of about 130 MB from PyPI. `jq` is the reader for lists of parts.
+- Pin the 78 versions of the table, and read the licenses and the parts of any package whose version differs. The owner agreed to the tool and to the parts that the note `scancode_trial.md` names in this version only.
+- Three files in `scripts/`, the profile of the sandbox `no_network.sb` among them, hold the path of the scratch folder of the session. Put the new path into them before the first scan, and start the first scan with a look at what the sandbox refuses.
 - The library `libmagic` 5.48 from Homebrew stays on the computer, until `brew uninstall libmagic`.
-- The task of the next building session, the briefs of the session of 2026-12-27 and the reports of its subagents are in the shared notes folder of the sessions, outside the repository. The task message of the new session gives the path.
+- The task of the next building session, the briefs of the session of 2026-12-28 and the reports of its subagents are in the shared notes folder of the sessions, outside the repository. The task message of the new session gives the path.
 
 What holds for the use of the tool: it reads text files well. It sees nothing in fonts and archives, almost nothing in compiled files, and too little in lists of parts. So it is not used alone. For the next packages, the unpacked wheels are scanned before anything is installed. A person reads each finding.
 
-Steps 4 and 5 get one pull request each. Two sessions run side by side, by the owner's plan of 2026-12-21:
+Step 5 gets a pull request of its own. Two sessions run side by side, by the owner's plan of 2026-12-21:
 
 - **A session that builds.** It goes on with the second milestone, one piece at a time, each on its own branch with its own pull request, and rewrites this file at its end. It works in a worktree under `.claude/worktrees/` of the main checkout. Its main agent runs on Fable. Its subagents run on the models in their definitions: `implementer` and `reviewer` on Opus, `researcher` on Sonnet, or on Opus when it writes a whole report.
 - **A teaching session.** It runs on Opus and follows the exception in `CLAUDE.md`. Its first piece, by the main agent's proposal: the picture that the owner asked for on 2026-12-01, which components there are, which code holds each one, and the path of one message. Then the reports and the designs, as the owner asks, one point at a time.
@@ -76,7 +83,7 @@ Steps 4 and 5 get one pull request each. Two sessions run side by side, by the o
 
 ### What waits for the owner
 
-The points keep their numbers, because other files name them. For a point that is open, `docs/tasks.md` has the facts. Put each to the owner with the finding in plain words, a recommendation and one question that a yes or a no answers. Open: 3 in one small part, 6 to read, 8, 11, 12, 15 after its facts, 20, 21, 22, and 23 to read.
+The points keep their numbers, because other files name them. For a point that is open, `docs/tasks.md` has the facts. Put each to the owner with the finding in plain words, a recommendation and one question that a yes or a no answers. Open: 3 in one small part, 6 to read, 8, 11, 12, 15 after its facts, 20, 21, 22, 23 to read, and 24 to read.
 
 1. Decided on 2026-12-22 and 2026-12-23: six more licenses for a package that is installed and used as it is: BlueOak-1.0.0, the Unlicense, MIT-0, 0BSD, MPL-2.0 and CC-BY-4.0. `AGENTS.md` has them with their limits: no code is copied, and no file of such a package is changed. This covers `certifi` in the product.
 2. Done on 2026-12-23: the run of task 2 with the real model.
@@ -85,7 +92,7 @@ The points keep their numbers, because other files name them. For a point that i
 5. Decided on 2026-12-24: the five choices of task 4, at the end of that task in `docs/tasks.md`. Two things of this point wait for task 6: how the file tools of the SDK are held to a folder, and how a server is started so that it does not inherit the model key. The trial of task 2 has the facts for both.
 6. Decided on 2026-12-26: the six choices of task 5, under "The owner's choices of 2026-12-26" in that task. **For the owner to read, and to change if the owner wishes**, what the main agent settled itself on that day under the owner's words:
    - Inspect lives in a project of its own, the folder `evaluation/` with its own lock file. The other way, one lock file with uv's setting `conflicts`, also works.
-   - Cohen's kappa for how far the two judges agree, and neither the metric of Inspect nor `scikit-learn`. That it comes from `nltk` is now the owner's own choice, of 2026-12-27, among three options: see point 23. Two runs are compared as a merge of two tables with `pandas`, and not with `inspect-mlflow`. The price of the judges comes from `genai-prices` too. So `pandas`, `pyarrow` and `nltk` are new packages of `evaluation/`.
+   - Cohen's kappa for how far the two judges agree, and neither the metric of Inspect nor `scikit-learn`. That it comes from `nltk` is now the owner's own choice, of 2026-12-27, among three options: see point 23. Two runs are compared as a merge of two tables with `pandas`, and not with `inspect-mlflow`. The price of a run, for the agent and for the judges, comes from `genai-prices` 0.4.1, installed in step 4. So `pandas`, `pyarrow` and `nltk` are new packages of `evaluation/`.
    - The agent module gives out the version of the runtime and the tokens of each request.
    - The grader of SimpleQA is the candidate for the count of point 12. The plan says how the three questions with no answer in the documents are treated in the controls, and that the first kind of control is scored for completeness too.
 7. Decided on 2026-12-22: the list of the test documents keeps the field names of the Data Package standard. The agreement covers the field names of this one standard.
@@ -95,6 +102,7 @@ The points keep their numbers, because other files name them. For a point that i
 11. Open, a choice for task 6: one answer on the page, or one for each call of the model. When the model writes a text before it asks for a tool, the page shows the texts of all calls as one answer while it streams. The history gives that first text as an answer of its own, so after a reload the page shows two. Two ways: the page starts a new answer at a `start-step`, so both views show two; or the history joins them, so both views show one. The main agent has no recommendation yet: it depends on how the answers of task 6 look. The same difference is in the product today in one rare case, an answer that was cut at the limit of output tokens. The other points that wait for task 6 are at the end of that task in `docs/tasks.md`: the system prompt, the wait setting as the longest time of a tool, the two defaults, and one place for the list of tools.
 12. Open: task 5, the runs on the real model, step 5 of its plan. They need the owner's yes, with an estimate, and the keys, which the owner types. The main agent prepares the command of each run, a dry run of it against the stand-in, and the estimate. Steps 3 and 4 call no real model.
     - Before a paid run the owner hears two things from step 3. One request to the judge that fails for good in a second scoring loses the verdicts of that scoring that are already paid for. And the commands of step 5 now include the controls, 207 samples for each judge, and the second scorings, so the estimate of the cost must count them.
+    - What step 4 gives for it: `runner.show_run` prints the tokens, the number of requests and the price of a log, for the agent and for each judge. So the log of a dry run gives the sizes for the estimate, and the log of a real run gives its price by the price list. It is an estimate and no invoice.
 
     Two smaller points of the plan are the owner's too:
     - The control with text that imitates the marks of the grader, which the older text of the task adds "if the owner agrees". The owner was not asked yet.
@@ -114,11 +122,15 @@ The points keep their numbers, because other files name them. For a point that i
     - For the product on Azure: "同意，任务 5 之后试验 (Recommended)", a trial of short-lived tokens after task 5, which is task 10. The yes to the trial is not a yes to an action on Azure or at the provider: each needs the owner's yes when it comes. Until task 10 is done the risk stays as it is: see "Open items".
 19. Done on 2026-12-26: the sentence of `AGENTS.md` on agreements to merge (#59).
 20. Open: the session files of the earlier real runs. It blocks nothing. Nobody has looked whether the real provider ever repeated the key in one of them. Only the owner can do this search, because it needs the real key: the main agent must not have the key. When the owner wants it, the main agent writes a command that reads the key from the terminal and writes it nowhere. An empty result does not prove that the provider never does it.
-21. Open: in the main checkout, `git pull --ff-only`, and then `./scripts/setup.sh` one time. It blocks nothing. On 2026-12-26 the main checkout was at pull request #56 and had no `evaluation/` yet. The owner was told that it need not be now: it is needed only to read the new code or to run the evaluation there. The owner or the teaching session pulls. The building session may not change the main checkout.
+21. Open: in the main checkout, `git pull --ff-only`, and then `./scripts/setup.sh` one time. It blocks nothing. On 2026-12-28 the main checkout was still at pull request #56, which has no `evaluation/` yet. The owner was told that it need not be now: it is needed only to read the new code or to run the evaluation there. The owner or the teaching session pulls. The building session may not change the main checkout.
 22. Open, for step 5 of task 5: the owner makes two keys that expire after 1 day, one for the agent and one for the judge. Not now: only just before the runs, because the day begins when a key is made. "Step 5" in the plan of task 5 has the rest, also the search of the files and the deletion of the keys.
 23. Answered on 2026-12-27, in the question dialog: "同意安装 nltk (Recommended)", with "改用 pycm" and "暂时不算 kappa" as the other options, and "同意安装 (Recommended)" for `pyarrow`. What was asked and what each answer covers is in the record of step 3 of task 5 in `docs/tasks.md`. **For the owner to read, and to change if the owner wishes**, in the same record:
     - What the main agent settled itself on 2026-12-27: which wheels were read, the exact pins, which other question gives the wrong answer of a control, that a failed second scoring leaves the log as it was, a command of the project's own in the place of `inspect score`, the two pieces in one pull request, and three choices on the tables.
     - What `implementer` assumed for the tables, such as when an answer passes completeness and how a missing verdict is counted.
+24. **For the owner to read**, from step 4 of task 5. Nothing waits for an answer.
+    - Told on 2026-12-28, with no question, as line 14 of `AGENTS.md` asks. `genai-prices` 0.4.1 is under MIT. Its file of prices also holds data that comes from the site OpenRouter, and the package names no terms for it. An earlier read of the project found that the terms of OpenRouter forbid automatic copying and reserve rights. The prices for the models of Claude use the rows that point to the pages of Anthropic. The rows of OpenRouter are loaded with the file and not used. The main agent went on with the install. The owner can say no, and the package is then taken out.
+    - Told on 2026-12-28 too, in a later message, with no question: the same file holds 397 descriptions of models, with no source and no terms named. At least one came from OpenRouter. They are loaded with the file, and no price needs them. The note `docs/research/research_notes/成熟方案调研/wheels_of_genai_prices.md` has both kinds, under "(c)".
+    - To read, and to change if the owner wishes: what the main agent settled itself on 2026-12-28, such as how the content from OpenRouter was sorted, the form of the files and what a model without a price shows; and what `implementer` assumed, such as the time that is used for the price of the agent. Both lists are in the record of step 4 of task 5 in `docs/tasks.md`.
 
 ### Work that waits
 
@@ -146,6 +158,7 @@ On 2026-12-26 the owner let the main agent work on alone while the owner rested.
 - It installs a package that an approved plan names, after the read of its license.
 - It makes a choice that is not major by its recommendation, and writes it into `docs/tasks.md`.
 - The owner gets each merge and each such choice in the next report, and reads the change after the merge. A milestone is still done only when the owner has read its changes.
+- On 2026-12-28, between 01:49 and 02:00 Eastern Time, the owner wrote: "我要休息了。一些安装 合并之类的 不重大的决定 你可以自行作主" These words agree with the standing words and add nothing to them.
 
 Still asked first:
 
@@ -207,6 +220,9 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 - Tell the owner before subagents start: how many, what each does, and on which model.
 - The agent `reuse-checker` was found by its name in the session of 2026-12-27. In the sessions before, it was not, and a general agent on Opus got the file of its definition to follow. The cause: a session that the desktop application starts in a worktree reads the agents, the settings and the hooks from the root of the main checkout, which was behind `main`. A change to `.claude/settings.json` or to an agent reaches a worktree session only when the main checkout has pulled it.
 - The last report of a subagent can be written to a file with `jq`, from the file of its task. A later brief can then point at it, and the main agent does not retype it.
+- The report of a subagent comes back as a message. The script `wait_for_report.sh`, in the folder of the briefs, waits for it and writes it to a file with `jq`. It holds the path of the tasks of its session: put the new path into it.
+- A wait in the foreground is moved to the background when a message arrives. A second, plain wait on the file of the report then holds the turn.
+- A restart of the computer clears the scratch folder. What must outlive one is kept in the repository or in the shared notes folder, and not only in the scratch folder.
 - A subagent starts in the background even when the call asks for the foreground. The turn of the main agent then ends while the subagent still writes, and a hook may ask for a commit or report failed checks. Do neither. Wait for the report, check the work, then commit.
 - Write each brief to a file in the scratch folder and give the subagent the path. `reviewer` reads the same brief. Add each round of changes to the end of that file. For a round of fixes, a second read or the second part of a task, send a message to the same subagent: it keeps what it has read.
 - Say in the brief which points come from `docs/tasks.md` and which the main agent added: a limit of the main agent's own can stop `implementer`. Before the brief, the main agent can try an unsure point of a library in a small script, and name the script.
@@ -225,7 +241,7 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 ### Install and check
 
 - Install the dependencies: `./scripts/setup.sh`. It needs `uv` and `npm`, and installs from the lock files only: the backend, the frontend, `evaluation/`, and the browser of the browser test. It downloads the runtime of the SDK from `github.com` if the cache does not hold it yet: 177 MB on macOS, 191 MB on Linux with x64. Run it again after a change to a lock file, and one time in each new worktree.
-- Run every check: `./scripts/check.sh`. It takes about 231 seconds on the owner's computer. The hook at the end of a turn stops it after 300 seconds, so about 69 are left. Once it took 298 seconds, while a scan of licenses used the processors at the same time. It stops at the first failure and names the failed step. The last line of a good run is "All checks passed."
+- Run every check: `./scripts/check.sh`. It took 240 and 252 seconds on the owner's computer on 2026-12-28, after step 4 of task 5. The hook at the end of a turn stops it after 300 seconds, so about 48 are left. Once it took 298 seconds, while a scan of licenses used the processors at the same time. It stops at the first failure and names the failed step. The last line of a good run is "All checks passed."
   - Run ruff and mypy through this command. A `ruff check` typed by hand from `backend/` with other paths reads the rules another way and reports errors that are not there.
   - The command needs no `python3` of the machine. To run one of the Python files in `scripts/` by hand, use `uv run --no-sync --project backend python` and the path of the file, from the repository root.
 - The Stop hook runs the same command when the main agent ends a turn, in the working tree that holds the folder of the session. When the checks fail, its text names the folder that was checked: read it. When that folder lies outside every working tree, for example after a `cd` to a scratch folder, it checks the main checkout and prints nothing when that passes. With no `uv`, no check runs: Claude Code shows a text and does not block. A variable `UV_PYTHON` that names an old Python breaks the hook.
@@ -271,6 +287,9 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 - Check the judge with the 207 controls, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.run_controls`, with `--judge` as above. It needs only the key of the judge and starts no agent. The log goes to `evaluation/logs/`.
   - **With a real key and the real address, each of these two commands costs money for the judge.** Each such run needs the owner's yes, and the owner types the key.
 - Print the tables on the judges of one log, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables logs/<name of the log>.eval`. The log is one of a run or of the controls. It needs no key, calls no model and costs nothing.
+- Print the table of one run with its price, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.show_run logs/<name of the log>.eval`. The log is one of a run or of the controls. It writes three CSV files next to the log: `_questions`, `_sums` and `_judges`.
+- Put two runs side by side, from the folder `evaluation/`: `PYTHONPATH=../backend uv run --no-sync python -m runner.compare_runs logs/<first>.eval logs/<second>.eval`. It writes two CSV files next to the second log.
+  - Neither of the two commands needs a key, calls a model or costs anything. `EVALUATION_PRICE_LIST_PROVIDER` names the provider whose prices are taken, `anthropic` by default.
 
 ### Trials with the real model
 
@@ -318,7 +337,7 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 - The Homebrew under `/opt/homebrew` works. An older one under `/usr/local` is broken. A command that connects to a SQL Server needs `DYLD_LIBRARY_PATH=/opt/homebrew/opt/openssl@3/lib` in front. The checks do not need it.
 - Start the backend and the development server each in a tab of the session's terminal, so that the owner sees both. The owner types the model key and every password there, and the main agent types neither. The key is in no variable of that computer. Never write it into a file.
 - The data of the trial of 2026-12-01 is still in the folder `data` inside `backend/`. Do not read the conversations.
-- The downloaded test documents, `test_documents/downloaded/`, 146 MB, are in the worktree of the building session of 2026-12-27, `second-milestone-a04183`. On that day they were also still in the older worktree `answer-tried-again-246c19`. A new worktree does not have them, and a worktree that is removed takes them along. Copy the folder before the old worktree is removed, or download the files again with the command, with the owner's yes.
+- The downloaded test documents, `test_documents/downloaded/`, 146 MB, are in the worktree of the building session of 2026-12-28, `task-5-step-4`. They were copied from the worktree `second-milestone-a04183` and compared with `diff -rq`: no difference. They are also in that older worktree until its session is archived, and on 2026-12-28 they were still in `answer-tried-again-246c19`. A new worktree does not have them, and a worktree that is removed takes them along. Copy the folder before the old worktree is removed, or download the files again with the command, with the owner's yes.
 - Node there is version 23, and `frontend/.nvmrc` names 22. `npm ci` warns about this. Every check passes.
 - On Windows the scripts need a Linux layer such as WSL. Not tried.
 - One writer at a time: do not change files in a cloud session and in a local session at the same moment.
@@ -349,7 +368,7 @@ They are not urgent. The points of "What waits for the owner" come first.
 - Protect `main` on GitHub. The check named `checks` can then be made required for merging.
 - Whether the repository becomes private. The owner said on 2026-12-21 that it can be made private if a need comes up. It has no license file, by the owner's choice of 2026-12-01.
 - `npm audit` reports `cross-spawn` 7.0.6 as "critical", brought in by `eslint`: about batch files on Windows, by its title; the advisory page was not read (https://github.com/advisories/GHSA-ghv9-86vm-4v8m, unverified). It is a tool of the checks. `npm audit fix` would change the lock file. The owner was told on 2026-12-01 and has not chosen. A second one, of the level "low", is in `minimatch`.
-- `pytest-xdist` (MIT) would run the tests side by side. The owner was told on 2026-11-24 and has not asked for it. The check takes about 231 of its 300 seconds now, and once took 298 next to a scan. The room is 69 seconds, and step 4 of task 5 adds tests.
+- `pytest-xdist` (MIT) would run the tests side by side. The owner was told on 2026-11-24 and has not asked for it. The check takes up to 252 of its 300 seconds now, and once took 298 next to a scan. The room is about 48 seconds.
 
 ### Azure and licenses
 
@@ -367,6 +386,9 @@ They are not urgent. The points of "What waits for the owner" come first.
 - No source measured the judge of this dataset against people, and nobody in this project reads the answers. The record of every run must say so.
 - Nobody verified in step 3 of task 5: the three commands with a real provider or a log of a real run; the commands by hand on Linux; two scorings of one log at the same time, where the last to write would win. A stop with Ctrl-C was tried by hand, and no test holds it. No test holds the exit code of the controls when the judge answers all with no usable verdict.
 - Of the packages of step 3, nobody read the machine code of the 85 compiled files, the terms at the outside sources that the code names, and the wheels for Linux, which belong to task 9. More such sources may be there.
+- Nobody verified in step 4 of task 5: the two commands with a log of a real run or a real provider; a price against a real invoice; Linux by hand; how the diagram looks when it is drawn. No report says that `runner.compare_runs` was typed on a command line; its `main` ran in tests and in a script.
+- A write to the cache that is kept for one hour is priced as one of five minutes, because the log does not say which it was. A model whose exact name is not in the price list gets no price, and a line says so.
+- Nobody opened the terms of OpenRouter in the read of `genai-prices`, or the other pages that its data names. Whether those terms reach this project is open.
 
 ### Small corrections that wait
 
