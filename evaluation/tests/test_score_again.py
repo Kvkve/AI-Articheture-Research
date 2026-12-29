@@ -3,6 +3,7 @@
 # through the provider class of Inspect, against the stand-in.
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
@@ -16,6 +17,7 @@ from judge_stand_in import JudgeStandIn
 from model_stand_in import ModelStandIn
 from test_scorers import (
     ALIGNED,
+    NO_VERDICT,
     NOT_ALIGNED,
     PlannedJudge,
     question,
@@ -26,6 +28,7 @@ from test_scorers import (
 from app.agent import Agent
 from app.config import Settings
 from runner.config import EVALUATION_FOLDER, EvaluationSettings
+from runner.judge import make_judge
 from runner.product_agent import make_agent
 from runner.run_controls import CONTROLS_TASK
 from runner.run_questions import answer_questions
@@ -361,3 +364,107 @@ def test_a_log_that_holds_no_run_of_answers_is_refused(
     assert "runner.run_controls" in capsys.readouterr().err
 
     assert judge.requests == []
+
+
+def lines_for(kind: str, *scores: tuple[str, int, int]) -> str:
+    # The lines for scores that lack verdicts: each score with the number of
+    # verdicts that are missing and the number that were wanted.
+    return "".join(
+        f"{kind} for {score} by anthropic/{SONNET}: {missing} of the {wanted} that "
+        "were wanted are missing. Each run of a question is counted on its own. "
+        "The new scores are in the log.\n"
+        for score, missing, wanted in scores
+    )
+
+
+@pytest.mark.usefixtures("judge_key")
+def test_a_scoring_with_no_verdict_fails_and_is_kept(
+    kept_log: Path, judge: JudgeStandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    judge.give_no_verdict_when_the_prompt_holds("")
+
+    assert main([str(kept_log)]) == 1
+
+    printed = capsys.readouterr()
+    assert printed.out.endswith(f"Log: {kept_log}\n")
+    # Two answers, and one of them has a fact.
+    assert printed.err == lines_for(
+        "No verdict",
+        ("completeness", 1, 1),
+        ("correctness", 2, 2),
+        ("single facts", 1, 1),
+        ("the class 'not attempted'", 2, 2),
+    )
+    scores = sample_of(read_eval_log(kept_log), "one").scores or {}
+    assert {
+        f"correctness_{SONNET}",
+        f"completeness_{SONNET}",
+        f"not_attempted_{SONNET}",
+    } < set(scores)
+
+
+@pytest.mark.usefixtures("judge_key")
+def test_a_scoring_with_a_few_missing_verdicts_gives_a_warning(
+    kept_log: Path, judge: JudgeStandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    judge.give_no_verdict_when_the_prompt_holds("The question two?")
+
+    assert main([str(kept_log)]) == 0
+
+    assert capsys.readouterr().err == lines_for(
+        "WARNING: verdicts", ("correctness", 1, 2), ("the class 'not attempted'", 1, 2)
+    )
+
+
+@pytest.mark.usefixtures("judge_key", "judge")
+def test_the_missing_verdicts_of_an_earlier_scoring_do_not_count(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first_judge = PlannedJudge({"": NO_VERDICT})
+    log = score_all(tmp_path, correctness(first_judge.model), question("one"))
+
+    assert main([log.location]) == 0
+
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.usefixtures("judge_key")
+def test_a_second_scoring_that_is_the_first_one_for_the_class(
+    tmp_path: Path, judge: JudgeStandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A log from before the class, by the same judge. The new scoring is then the
+    # second one for correctness and the first one for the class.
+    same_judge = make_judge(EvaluationSettings())
+    log = score_all(tmp_path, correctness(same_judge), question("one"))
+    judge.give_no_verdict_when_the_prompt_holds("")
+
+    assert main([log.location]) == 1
+
+    assert capsys.readouterr().err == lines_for(
+        "No verdict", ("correctness", 1, 1), ("the class 'not attempted'", 1, 1)
+    )
+
+
+@pytest.mark.usefixtures("judge_key")
+def test_the_lines_on_missing_verdicts_come_last_in_one_file(
+    kept_log: Path,
+    judge: JudgeStandIn,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # Both outputs go into one file here, as with "> file 2>&1". As in a real start,
+    # Python keeps the usual output back then, and the error output not.
+    judge.give_no_verdict_when_the_prompt_holds("")
+    file = tmp_path / "screen.txt"
+    with (
+        file.open("a") as output,
+        file.open("a", buffering=1) as error_output,
+        monkeypatch.context() as patch,
+    ):
+        patch.setattr(sys, "stdout", output)
+        patch.setattr(sys, "stderr", error_output)
+        assert main([str(kept_log)]) == 1
+
+    _, last_lines = file.read_text().split(f"Log: {kept_log}\n")
+    assert last_lines.startswith("No verdict for completeness by ")
+    assert last_lines.count("No verdict for ") == 4

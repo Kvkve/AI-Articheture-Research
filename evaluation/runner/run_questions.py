@@ -40,6 +40,11 @@ from runner.scorers import (
     not_attempted,
     repeats,
 )
+from runner.verdicts import (
+    HOW_IT_COUNTS,
+    has_a_finished_answer,
+    print_missing_verdicts,
+)
 
 # The settings that say how the agent answers. They are named one by one, so
 # that a new setting that holds a secret cannot come into the log by itself.
@@ -355,8 +360,20 @@ def main(arguments: list[str]) -> int:
     print_figures(log.results.scores if log.results else [])
     # Inspect prints the path too, but cuts it at the width of the terminal.
     print(f"Log: {log.location}")
-    print(f"Status: {log.status}")
-    return 0 if log.status == "success" else 1
+    # Let go at once, so that a reason on the error output comes below it, also in a
+    # file or a pipe.
+    print(f"Status: {log.status}", flush=True)
+    # Inspect calls a run a success when nothing in it was scored, because an error
+    # in a question does not stop the others.
+    if not has_a_finished_answer(log):
+        print(
+            "No question of this run has a finished answer: "
+            f"0 of {len(log.samples or [])}. {HOW_IT_COUNTS}",
+            file=sys.stderr,
+        )
+        return 1
+    every_score_has_a_verdict = print_missing_verdicts(log)
+    return 0 if log.status == "success" and every_score_has_a_verdict else 1
 
 
 if __name__ == "__main__":

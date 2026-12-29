@@ -12,6 +12,11 @@ date for it. The first yes named about
 was asked again with the new numbers on the same day, and agreed.** The dry runs of part 2 were made before
 this score. They were not tried again, but for the three of section 2.7.
 
+**Changed once more in the evening of that day, with pull request #67.** `run_questions` and
+`score_again` no longer end with 0 when nothing was scored or when a judge gives no usable
+verdict. Sections 1.3 to 1.6, 2.4 and 2.6 say what holds now, and section 2.8 is new. No
+request, no text that leaves the machine and no number of the estimate changed.
+
 The four parts: the commands as the owner will type them; the dry runs against stand-ins; what
 leaves the machine; and the estimate of the cost. The ways to search for the keys are compared
 in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5 in
@@ -26,7 +31,8 @@ in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5
   itself has no limit on the cost.
 - Everything goes to one address, that of the provider. Part 3 lists it.
 - The search for the two keys is built, `runner.search_for_keys`, and follows each paid command.
-- The dry runs showed nothing that stops the step. Seven things stay open: section 2.6.
+- The dry runs showed nothing that stops the step. Seven things were
+  surprising. Two are mended since, and five stay open: section 2.6.
 
 ## 1. The commands, in their order
 
@@ -39,7 +45,7 @@ Words used here:
 - **Scoring**: one pass of one judge over the answers of a log.
 - **Control**: a text whose right verdict is known. It checks the judge.
 - **Exit code**: the number a command ends with. 0 means "went well" to the
-  shell. Here 0 does not always mean that something was scored.
+  shell. What it says here about the scores is in section 1.4.
 
 ### 1.1 Before the first command
 
@@ -78,7 +84,7 @@ Type these lines one at a time into a terminal tab. Paste no line that begins
 with `#`: this shell does not take it for a comment.
 
 ```
-cd <the main checkout>/.claude/worktrees/task-5-step-4/evaluation
+cd <the worktree of the building session of that day>/evaluation
 env -i HOME="$HOME" PATH="$PATH" TERM="$TERM" LANG=en_US.UTF-8 zsh -f
 printf 'Key of the agent: ' ; read -rs POC_MODEL_API_KEY ; echo ; export POC_MODEL_API_KEY
 printf 'Key of the judge: ' ; read -rs EVALUATION_JUDGE_API_KEY ; echo ; export EVALUATION_JUDGE_API_KEY
@@ -87,9 +93,11 @@ echo "${#POC_MODEL_API_KEY} and ${#EVALUATION_JUDGE_API_KEY} characters" ; [[ $P
 
 Why each line is as it is:
 
-1. `cd`: the runs start in the worktree `task-5-step-4`, after the pull request of this
-   preparation is merged and the branch there is brought to `main`. Git ignores `logs/`
-   and `runs/`, so **they are deleted with the worktree**: copy them before it is removed.
+1. `cd`: the runs start in the worktree of the building session of that day, with its branch
+   at `main`. The main agent of the day gives the owner the full path. It is not a fixed
+   worktree, because the desktop application lets no second session into the worktree of a
+   session that still runs. Git ignores `logs/` and `runs/`, so **they are deleted with the
+   worktree**: copy them before it is removed.
 2. `env -i ... zsh -f`: a new shell inside the tab, with only four variables.
    `-f` reads no start file of the user. So no setting, no proxy and no other
    key of this computer reaches a run, and this shell keeps no history file.
@@ -182,8 +190,14 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
 - Went well: `correctness_claude-sonnet-5-6: ... (1 with a score, 0 with no score)`,
   the same for the two lines of completeness and for the line `not_attempted_...`, no word
   `WARNING`, `Status: success`.
-- Went wrong: `WARNING: 1 of 1 executed samples (100%) had errors and were not
-  scored.` and `nan (0 with a score, ...)`. **The exit code is 0 all the same.**
+- Went wrong: the last lines begin with `No question of this run has a finished answer` or
+  with `No verdict for`, and **the exit code is 1** (`echo $?` right after the command shows
+  it). With this question, which has one fact, a missing verdict is always all of them, so it
+  never gives only the line `WARNING: verdicts for`. A question with two facts or more can
+  lose the verdict on one of them. When another of its facts got a "no", it then gets only that
+  line and the exit code 0. When all its other facts got a "yes", completeness has no verdict
+  either, and the command ends with 1. After an error Inspect also prints
+  `WARNING: 1 of 1 executed samples (100%) had errors and were not scored.`
 
 #### Run 2: the small scoring
 
@@ -193,7 +207,8 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge
 
 - 3 requests to Haiku as the judge. It writes the scores into the log of run 1.
 - Went well: `Answers to score: 1`, then four lines with `1 with a score`.
-- Went wrong: `The scoring failed. The log is unchanged. <reason>`, exit code 1.
+- Went wrong, both with the exit code 1: `The scoring failed. The log is unchanged. <reason>`,
+  or lines that begin with `No verdict for` and end with `The new scores are in the log.`
 
 **Then look whether the code could read the verdicts of both judges, before run 3:**
 
@@ -206,8 +221,10 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.show_tables $RUN
   each row the column "with a verdict" must be 1 and the column "with no verdict" must be 0.
 - A row with 1 under "with no verdict" means: the judge answered, and the code found no
   verdict in the reply. For the class 'not attempted' the reply must be the bare letter A, B
-  or C: "C." or "**C**" gives no verdict. Do not start run 3. Exit codes and warnings do not
-  show this case: see section 1.4.
+  or C: "C." or "**C**" gives no verdict. Do not start run 3. Since #67 the command itself
+  shows this case too, with a line `No verdict for` and the exit code 1: section 1.4. The look
+  at the table stays all the same. It is the second guard, and the first look at what a real
+  judge writes.
 - If a judge writes more than the bare letter for the class, such as "C.", the next step is a
   look at `find_verdict` and `parse_verdict` of `inspect-evals-utils`, and not a wider pattern
   made by hand. By their source they read "C." and refuse "A or C"
@@ -237,7 +254,12 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
   `document_recall: 0.000 (39 with a score, 3 with no score)` is right: the agent
   has no documents, and 3 questions list none.
 - Went wrong: a line `WARNING: <k> of 42 executed samples ... had errors`. One
-  failed question does not stop the others. Its finished scores stay.
+  failed question does not stop the others. Its finished scores stay. **The exit code stays 0
+  then**, and when the agent failed on that question no other line shows it.
+- A line `WARNING: verdicts for <score> by <judge>: <k> of the 42 that were wanted are
+  missing` means that a part of the verdicts is missing. The exit code stays 0, and the run is
+  still good when k is small. A line `No verdict for` or `No question of this run has a
+  finished answer` comes with the exit code 1: stop.
 - Type the line `RUN=...` right after the run. Runs 4 and 7 need this name.
 
 #### Run 4: the scores of the second judge
@@ -250,6 +272,9 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.score_again $RUN --judge
   `not_attempted_claude-haiku-5-5` to the log of run 3.
 - Went well: `Answers to score: 42`, `Left out, with no finished answer: 0`, and
   four lines with 42 scores.
+- The lines `WARNING: verdicts for` and `No verdict for` mean the same as after run 3, for
+  the scores that were just added. With them, the new scores are in the log. The same holds
+  for run 7.
 
 #### Runs 5 and 6: the controls
 
@@ -297,7 +322,8 @@ REPEATED=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $REPEATED
 - For `not_attempted`, `at_least_1` and `at_least_3` mean "not attempted in at least 1, or in
   at least 3, of the runs", and not "right".
 - **With repeats these lines can hide failures**: a question counts as scored when
-  one of its runs is. Look for the line `WARNING: ... had errors`.
+  one of its runs is. Look for the line `WARNING: ... had errors`, and for the lines
+  `WARNING: verdicts for`, which count each run of a question on its own.
 
 #### Run 9: the tables
 
@@ -326,9 +352,35 @@ PYTHONPATH=../backend uv run --no-sync python -m runner.show_run $CONTROLS
 - After an `exit`, type the lines with `RUN=`, `REPEATED=` and the `cd` again. Take
   care then: `tail -1` gives the newest log, which is the one of run 8.
 
-### 1.4 Exit code 0, and still nothing was scored
+### 1.4 The exit code, and what was scored
 
-Seen in the dry runs. So read the lines, not the exit code.
+What holds since pull request #67. The new lines are the last ones on the screen.
+
+| Command | What happened | Exit code | What the last lines say |
+|---|---|---|---|
+| `run_questions` | No question has a finished answer: the key of the agent is refused, or its provider fails for good | 1 | `No question of this run has a finished answer: 0 of 3. ...` |
+| `run_questions` | The judge refuses every request, its provider fails for good, or its limit is 30,000 output tokens | 1 | `No verdict for <score> by <judge>: ...`, for each score |
+| `run_questions` | The judge answers, and one score or more has no verdict at all | 1 | The same line, for each such score |
+| `score_again` | The same | 1 | The same line, and `The new scores are in the log.` |
+| `score_again` | One request fails for good, or the limit is 30,000 | 1 | `The scoring failed. The log is unchanged. <reason>` |
+| Both | A part of the verdicts is missing | 0 | `WARNING: verdicts for <score> by <judge>: ...`, for each such score |
+| Both | All went well | 0 | No new line |
+| `run_controls` | No control got a score for correctness | 1 | `No control got a score for correctness.` |
+| `show_tables`, `show_run`, `compare_runs` | The log has no score | 0 | A line such as "This log has no finished answer." |
+
+A missing key gives 1 too, and a stop with Ctrl-C gives 130.
+
+**What the exit code 0 of the first two still does not say.** Read the lines for these:
+
+- A part of the questions had no finished answer. Only the warning of Inspect shows it,
+  `WARNING: <k> of <n> executed samples ... had errors`.
+- A part of the verdicts is missing: the lines `WARNING: verdicts for`.
+- An answer was cut at the limit of tokens or by the time limit, or is empty. It counts as
+  finished, and no line of the command names it.
+
+The exit code 1 of `score_again` does not say whether the log changed. The line does.
+
+**Before #67**, both faults were there. This is what the dry runs showed on 2026-12-28:
 
 | Command | What happened | Exit code | What shows it |
 |---|---|---|---|
@@ -340,9 +392,7 @@ Seen in the dry runs. So read the lines, not the exit code.
 | `score_again` | The judge gives no verdict | 0 | The same as above, no warning |
 | `show_tables`, `show_run`, `compare_runs` | The log has no score | 0 | A line such as "This log has no finished answer." |
 
-Exit code 1: `score_again` when one request fails for good, or with the limit of
-30,000; `run_controls` when no control got a score for correctness; a missing key.
-Exit code 130: stopped with Ctrl-C.
+The first six rows give 1 now. The last row is unchanged.
 
 ### 1.5 The order of a session, and where to stop
 
@@ -378,8 +428,9 @@ When the search says something else:
 1. The branch of the worktree is at `main`. Make the two keys. The day of the keys begins.
 2. Open the shell and type the keys (section 1.1).
 3. Run 1, then the search. Run 2, then the search. Then the look at the verdicts of both
-   judges, with `runner.show_tables` (at run 2 above). **Stop here if anything is wrong**:
-   about 2 cents are spent.
+   judges, with `runner.show_tables` (at run 2 above). It stays in this order, also after
+   #67. **Stop here if anything is wrong**, and always at an exit code that is not 0: about 2
+   cents are spent.
 4. Run 3, then the search. **Safe stop after it.** The answers and the scores of Sonnet are
    kept. `runner.show_run $RUN` now gives the real tokens, so the estimate of the rest can be
    corrected before more is spent.
@@ -411,8 +462,10 @@ What a stop in the middle of a run loses:
 What must fit into the one day of the keys: steps 2 to 9, the searches too, since they
 need the keys. The runs may take 40 to 100 minutes, plus typing and reading (unverified, see
 part 4). Step 11 needs no key. If the day ends too early, a request gets an
-error 401: runs 3 and 8 go on through all questions, end with exit code 0 and score
-nothing more. New keys are then needed.
+error 401: runs 3 and 8 go on through all questions and score nothing more. When something
+was scored before that, the exit code is still 0 (by the code, not tried). The warning of
+Inspect shows it, and lines `WARNING: verdicts for` when only the key of the judge has
+ended. New keys are then needed.
 
 **The trace files.** Each start of `run_questions` and `run_controls` makes one, so step 5
 makes 5; `score_again` made none in the dry runs. One run of `./scripts/check.sh` left 2
@@ -424,7 +477,7 @@ again where Inspect puts them.
 
 ### 1.6 What an existing command cannot do
 
-Nothing of this is mended in the preparation.
+Nothing of this was mended in the preparation. One point is mended since, with #67.
 
 - **Exactly one request to a judge.** With the file of the questions the least is 3,
   since each question lists a fact. With a file that has one question and an empty list of
@@ -438,10 +491,11 @@ Nothing of this is mended in the preparation.
   (`running_and_scoring_questions.md`). It was not used, because the project starts its runs
   through a command of its own, which hands Inspect a started agent and a judge with its key.
   Unverified: whether it works with the project's solver. Nobody tried it.
-- **Stop with an exit code that is not 0 when a run scored nothing.** `run_controls`
-  does it, `run_questions` and `score_again` do not. The smallest change is a check
-  such as `has_a_correctness_score` in `run_questions.py`. Not needed for step 5
-  when the owner reads the lines.
+- **Stop with an exit code that is not 0 when a run scored nothing.** Done for
+  `run_questions` and `score_again` with #67: section 1.4. `run_controls` did it before, for
+  correctness, and is unchanged. What it still lacks: it has no line `WARNING` when a part of
+  the verdicts is missing, and it does not look at its other two scores for the exit code. It
+  prints the two numbers of Inspect for each score in plain lines, so read those.
 - **Count the answers that say "I do not know".** No score gives exactly this. The owner chose
   the nearest one on 2026-12-28, and it is built: the class "not attempted" of the grader of
   SimpleQA, under its own name.
@@ -608,6 +662,8 @@ All ended with 0, in 3 to 7 seconds, with no key in the environment.
 
 ### 2.4 The runs that go wrong on purpose
 
+This first part is the state before pull request #67. What they give now is at the end of the section.
+
 | Dry run | What the stand-in did, or the setting | Exit code | Requests agent / judge | Warning of Inspect | Trace file made |
 |---|---|---|---|---|---|
 | 20 | One error 400 for the agent and one for the judge, each repeats the key. 5 questions | 0 | 5 / 11 | "2 of 5 executed samples (40%) had errors and were not scored" | yes |
@@ -672,6 +728,46 @@ Dry run 27, one failed request in a second scoring, exit code 1:
 The scoring failed. The log is unchanged. BadRequestError: 400 planned (path: /v1/messages, type: api_error)
 ```
 
+#### What they give now, with #67
+
+Run again in the evening of 2026-12-28 by the start of section 2.1, with the script of the first
+dry runs. Three things in it changed: it answers the prompt for the class, the good runs have no
+planned gap, and it can leave out the verdicts on one question. No made-up key was in any
+output. The runs 20, 21, 29 to 31, 33 and 35 were not run again.
+
+| Dry run | What the stand-in did, or the setting | Exit code before | Exit code now | Requests agent / judge | New lines |
+|---|---|---|---|---|---|
+| 22 | `run_questions --number 3`, limit of the judge 30,000 | 0 | **1** | 3 / 0 | four `No verdict`: 3 of 3, single facts 6 of 6 |
+| 23 | The judge answers 401 always | 0 | **1** | 3 / 3 | the same four |
+| 24 | The agent gets 401 always | 0 | **1** | 9 / 0 | `No question of this run ...: 0 of 3` |
+| 25 | The judge gives no verdict | 0 | **1** | 3 / 12 | the same four as 22 |
+| 26 | `score_again`, limit 30,000 | 1 | 1 | 0 / 0 | none; the log is unchanged, byte by byte |
+| 27 | `score_again`, the 5th request fails with 400 | 1 | 1 | 0 / 9 | none; the log is unchanged, byte by byte |
+| 28 | `score_again`, no verdict | 0 | **1** | 0 / 12 | four `No verdict` for Haiku, and the new scores are in the log |
+| 32 | The agent gets 500 always, 1 question, `--no-judge` | 0 | **1** | 6 / 0 | `No question of this run ...: 0 of 1` |
+| 34 | The judge answers 500 always, 1 question | 0 | **1** | 1 / 12 | four `No verdict`: 1 of 1 |
+| New | `run_questions --number 3`, no verdict on the first question | - | 0 | 3 / 12 | four `WARNING`: 1 of 3, single facts 1 of 6 |
+| New | `score_again` on 42 answers, no verdict on the first question | - | 0 | 0 / 257 | four `WARNING`: 1 of 42, single facts 1 of 173 |
+| New | Good: `run_questions --number 42` | - | 0 | 42 / 257 | none |
+| New | Good: `score_again` on that log | - | 0 | 0 / 257 | none |
+| New | Good: `run_questions --number 3 --no-judge` | - | 0 | 3 / 0 | none |
+| New | Good: `run_questions --number 3 --repeats 3` | - | 0 | 9 / 36 | none |
+
+25 and 28 have 12 requests where they had 9, because of the class "not attempted", which came
+between the two tries. The last lines of dry run 25 now, exit code 1:
+
+```
+Status: success
+No verdict for completeness by anthropic/claude-sonnet-5-6: 3 of the 3 that were wanted are missing. Each run of a question is counted on its own.
+No verdict for correctness by anthropic/claude-sonnet-5-6: 3 of the 3 that were wanted are missing. Each run of a question is counted on its own.
+No verdict for single facts by anthropic/claude-sonnet-5-6: 6 of the 6 that were wanted are missing. Each run of a question is counted on its own.
+No verdict for the class 'not attempted' by anthropic/claude-sonnet-5-6: 3 of the 3 that were wanted are missing. Each run of a question is counted on its own.
+```
+
+"Status: success" is the word of Inspect. It says that the run came to its end. "Wanted" and
+not "asked for": in dry run 23 only correctness was requested, 3 times, and the later scores of
+those answers wanted their verdicts too.
+
 ### 2.5 The keys in the files, and the search for them
 
 A small script looked first for the made-up keys in the files of dry runs 20 and 21:
@@ -720,14 +816,15 @@ Not read, or empty: 0
 
 ### 2.6 What was surprising, and stays open
 
-None of it stops step 5, and none is mended in this preparation. In the order of weight:
+None of it stops step 5, and none was mended in the preparation. **The first two are mended
+since, with #67**: section 1.4. The others stay open. In the order of weight:
 
-1. `run_questions` and `score_again` end with 0, and with no warning, when a judge answers and
-   gives no usable verdict (25, 28). `completeness_no_verdict_is_wrong: 0.000 (3 with a score)`
+1. Mended. `run_questions` and `score_again` ended with 0, and with no warning, when a judge
+   answers and gives no usable verdict (25, 28). `completeness_no_verdict_is_wrong: 0.000 (3 with a score)`
    then looks like a real result. It follows its definition. So the owner looks at the table
    of `show_tables` after runs 1 and 2.
-2. `run_questions` ends with 0 also when nothing was scored because of errors (22, 23, 24, 32,
-   34). Only the warning and the word `nan` show it.
+2. Mended. `run_questions` ended with 0 also when nothing was scored because of errors (22, 23, 24, 32,
+   34). Only the warning and the word `nan` showed it.
 3. No way to go on after a failed second scoring (27) or with a stopped run.
 4. Inspect keeps 10 traces. The runs of this trial pushed out all older ones, and those of its
    own first runs too.
@@ -779,6 +876,67 @@ the class 'not attempted' anthropic/claude-sonnet-5-6        1               1  
 
 No run at full size, no run of the controls and no run that goes wrong was tried again. The
 tests in `evaluation/tests/` cover the controls, repeated runs, a failed request and a reply that is no bare letter.
+
+### 2.8 Ready-made ways to fail a run that scored nothing
+
+The search by `reuse-checker`: before the fix of #67 on 2026-12-28, and again on the finished
+change on 2026-12-29, which corrected the first. **It found no ready-made way that does this
+job.** So the rule is the project's own: the exit code 1 when no answer is finished or a score
+has no verdict at all, and a line `WARNING` when a part is missing. The count under it is not: it is
+the table of `show_tables`, from `samples_df` of Inspect and `pandas`.
+
+In Inspect 0.3.298, read in the installed source, with a small trial with judges of `mockllm`:
+
+- `fail_on_error`, `continue_on_fail` and `score_on_error` look at errors of a sample only. In the
+  trial, a judge with no verdict left no such error.
+- An ordinary error that a hook raises becomes a warning of the Python logger, and the run goes
+  on. One kind is raised again, also at the end of a run: `LimitExceededError`
+  (`hooks/_hooks.py`, lines 1238 to 1241). So a hook could fail a run with it. Read and not
+  tried. It fits badly, because the run would then report a limit that was not reached.
+- "Not a number", the mark of a missing verdict, is taken out before the metrics, and the
+  ready-made reducers pass over it.
+- `inspect_ai.analysis` gives tables. No check and no threshold was seen in it.
+- Of the commands of `inspect`, only `eval-set` was found to have an exit code from the status of
+  its tasks.
+- A scorer that raises an error on "not a number", with `fail_on_error`: read and not tried. It
+  fits badly. The error ends the later scores of that answer, and `score_again` refuses a log
+  whose status is not "success".
+- The two numbers of Inspect in the results, `scored_samples` and `unscored_samples`: with repeated
+  runs they count a question and not a run, and they do not show a single fact with no verdict.
+
+Published ways of working. The pages of promptfoo and of Inspect were read through a tool that
+sums a page up, on 2026-12-28 and again on 2026-12-29, so what is said of them is close and not
+exact.
+
+- No standard was found for "a run must not report success when the grader gave no verdict".
+- **The closest published example is the documentation of NVIDIA NeMo Helix**, the page on a
+  judge model (https://docs.nvidia.com/nemo-helix/documentation/evaluate-models/metrics/llm-as-a-judge).
+  Its part on limits of tokens says that a job in which no row got a score that can be used
+  keeps its result files and is reported as failed. That is close to the rule here, also in
+  that the scores are kept. The page does not state it for each score on its own. The main
+  agent and `reuse-checker` read this sentence in the page itself on 2026-12-29. By
+  `reuse-checker`, from PyPI and not checked by the main agent: Apache-2.0, latest release
+  0.12.1 of 2026-12-17. It is a second framework for evaluations, so it is not installed and
+  nothing is taken from it. It supports the rule.
+- promptfoo is the second example. A reply of a grader with neither a verdict nor a number is an error of
+  the grader there (https://www.promptfoo.dev/docs/configuration/expected-outputs/model-graded/),
+  and one failed test gives an exit code that is not 0, 100 by default, with a threshold that can
+  be set (https://www.promptfoo.dev/docs/usage/command-line/). It is stricter than the rule here,
+  and a whole other framework. It supports the rule and does not replace it. Nothing is taken from it.
+  By `reuse-checker` on 2026-12-29: MIT, latest release 0.128.0 of 2026-12-13.
+- Against a part of the rule: an article of a vendor (https://oneuptime.com/blog/post/2026-08-31-llm-evaluation-ci-regression-gate/view)
+  advises to fail the job when the cover that was asked for stays incomplete. That is stricter,
+  and speaks against the exit code 0 when a part of the verdicts is missing. Read by
+  `reuse-checker` on 2026-12-29, and not by the main agent.
+- The page "Scoring Policy" of Inspect (https://inspect.aisi.org.uk/scoring-policy.html) says how
+  samples with no score are counted. It names no rule that fails a run.
+
+Not checked, or not settled:
+
+- The source code of NeMo Helix, and how widely it is used.
+- DeepEval, Ragas and lm-eval: searched, with no clear answer.
+- The issues of Inspect on GitHub: one web search, and nothing that fits.
+- arXiv 2612.06967: its abstract names no such rule, and its full text was not read.
 
 ## 3. What leaves the machine in a real run
 
