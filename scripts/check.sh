@@ -34,9 +34,9 @@ python_tool=(uv run --no-sync --project "$backend")
 # How many worker processes "-n auto" starts in the two long pytest steps. The
 # variable belongs to the plugin pytest-xdist. Without it, the plugin counts the
 # processors, and in another way in each of the two projects: with psutil where
-# that is installed, which is only in evaluation/. 6 was the fastest on the
-# owner's computer on 2026-12-29. A value that is already set is kept, and 0
-# runs the tests one after another, with no worker.
+# that is installed, which is only in evaluation/. On the owner's computer,
+# more than 6 gave no gain on 2026-12-29. A value that is already set is kept,
+# and 0 runs the tests one after another, with no worker.
 export PYTEST_XDIST_AUTO_NUM_WORKERS="${PYTEST_XDIST_AUTO_NUM_WORKERS:-6}"
 
 step "Document map"

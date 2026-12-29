@@ -165,7 +165,7 @@ By `implementer`, on the branch `claude/trial-of-pytest-xdist`.
 
 ### What the two wheels hold, read before the install
 
-The two wheels were downloaded from PyPI at about 17:05 (US Eastern Time), each into an empty folder outside the repository. The SHA-256 of each file is the one that PyPI names. They were unpacked as zip files, and nothing in them was run. The addresses: https://pypi.org/project/pytest-xdist/3.9.0/ and https://pypi.org/project/execnet/2.1.2/ .
+The two wheels were downloaded from PyPI at about 17:08 (US Eastern Time), each into an empty folder outside the repository. The SHA-256 of each file is the one that PyPI names. They were unpacked as zip files, and nothing in them was run. The addresses: https://pypi.org/project/pytest-xdist/3.9.0/ and https://pypi.org/project/execnet/2.1.2/ .
 
 | Wheel | SHA-256 | What it holds | Terms |
 |---|---|---|---|
@@ -206,7 +206,7 @@ The two modes at 6 workers, two more runs of each in turns:
 | `worksteal` | 32.4 and 31.4 | 33.9 and 34.0 | 66.3 and 65.4 |
 | `load` | 32.7 and 33.1 | 30.4 and 31.0 | 63.1 and 64.0 |
 
-**Chosen: 6 workers, in the mode `load`.** 6 is the fastest for both steps together. 8 gives nothing more, and 4 costs about 17 seconds. The two modes differ by about 2 seconds, which is too little to claim. `load` is what the plugin does with `-n` alone, so it needs no option.
+**Chosen: 6 workers, in the mode `load`.** More than 6 gave no gain for both steps together: 63.9 seconds with 6 and 64.9 with 8, one run each, which is too close to call one the fastest. 4 costs about 17 seconds. The two modes differ by about 2 seconds, which is too little to claim. `load` is what the plugin does with `-n` alone, so it needs no option.
 
 ### What the variable does
 
@@ -239,21 +239,22 @@ The runs with workers before them, 2, 4, 6 and 8 workers and both modes, had the
 
 ### A failure still stops the script
 
-One test that must fail was put into a new file in `backend/tests/`, and `./scripts/check.sh` ran with 6 workers. It stopped at the step "Python: pytest (backend and scripts)" with status 1, after 34 seconds: 1 failed, 502 passed, 27 skipped. No later step ran. The file was deleted, and `git status` does not show it.
+One test that must fail was put into a new file in `backend/tests/`, and `./scripts/check.sh` ran with 6 workers. It stopped at the step "Python: pytest (backend and scripts)" with status 1, after 34 seconds: 1 failed, 502 passed, 27 skipped. No later step ran. The file was deleted, and `git status` does not show it. The log of that run holds the failed test and no later step, and not the status. So the main agent did it again on the same day: status 1 after 33 seconds, the step of the backend's tests was the last one, and the file was deleted.
 
-Seen there, and older than this trial: the line "check.sh: FAILED at step" was not printed. With the Bash 3.2 of macOS, the trap of the script does not run for a step in parentheses, and the two pytest steps in `backend/` are written that way. A script of six lines showed the same with no pytest. The script still stops. It was not changed.
+Seen there, and older than this trial: the line "check.sh: FAILED at step" was not printed. With the Bash 3.2 of macOS, the trap of the script does not run for a step in parentheses, and the two pytest steps in `backend/` are written that way. A script of six lines showed the same with no pytest: `implementer` saw it, and no log of it was kept. In the run that the main agent repeated, the line was not printed either. The script still stops. It was not changed.
 
 ### GitHub
 
 - `.github/workflows/checks.yml` is not changed, so its first job gets the default of 6 workers. The runner `ubuntu-latest` has 4 processors and 16 GB of memory for a public repository, which this one is (https://docs.github.com/en/actions/reference/runners/github-hosted-runners, read on 2026-12-29 through a tool that sums up).
 - Why 6 should fit there (INFERENCE): the tests wait more than they compute. With 6 workers the backend step used about 84 seconds of processor time in about 32 seconds, which is 2.6 processors, and the evaluation about 99 in about 30, which is 3.2. Both are below 4, though the processors of the runner may be slower.
-- **Not shown: a run on GitHub.** Nothing was pushed. The first pull request shows it. If a test fails there only for lack of time, the variable can be set to a smaller number for that job.
+- **The run on GitHub**, added by the main agent after the reads of the change: pull request #71 ran on GitHub at commit `0e2f070`, and both jobs passed. The job `checks` took 3 minutes 36 seconds, against 5 minutes 23 seconds in #70, and `storage-on-sql-server` 48 seconds, against 54: the main agent read the start and the end of each job on GitHub. By the logs of the two jobs, as `reviewer` and `reuse-checker` each read them: `./scripts/check.sh` took about 172 seconds, against about 284; the tests of the backend 36, against 106; those of the evaluation 65, against 127. The numbers of tests are the same in both pull requests: 499 passed and 30 skipped in the backend, 289 in the evaluation, 4 browser tests. This is one run. If a test ever fails there only for lack of time, the variable can be set to a smaller number for that job.
 - The times to compare with, from pull request #70: the job `checks` took 5 minutes 23 seconds, of which `./scripts/check.sh` took 284 seconds, with 106 seconds for the tests of the backend and 127 for those of the evaluation. The job `storage-on-sql-server` took 54 seconds; it starts pytest without `-n` and is not changed.
 
 ### What was not checked
 
 - A run with workers on a busy computer, where the time limits of the tests are nearest.
 - Ctrl-C during a run with workers.
-- The storage tests against a SQL Server with workers. They must not run that way.
+- The storage tests against a SQL Server with workers. They must not run that way. `reviewer` saw in the code that `./scripts/check.sh` would run them in 6 workers when the variables of the test database are set in the shell: `docs/status.md` warns of it now.
+- A value of the variable that is no number: by a run of `reviewer`, with `abc` the plugin warned, did not take it and started 10 workers, one for each processor. The tests still ran.
 - A cloud session, and a computer with fewer than 6 processors.
 - The code of the two packages line by line.
