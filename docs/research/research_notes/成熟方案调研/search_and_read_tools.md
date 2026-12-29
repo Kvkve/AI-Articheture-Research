@@ -363,7 +363,7 @@ time of a search with its excerpts: median 57.9 ms, longest 129.4 ms
 
 What this does not say:
 
-- The script puts the text into the index as it is. It does not turn the two characters `\n` into a line break, as the plan of task 6 does. Its excerpts have at most 48 words, and the plan has 64. So the numbers of the built search can differ a little.
+- The script puts the text into the index as it is. It does not turn the two characters `\n` into a line break, as the plan of task 6 does. Its excerpts have at most 48 words, and the plan has 64. It takes the words of a question with the pattern `\w+` and has no limit on their number; the plan splits at white space and keeps at most 32 pieces. So the numbers of the built search can differ a little. `reviewer` ran the quoting of the plan, with the line breaks, on 2026-12-29 and reported 19 of 35 again, with and without the limit of 32; the main agent did not repeat that run.
 - It is one run on one computer, and nothing was tuned.
 
 The end of the script tries eight texts as a query, as they are and with each word in double quotes. Those lines are not in the output that was kept. Five kinds of text fail as they are, as the plan of task 6 lists them: an open quote, ` - ` between two words, an open bracket, the word `AND` alone, and an empty text. The other three gave no error: `title: x`, `x*` and `NEAR x`. With each word in double quotes, only the empty text still failed. `implementer` ran the eight texts as they are once more on 2026-12-29, against a table in memory with one made-up row and the same SQLite, and saw the same five fail.
@@ -505,3 +505,116 @@ The sentence of `AGENTS.md` on the public domain stands in the rule for a part i
 ### The copyright of SQLite
 
 The main agent read https://www.sqlite.org/copyright.html in full on 2026-12-29, in a browser. It confirms [S2]: SQLite is in the public domain.
+
+---
+
+## Added on 2026-12-29 after the reads of the change: three components for a list of sources, and the full-text search of DuckDB
+
+The check of the change of pull request #70 for hand-made parts asked for two records that were missing in the notes: the comparison of the ready-made components for the list on the page, and the full-text search of DuckDB, which the plan of task 8 names. `researcher` wrote this part on the same day. The main agent changed the levels of its headings and nothing else. Where it says "the brief", it means the brief of this small research. One row of the table in section D above is too short by this part: the form of `assistant-ui` `Sources` for its runtime draws no heading and no count, and the form that takes a plain list does.
+
+Access date for every link: 2026-12-29 (US Eastern Time). Labels: READ (page opened), SNIPPET (search result only), INFERENCE (my reasoning).
+The page reader sums a page up through a small model. Quotes are close, not exact. "Date of page: none shown" holds for living pages unless a date is given.
+Evidence kind: docs, code and registry pages are vendor claims. Download and star counts are measured by the host. Issues are one person's report.
+
+### Part 1: three components
+
+| Point | AI Elements `Sources` (Vercel) | `assistant-ui` `Sources` | MUI X Chat |
+|---|---|---|---|
+| License | Apache-2.0, notice in the file [A1] READ | MIT, AgentbaseAI Inc. [B1] READ | MIT in npm metadata [C1] READ. License file not read: unverified |
+| Maintainer | Vercel [A1] | assistant-ui project, AgentbaseAI Inc. [B1] | MUI [C2] |
+| Latest release | CLI `ai-elements` 1.9.1, 2026-10-14 [A2]. Last commit seen 2026-12-16 [A3] | `@assistant-ui/react` 0.16.1, 2026-12-29 [B2] | 9.0.0-alpha.24 of both packages, in v9.20.0, 2026-12-18 [C3] |
+| npm, 2026-12-22 to 28 | 57,082 (the CLI only, not copies of the file) [A4] | 3,909,083 (whole library) [B3] | `x-chat-headless` 62,480 (whole package) [C4] |
+| GitHub stars | 2.6k [A5] | 13.8k; 8 open issues [B4] | 5.9k (all of MUI X) [C2] |
+| No address | An `<a>` with no `href` (INFERENCE from [A6]) | Runtime: badge, never a link [B5]. Props form: plain `div` [B6] | `ChatMessageSource`: `<a>` with no `href` [C5] |
+| Styling | Tailwind, shadcn [A6] | Tailwind, shadcn registry [B6, B7] | Emotion and `@mui/material` [C6, C7] |
+| Cost | Free | Free. A paid cloud is optional (older note) | Free for this MIT package (INFERENCE) |
+| State | Deprecated [A5] | Version 0.x [B2] | Alpha, "Preview" [C8] |
+
+All cells are READ unless marked.
+
+#### AI Elements
+
+- Code [A6] READ: it imports `Collapsible` and `cn` from a shadcn package, and icons from `lucide-react`. The heading is "Used {count} sources" and it folds. `Source` draws an icon and the title inside a link with `target="_blank"`.
+- The component page lists no requirements and shows no deprecation notice [A7] READ. The README does: "This project will be deprecated at the end of November 2026", replaced by AI Elements from shadcn/ui [A5] READ. That date has passed.
+- The older note is `docs/research/research_notes/第一版 PoC 技术调研/open_source_components.md`. It says: "AI Elements is moving to shadcn/ui. This project will be deprecated at the end of November 2026." It says to avoid it.
+- The successor page builds sources on a `Trace` component (`shadcn add trace`). Its examples always pass an address [A8] READ. So the replacement is a different component. I did not read its code.
+- Data that leaves: none found. The `add` command downloads files at install time (INFERENCE).
+- Problems: the deprecation. Two old bugs about this component are closed (August 2025) [A9] READ.
+
+#### assistant-ui
+
+- There are two forms.
+- Runtime form [B5, B7] READ: one badge per source part, with a file icon and the title. No title gives the icon only. It draws no heading and no count. It comes with `@assistant-ui/react ^0.16.1`, `lucide-react`, and a shadcn `Badge`. It needs the library's message parts, so a runtime.
+- Props form `elements-sources` [B6] READ: takes a `sources` array. Only `title` is required. No runtime and no provider [B8] SNIPPET. It draws a "Sources" button with a count, which folds. Each card without an address is a `div` with the title. It needs `lucide-react`, three more registry files, `cn`, and Tailwind classes.
+- The props form is the closest in behaviour (INFERENCE). It still needs Tailwind, which the page does not have.
+- The library brings `radix-ui`, `zustand`, `zod`, `assistant-cloud`, `assistant-stream` and others [B9] READ.
+- Data that leaves: none found for these two files. `assistant-cloud` is a dependency; it should send nothing unless set up (INFERENCE, not checked).
+- Problems: large renames and rewrites between 0.x versions (0.12 rewrote state handling) [B10] SNIPPET. I found no outside complaint about `Sources`.
+
+#### MUI X Chat
+
+- The parts are in two packages. `SourceDocumentPart` is in `@mui/x-chat-headless` [C9] READ. `ChatMessageSources` and `ChatMessageSource` are in `@mui/x-chat` [C10] READ. The brief and the plan should not place all of them in the headless package.
+- `SourceDocumentPart` [C11] READ: a card with an optional title and excerpt. It uses no React context, so no provider is visible in its code. It has no heading for a list. It takes a message part and the message as input.
+- `ChatMessageSources` [C6] READ: a `div`, a `p` label (default "Sources") and an `ol`. It does not fold. It reads the Material theme. The page does not say whether a provider is needed [C8]. No chat provider in the code; a default theme should serve without a theme provider (INFERENCE, not run).
+- `ChatMessageSources` accepts any children. So plain `li` items would give titles with no link (INFERENCE). `ChatMessageSource` requires `href` in its types [C5] READ.
+- `ChatMessageSource` also calls a hook from the headless package [C5].
+- `@mui/x-chat` peers: `@mui/material`, `@mui/system`, React 17 to 19; Emotion marked optional [C7] READ. The headless package brings `@base-ui/react`, `@mui/utils`, `@mui/x-internals` and others [C1] READ.
+- Data that leaves: none found. Cost: none found for this package; MUI X also sells Pro and Premium [C2].
+- Problems: alpha. The README calls it unstable and says the API will change [C12] READ.
+
+#### Result for the plan (INFERENCE)
+
+The plan's choice (none of the three) still holds. Each one needs a styling system that the page lacks, or is deprecated or alpha. `ChatMessageSources` could show plain titles, but it adds Material UI for one heading and one list.
+
+### Part 2: full-text search of DuckDB
+
+- License: DuckDB is MIT [D1] and `duckdb-fts` is MIT [D2], both Stichting DuckDB Foundation. READ.
+- Maintainer: the DuckDB organisation and foundation [D2, D3]. Extension repository: 45 stars, 10 open issues [D3] READ.
+- Latest release: DuckDB v2.0.1, 2026-11-20 [D4] READ. No separate release number seen for `fts`.
+- Use: 44.6k stars [D5]. PyPI `duckdb`: 137,977,506 downloads from 2026-11-29 to 12-28, with CI traffic [D6] READ. This says nothing about how many use `fts`.
+- Python: `pip install duckdb` (Python 3.11 or newer); `install_extension()` and `load_extension()` [D7] READ. So `fts` is installed and loaded, then the SQL runs through the connection (INFERENCE).
+- Index: `PRAGMA create_fts_index(table, id, columns...)`; `strip_accents` and `lower` are on [D8] READ.
+- Ranking: `match_bm25(id, query, fields := NULL, k := 1.2, b := 0.75, conjunctive := 0)` [D8]. Any word matches by default; `conjunctive := 1` asks for all words. A row with no match scores NULL; a higher score is better [D9] READ.
+- Stemmers: Snowball languages, `porter` (default), `english`, `none`. Stopwords: 571 English words by default. The default `ignore` pattern `'(\\.|[^a-z])+'` drops all but letters a to z [D8]. So numbers and ids would be lost unless it is changed (INFERENCE).
+- Changes to rows: the index is a snapshot by default. `incremental = 1` keeps it with triggers. It needs an id that is `NOT NULL` or `PRIMARY KEY`, and unique; a database file needs storage format v2.0.0 [D3, D8] READ. The docs page names inserts and deletes; the README says older incremental indexes did not follow `UPDATE`. Test an update before relying on it (INFERENCE). Version 1.5 has rebuild only [D10] READ.
+- Data that leaves: `fts` is downloaded from `extensions.duckdb.org` on `INSTALL` [D11]. Automatic install of known extensions is on by default and can be turned off [D12] READ. Install it when the image is built to avoid a download at run time (INFERENCE). Queries run locally (INFERENCE). No usage reporting found.
+- Cost: free.
+- Criticism and limits:
+  - The DuckDB blog called the extension experimental, on 2025-06-13. The author also saw 2 weak results in a top 10 [D13] READ, one person.
+  - Open: out of memory when indexing a 140 kB document with `layered_search` on (2026-11-25) [D14] READ, one person.
+  - Open: an index made with 1.3 failed on 1.4 (2025-10-20) [D15] READ, one person.
+  - Open: numbers matched text with apostrophes under `porter` (2025-03-19); a comment of 2026-08-08 says it no longer happens on `main` [D16] READ.
+  - Highlight and snippet are capped at 64 tokens [D3].
+  - The stable docs address is only a redirect to the 2.0 page.
+
+### What I could not find or verify
+
+1. The MUI X license file itself: the raw file addresses I tried gave 404, and the npm files hold no LICENSE. MIT rests on npm metadata and the README badge.
+2. Whether `ChatMessageSources` renders with no theme provider. Nothing was installed or run.
+3. Size of what each component adds to the page. Not measured.
+4. Downloads of the single components. The numbers count whole packages.
+5. The code of the new shadcn `Trace` form of AI Elements.
+6. A date for the `elements-sources` registry file; it shows none.
+7. Outside user criticism of `assistant-ui` and MUI X Chat. Their issue lists were not searched.
+8. Whether `pip install duckdb` already holds `fts`, and whether the first `create_fts_index` loads it by itself.
+9. Speed and ranking quality of DuckDB on this project's documents. Not measured.
+10. `pypistats.org` could not be reached; the download number is from pepy.tech.
+
+### Links
+
+- A1 https://raw.githubusercontent.com/vercel/ai-elements/main/LICENSE ; A2 https://registry.npmjs.org/ai-elements ; A3 https://api.github.com/repos/vercel/ai-elements/commits?per_page=1
+- A4 https://api.npmjs.org/downloads/point/last-week/ai-elements ; A5 https://github.com/vercel/ai-elements ; A6 https://raw.githubusercontent.com/vercel/ai-elements/main/packages/elements/src/sources.tsx
+- A7 https://elements.ai-sdk.dev/components/sources ; A8 https://ui.shadcn.com/docs/ai-elements/base/sources ; A9 https://github.com/vercel/ai-elements/issues?q=is%3Aissue+sources
+- B1 https://raw.githubusercontent.com/assistant-ui/assistant-ui/main/LICENSE ; B2 https://api.github.com/repos/assistant-ui/assistant-ui/releases/tags/%40assistant-ui%2Freact%400.16.1 ; B3 https://api.npmjs.org/downloads/point/last-week/@assistant-ui/react
+- B4 https://github.com/assistant-ui/assistant-ui ; B5 https://www.assistant-ui.com/docs/ui/sources.md ; B6 https://r.assistant-ui.com/elements-sources.json ; B7 https://r.assistant-ui.com/sources.json
+- B8 https://www.assistant-ui.com/docs/ui/sources ; B9 https://registry.npmjs.org/@assistant-ui/react/latest ; B10 https://assistant-ui.com/docs/migrations/v0-12
+- C1 https://registry.npmjs.org/@mui/x-chat-headless/9.0.0-alpha.24 ; C2 https://github.com/mui/mui-x ; C3 https://github.com/mui/mui-x/releases and https://api.github.com/repos/mui/mui-x/releases/latest
+- C4 https://api.npmjs.org/downloads/point/last-week/@mui/x-chat-headless ; C5 https://cdn.jsdelivr.net/npm/@mui/x-chat@9.0.0-alpha.24/ChatMessageSources/ChatMessageSource.mjs
+- C6 https://cdn.jsdelivr.net/npm/@mui/x-chat@9.0.0-alpha.24/ChatMessageSources/ChatMessageSources.mjs ; C7 https://registry.npmjs.org/@mui/x-chat/9.0.0-alpha.24
+- C8 https://mui.com/x/react-chat/display/message-parts/sources-and-citations/ ; C9 https://data.jsdelivr.com/v1/packages/npm/@mui/x-chat-headless@9.0.0-alpha.24?structure=flat ; C10 https://mui.com/x/api/chat/chat-message-sources/
+- C11 https://cdn.jsdelivr.net/npm/@mui/x-chat-headless@9.0.0-alpha.24/message/parts/SourceDocumentPart.mjs ; C12 https://cdn.jsdelivr.net/npm/@mui/x-chat@9.0.0-alpha.24/README.md
+- D1 https://raw.githubusercontent.com/duckdb/duckdb/main/LICENSE ; D2 https://raw.githubusercontent.com/duckdb/duckdb-fts/main/LICENSE ; D3 https://github.com/duckdb/duckdb-fts
+- D4 https://api.github.com/repos/duckdb/duckdb/releases/latest ; D5 https://github.com/duckdb/duckdb ; D6 https://pepy.tech/projects/duckdb ; D7 https://duckdb.org/docs/2.0/clients/python/overview.html
+- D8 https://duckdb.org/docs/2.0/core_extensions/full_text_search.html ; D9 https://duckdb.org/docs/2.0/guides/sql_features/full_text_search.html ; D10 https://duckdb.org/docs/1.5/core_extensions/full_text_search
+- D11 https://duckdb.org/docs/2.0/extensions/installing_extensions.html ; D12 https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/securing_extensions.html ; D13 https://duckdb.org/2025/06/13/text-analytics
+- D14 https://github.com/duckdb/duckdb-fts/issues/95 ; D15 https://github.com/duckdb/duckdb-fts/issues/19 ; D16 https://github.com/duckdb/duckdb-fts/issues/6

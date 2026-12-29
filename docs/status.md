@@ -73,7 +73,7 @@ The list of the results of this project that can be used again is `docs/research
 
 1. **The day of the runs**, step 5 of task 5, the runs on the real model. The owner has agreed to them, and everything is built. Only the day is left, and then the tables. The estimate is about 13 dollars expected, and about 6 in the low case.
 2. **The trial of `pytest-xdist`**, on a branch of its own: point 27 of "What waits for the owner". It comes before the tests of task 6, because the checks have little room left.
-3. **Step 1 of task 6**, the index and the search with no agent. The plan is in `docs/tasks.md`.
+3. **Step 1 of task 6**, the index and the search with no agent. The plan is in `docs/tasks.md`. The line for SQLite in `AGENTS.md` is settled with the owner before the pull request of this step is merged: point 26 of "What waits for the owner".
 
 Points 2 and 3 do not wait for the day of the runs.
 

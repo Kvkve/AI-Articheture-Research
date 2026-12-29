@@ -10,7 +10,7 @@ The second milestone gives the agent of the product its first knowledge source: 
 ## Options
 
 1. The file tools that the Copilot SDK brings: `view`, `grep` and `glob`, held to one folder by a handler that checks paths. Found in the SDK itself and tried in task 2 of the second milestone (`docs/research/research_notes/知识库第二轮调研/sdk_2_0_1_tool_trial.md`).
-2. A ready-made MCP server that searches and reads a folder of files, such as `markdown-vault-mcp` or `gnosis-mcp` (both MIT). Found in the research of 2026-12-21 (`docs/research/research_notes/成熟方案调研/knowledge_tools_and_search.md`, section 2) and tried in task 2.
+2. A ready-made MCP server that searches and reads a folder of files, such as `markdown-vault-mcp` or `gnosis-mcp` (both MIT). Found in the research of 2026-12-21 (`docs/research/research_notes/成熟方案调研/knowledge_tools_and_search.md`, section 2). The trial of task 2 ran `markdown-vault-mcp`, and the reference server for files next to it. `gnosis-mcp` was read and not taken.
 3. Two tools that the application defines with `define_tool` of the SDK, over a search library that the project does not write. Found in the same note, sections 3 and 8, and tried in task 2 with a tool that gave a short text.
 
 ## Decision
@@ -56,7 +56,7 @@ What needs a new decision: a tool, an argument or a field that is renamed or tak
 ## Reasons
 
 - It is the only one of the three ways that the project tried with the real model: 8 simple questions, one run each, in task 2. The tool was used each time it was needed, and not when it was not. That tool gave a short text by its name and did not search.
-- A search with a ranking is needed at this size. The first set has about 13 million tokens of text, by an estimate: 51 MB, at about 4 characters for a token. In the study on this dataset (arXiv 2607.26497), an agent that walked files used about 226,000 to 343,000 tokens for one question, and a keyword search about 5,800. `grep` has no ranking.
+- A search with a ranking is needed at this size. The first set has about 13 million tokens of text, by an estimate: 51 MB, at about 4 characters for a token. In the study on this dataset (arXiv 2607.26497), an agent that walked files used about 226,000 tokens for one question at 1,144 documents and about 343,000 at 21,614, and a keyword search about 5,800. At 1,144 documents the agent that walked files scored a little higher, 77.4 against 74.7; the keyword search led from about 10 million tokens of text on, and the first set is above that by the estimate. `grep` has no ranking.
 - A result carries the fields of a document, which the later tasks need: a status and a date in task 7. With a ready-made server, the form of a result is the server's.
 - No second process runs next to the product, so nothing can inherit the model key. `read_document` takes an id and no path, so it cannot be sent outside the documents.
 - The library behind the tools can change, in task 8, and the model sees the same two tools.
@@ -69,7 +69,7 @@ Read by `researcher` on 2026-12-29, through a tool that sums a page up: section 
 - `start_index`, and the next start in a result that was cut: the reference server `fetch` of the makers of the Model Context Protocol (MIT, and moving to Apache-2.0 by its repository, https://github.com/modelcontextprotocol/servers/tree/main/src/fetch). There the next start is a sentence in the text. Here it is a field, because the provider's guidance says not to put instructions into the result of a tool (https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks).
 - `source_type` is the name that the questions of the dataset use for the kind of source (`source_types`).
 - None of the eleven shapes that were read lets the model choose the number of results, and they do not agree on a number: 2, 4, 5 and 10 were seen. So it is a setting.
-- The content block `search_result` of the provider, which lets the model cite a result, is not used: the result of a tool in the SDK has no field for such blocks or for sources that can be cited. The SDK has an experimental setting `enable_citations`, which was not tried.
+- The content block `search_result` of the provider, which lets the model cite a result, is not used: the result that a tool of the application can send in SDK 2.0.16 has no field for such blocks or for sources that can be cited. The SDK has an experimental setting `enable_citations`, which was not tried.
 - An id that no document has gives a normal result with the field `error`. The provider's documentation advises to mark such a result as failed. When the function of a tool fails here, the agent module gives the model only a fixed text that does not say what to do, so a normal result is used.
 
 ## Costs and safeguards
