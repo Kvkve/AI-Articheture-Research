@@ -194,7 +194,9 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
   with `No verdict for`, and **the exit code is 1** (`echo $?` right after the command shows
   it). With this question, which has one fact, a missing verdict is always all of them, so it
   never gives only the line `WARNING: verdicts for`. A question with two facts or more can
-  lose the verdict on one of them, and then gets only that line and the exit code 0. After an error Inspect also prints
+  lose the verdict on one of them. When another of its facts got a "no", it then gets only that
+  line and the exit code 0. When all its other facts got a "yes", completeness has no verdict
+  either, and the command ends with 1. After an error Inspect also prints
   `WARNING: 1 of 1 executed samples (100%) had errors and were not scored.`
 
 #### Run 2: the small scoring
