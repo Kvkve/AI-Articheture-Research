@@ -9,13 +9,22 @@ import signal
 import subprocess
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
 
 import pytest
+from inspect_ai.log import (
+    EvalConfig,
+    EvalDataset,
+    EvalLog,
+    EvalResults,
+    EvalSpec,
+    write_eval_log,
+)
 from test_scorers import ALIGNED, NO_VERDICT, PlannedJudge, question, score_all
 
-from runner import search_for_keys
+from runner import run_in_order, search_for_keys
 from runner.config import EvaluationSettings
 from runner.run_in_order import main
 from runner.scorers import completeness, correctness, not_attempted
@@ -48,6 +57,13 @@ LOGS = {
     11: REPEATED_LOG,
 }
 
+# The task and the number of questions, by VALUES.
+WHAT_A_LOG_HOLDS = {
+    1: ("answer_questions", 1),
+    3: ("answer_questions", 5),
+    5: ("controls", 207),
+}
+
 
 @dataclass
 class Planned:
@@ -56,7 +72,8 @@ class Planned:
     exit_code: int = 0
     lines: list[str] = field(default_factory=lambda: ["A line of the process."])
     logs: list[str] | None = None
-    ctrl_c: bool = False
+    # The signal that comes while the process runs.
+    stop_signal: signal.Signals | None = None
 
 
 class PlannedProcess:
@@ -64,14 +81,18 @@ class PlannedProcess:
     def __init__(self, planned: Planned, ended: list[bool]) -> None:
         self._planned = planned
         self._ended = ended
+        self.signals: list[int] = []
         self.stdout = self._print()
 
     def _print(self) -> Iterator[str]:
         for number, line in enumerate(self._planned.lines):
-            if number == 0 and self._planned.ctrl_c:
-                # The terminal sends the signal to this command too.
-                signal.raise_signal(signal.SIGINT)
+            if number == 0 and self._planned.stop_signal is not None:
+                # To this command. The terminal sends Ctrl-C to both.
+                signal.raise_signal(self._planned.stop_signal)
             yield f"{line}\n"
+
+    def send_signal(self, number: int) -> None:
+        self.signals.append(number)
 
     def wait(self) -> int:
         self._ended.append(True)
@@ -94,6 +115,7 @@ class Processes:
         self.lines: list[list[str]] = []
         self.options: list[dict[str, Any]] = []
         self.ended: list[bool] = []
+        self.made: list[PlannedProcess] = []
         self.paid: dict[int, Planned] = {}
         self.searches: list[Planned] = []
         self.others: dict[str, Planned] = {}
@@ -112,7 +134,8 @@ class Processes:
             self._write_logs(planned)
         else:
             planned = self.others.get(command, Planned())
-        return PlannedProcess(planned, self.ended)
+        self.made.append(PlannedProcess(planned, self.ended))
+        return self.made[-1]
 
     def _write_logs(self, planned: Planned) -> None:
         names = planned.logs
@@ -202,7 +225,28 @@ def write_small_log(tmp_path: Path, second_reply: str | None = ALIGNED) -> Path:
         ],
         question("a", answer_facts=["Maple is a tree."]),
     )
+    # As a run names its task. The arguments that name a log are checked for it.
+    log.eval.task = "answer_questions"
+    write_eval_log(log)
     return Path(log.location)
+
+
+def write_header(file: Path, task: str, samples: int, repeats: int = 1) -> None:
+    # A log with no questions in it, only with what it says about them.
+    log = EvalLog(
+        status="success",
+        eval=EvalSpec(
+            created=datetime.now(UTC).isoformat(),
+            task=task,
+            dataset=EvalDataset(),
+            model="none",
+            config=EvalConfig(epochs=repeats),
+        ),
+        results=EvalResults(
+            total_samples=samples * repeats, completed_samples=samples * repeats
+        ),
+    )
+    write_eval_log(log, str(file))
 
 
 @pytest.fixture
@@ -270,7 +314,7 @@ def logs_before(first_start: int, logs: Path) -> list[str]:
     for number in (1, 3, 5):
         if number < first_start:
             log = logs / LOGS[number]
-            log.touch()
+            write_header(log, *WHAT_A_LOG_HOLDS[number])
             arguments += [f"--log-of-start-{number}", str(log)]
     return arguments
 
@@ -318,6 +362,10 @@ def test_each_process_gets_the_environment_of_the_shell_and_no_key_in_its_line(
         assert "env" not in options
         assert options["stdout"] == subprocess.PIPE
         assert options["stderr"] == subprocess.STDOUT
+        # Nobody is there to answer a question.
+        assert options["stdin"] == subprocess.DEVNULL
+        # One strange character must not end a paid run.
+        assert (options["encoding"], options["errors"]) == ("utf-8", "replace")
     everything = [printed.out, printed.err, *map(str, processes.lines)]
     everything += [f.read_text(encoding="utf-8") for f in runs.rglob("*.txt")]
     for key in keys.values():
@@ -612,8 +660,11 @@ def test_a_later_start_asks_for_each_log_that_it_needs(
         (["--number", "0"], "at least 1"),
         (["--scorings", "0"], "at least 1"),
         # Without --from-start, the finished starts would be paid a second time.
-        (["--log-of-start-3", __file__], "--from-start"),
+        (["--log-of-start-3", __file__], "would run again"),
         (["--from-start", "2", "--log-of-start-1", "no_file.eval"], "there is no file"),
+        (["--from-start", "11", "--a-new-day"], "do not go together"),
+        # One judge would be paid two times.
+        (["--second-judge", FIRST_JUDGE], "is the first judge too"),
     ],
 )
 def test_wrong_arguments_start_nothing(
@@ -632,7 +683,8 @@ def test_wrong_arguments_start_nothing(
 
 
 @pytest.mark.parametrize(
-    "name", ["--first-question", "--number", "--second-judge", "--scorings"]
+    "name",
+    ["--first-question", "--number", "--second-judge", "--scorings", "--repeats"],
 )
 def test_the_values_of_the_day_have_no_default(
     name: str, processes: Processes, main_agent: MainAgent
@@ -651,7 +703,7 @@ def test_ctrl_c_waits_for_the_process_then_searches_once(
 ) -> None:
     # The process can also have come to its end just before the signal.
     last_words = ["The run was stopped.", "The log is written."]
-    processes.paid[3] = Planned(exit_code, last_words, ctrl_c=True)
+    processes.paid[3] = Planned(exit_code, last_words, stop_signal=signal.SIGINT)
     before = signal.getsignal(signal.SIGINT)
 
     assert main(VALUES, processes, main_agent) == 130
@@ -667,7 +719,7 @@ def test_ctrl_c_waits_for_the_process_then_searches_once(
 def test_ctrl_c_in_a_search_starts_one_new_search(
     processes: Processes, main_agent: MainAgent
 ) -> None:
-    processes.searches = [Planned(-2, ["Broken off."], ctrl_c=True)]
+    processes.searches = [Planned(-2, ["Broken off."], stop_signal=signal.SIGINT)]
 
     assert main(VALUES, processes, main_agent) == 130
 
@@ -695,7 +747,7 @@ def test_ctrl_c_in_a_wait_ends_it(processes: Processes, main_agent: MainAgent) -
 def test_the_search_after_ctrl_c_runs_once_also_when_it_finds_a_key(
     processes: Processes, main_agent: MainAgent, runs: Path
 ) -> None:
-    processes.paid[1] = Planned(130, ["Stopped."], ctrl_c=True)
+    processes.paid[1] = Planned(130, ["Stopped."], stop_signal=signal.SIGINT)
     processes.searches = [Planned(2, [FOUND])]
 
     assert main(VALUES, processes, main_agent) == 130
@@ -781,3 +833,218 @@ def test_the_folder_of_the_command_stays_inside_the_folder_of_the_runs(
         monkeypatch.setenv("EVALUATION_RUN_IN_ORDER_FOLDER", name)
         with pytest.raises(ValueError, match="run_in_order_folder"):
             EvaluationSettings()
+
+
+def test_a_second_day_starts_nothing_unless_it_is_asked_for(
+    processes: Processes,
+    main_agent: MainAgent,
+    keys: dict[str, str],
+    runs: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # A try that a missing key stopped does not count as a day.
+    monkeypatch.delenv(JUDGE_VARIABLE)
+    assert main(VALUES, processes, main_agent) == 1
+    monkeypatch.setenv(JUDGE_VARIABLE, keys[JUDGE_VARIABLE])
+    processes.paid[1] = Planned(exit_code=1)
+    assert main(VALUES, processes, main_agent) == 1
+    started = len(processes.lines)
+    assert started == 2
+    capsys.readouterr()
+
+    # The same line, pasted a second time.
+    assert main(VALUES, processes, main_agent) == 1
+
+    assert len(processes.lines) == started
+    assert len(list(runs.rglob("output.txt"))) == 1
+    printed = capsys.readouterr().err
+    assert "Nothing was started" in printed
+    assert "--from-start" in printed
+    assert "--a-new-day" in printed
+
+    # It gets as far as the first process again.
+    processes.paid[2] = Planned(exit_code=1)
+    assert main([*VALUES, "--a-new-day"], processes, main_agent) == 1
+    assert processes.started()[started][0] == "run_questions"
+    assert len(list(runs.rglob("output.txt"))) == 2
+
+
+def test_a_later_start_goes_on_after_an_earlier_day(
+    keys: dict[str, str],
+    small_log: Path,
+    main_agent: MainAgent,
+    logs: Path,
+    runs: Path,
+) -> None:
+    (runs / "run_in_order" / "an-earlier-day").mkdir(parents=True)
+    processes = Processes(logs, small_log, first_start=11)
+
+    assert main([*VALUES, "--from-start", "11"], processes, main_agent) == 0
+
+    assert processes.started() == lines_from(11, logs)
+
+
+@pytest.mark.parametrize(
+    ("number", "task", "samples", "repeats"),
+    [
+        (1, "answer_questions", 5, 1),
+        (1, "controls", 1, 1),
+        (3, "answer_questions", 1, 1),
+        # The log of the last start. Each scoring would cost four times as much.
+        (3, "answer_questions", 5, 4),
+        # As many samples as start 3 has, but of one question.
+        (3, "answer_questions", 1, 5),
+        (3, "controls", 5, 1),
+        (5, "answer_questions", 5, 1),
+    ],
+)
+def test_a_log_of_another_start_is_refused(
+    number: int,
+    task: str,
+    samples: int,
+    repeats: int,
+    processes: Processes,
+    main_agent: MainAgent,
+    logs: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    arguments = logs_before(6, logs)
+    write_header(logs / LOGS[number], task, samples, repeats)
+
+    with pytest.raises(SystemExit) as stopped:
+        main([*VALUES, "--from-start", "6", *arguments], processes, main_agent)
+
+    assert stopped.value.code == 2
+    message = capsys.readouterr().err.splitlines()[-1]
+    assert f"--log-of-start-{number} must be the log of" in message
+    assert processes.lines == []
+
+
+def test_a_file_that_is_no_log_is_refused(
+    processes: Processes, main_agent: MainAgent, capsys: pytest.CaptureFixture[str]
+) -> None:
+    named = ["--from-start", "4", "--log-of-start-3", __file__]
+
+    with pytest.raises(SystemExit) as stopped:
+        main([*VALUES, *named], processes, main_agent)
+
+    assert stopped.value.code == 2
+    assert "--log-of-start-3: Inspect cannot read" in capsys.readouterr().err
+    assert processes.lines == []
+
+
+def test_a_small_log_that_cannot_be_read_stops_the_day(
+    keys: dict[str, str],
+    tmp_path: Path,
+    logs: Path,
+    main_agent: MainAgent,
+    runs: Path,
+) -> None:
+    broken = tmp_path / "broken.eval"
+    broken.write_text("This is no log.")
+    processes = Processes(logs, broken)
+
+    assert main(VALUES, processes, main_agent) == 1
+
+    assert len(processes.started_paid()) == 2
+    assert "STOPPED: Inspect cannot read this file as a log" in output_of(runs)
+
+
+def test_ctrl_c_just_before_a_paid_start_starts_only_the_search(
+    processes: Processes, main_agent: MainAgent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    list_logs = run_in_order.list_logs
+    calls = []
+
+    def list_logs_and_press_ctrl_c(folder: Path) -> set[Path]:
+        # Before and after start 1, and then before start 2.
+        calls.append(folder)
+        if len(calls) == 3:
+            signal.raise_signal(signal.SIGINT)
+        return list_logs(folder)
+
+    monkeypatch.setattr(run_in_order, "list_logs", list_logs_and_press_ctrl_c)
+
+    assert main(VALUES, processes, main_agent) == 130
+
+    assert [line[0] for line in processes.started()] == [
+        "run_questions",
+        SEARCH,
+        SEARCH,
+    ]
+
+
+@pytest.mark.parametrize("command", ["show_tables", "show_run"])
+def test_ctrl_c_in_a_table_ends_with_a_search(
+    command: str, processes: Processes, main_agent: MainAgent
+) -> None:
+    processes.others[command] = Planned(1, ["Broken."], stop_signal=signal.SIGINT)
+
+    assert main(VALUES, processes, main_agent) == 130
+
+    assert [line[0] for line in processes.started()[-2:]] == [command, SEARCH]
+
+
+def test_a_signal_to_the_command_alone_is_passed_on(
+    processes: Processes, main_agent: MainAgent, runs: Path
+) -> None:
+    # "kill" reaches only this command, and not the process that runs.
+    processes.paid[3] = Planned(130, ["Written."], stop_signal=signal.SIGTERM)
+    before = signal.getsignal(signal.SIGTERM)
+
+    assert main(VALUES, processes, main_agent) == 130
+
+    assert [line[0] for line in processes.started()[-2:]] == ["run_questions", SEARCH]
+    assert processes.made[-2].signals == [signal.SIGINT]
+    assert "Written." in output_of(runs)
+    assert "STOPPED: The command was told to end." in output_of(runs)
+    assert signal.getsignal(signal.SIGTERM) == before
+
+
+def test_ctrl_c_is_not_passed_on(processes: Processes, main_agent: MainAgent) -> None:
+    # The terminal has sent it to the process already. A second one would break off
+    # the writing of the log.
+    processes.paid[3] = Planned(130, ["Written."], stop_signal=signal.SIGINT)
+
+    assert main(VALUES, processes, main_agent) == 130
+
+    assert processes.made[-2].signals == []
+
+
+@pytest.mark.parametrize(
+    ("searches", "stop_signal"),
+    [
+        ([Planned(1, [FOUND])], None),
+        ([Planned(2, ["Not read"]), Planned(1, [FOUND])], None),
+        ([Planned(1, [FOUND])], signal.SIGINT),
+    ],
+)
+def test_a_found_key_has_last_words_of_its_own(
+    searches: list[Planned],
+    stop_signal: signal.Signals | None,
+    processes: Processes,
+    main_agent: MainAgent,
+    runs: Path,
+) -> None:
+    processes.paid[1] = Planned(stop_signal=stop_signal)
+    processes.searches = searches
+
+    assert main(VALUES, processes, main_agent) == (130 if stop_signal else 1)
+
+    end = output_of(runs).split("STOPPED:")[-1]
+    assert "A key was found" in end
+    assert "the line FOUND" in end
+    assert "Leave this shell open" not in end
+
+
+def test_a_stop_with_no_found_key_keeps_the_shell(
+    processes: Processes, main_agent: MainAgent, runs: Path
+) -> None:
+    processes.paid[1] = Planned(exit_code=1)
+
+    assert main(VALUES, processes, main_agent) == 1
+
+    end = output_of(runs).split("STOPPED:")[-1]
+    assert "Leave this shell open" in end
+    assert "A key was found" not in end

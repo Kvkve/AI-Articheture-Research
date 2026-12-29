@@ -10,7 +10,8 @@ in <> are values that a person chooses:
 It only starts the other commands of this folder, one at a time. With real keys and the
 real addresses they cost money. It stops at the first one that goes wrong. Two times it
 waits for a file, so that the figures can be read before more is spent. To go on after a
-stop, name the start with --from-start, and the logs of the starts before it.
+stop, name the start with --from-start, and the logs of the starts before it. A second
+whole day needs --a-new-day, so that a line that is pasted twice is not paid twice.
 """
 
 import argparse
@@ -25,11 +26,16 @@ from types import FrameType
 from typing import TextIO
 
 import pandas as pd
-from inspect_ai.log import list_eval_logs
+from inspect_ai.log import EvalLog, list_eval_logs
 
 from app.config import Settings, get_settings
 from runner.config import EvaluationSettings
-from runner.run_questions import STOPPED_EXIT_CODE, name_run_folder
+from runner.run_controls import CONTROLS_TASK
+from runner.run_questions import (
+    STOPPED_EXIT_CODE,
+    answer_questions,
+    name_run_folder,
+)
 from runner.score_again import WrongLogError, read_log
 from runner.verdicts import count_missing, list_scorings, list_verdicts, read_samples
 
@@ -52,6 +58,12 @@ WHAT_TO_DO_AFTER_A_STOP = (
     "Tell the main agent. Leave this shell open: a line that goes on needs its keys."
 )
 
+WHAT_TO_DO_AFTER_A_FIND = (
+    "A key was found in a file. Nothing more starts. Tell the main agent: the line "
+    "FOUND in the file of the output names the file and which key, and never the key. "
+    "The main agent says what happens with the keys."
+)
+
 WHAT_TO_DO_AT_THE_END = f"""
 == All is done
 The search after the last start was the last search. Now:
@@ -66,7 +78,7 @@ class DayStoppedError(Exception):
 
 
 class StoppedByPersonError(Exception):
-    """A person pressed Ctrl-C."""
+    """A person pressed Ctrl-C, or the command got the signal to end."""
 
 
 @dataclass(frozen=True)
@@ -143,12 +155,20 @@ class Day:
         self._sleep = sleep
         self._starts = list_paid_starts(values)
         self._logs: dict[int, Path] = dict(values.logs)
-        self._ctrl_c = False
+        self._process: subprocess.Popen[str] | None = None
+        self._why_stopped = ""
+        self._found_a_key = False
 
-    def remember_ctrl_c(self, signal_number: int, frame: FrameType | None) -> None:
-        # The terminal sends the signal to the process that runs too. It must end by
-        # itself, so that Inspect can write its log. So this only takes a note.
-        self._ctrl_c = True
+    def remember_the_stop(self, signal_number: int, frame: FrameType | None) -> None:
+        # The process that runs must end by itself, so that Inspect can write its log.
+        # So this only takes a note. The terminal sends Ctrl-C to that process too.
+        if signal_number == signal.SIGINT:
+            self._why_stopped = "Ctrl-C was pressed."
+            return
+        # "kill" reaches only this command. Inspect ends well after an interrupt.
+        self._why_stopped = "The command was told to end."
+        if self._process is not None:
+            self._process.send_signal(signal.SIGINT)
 
     def go(self) -> int:
         self._say(f"Everything from here on is also in the file {self._output.name}")
@@ -165,10 +185,10 @@ class Day:
                     self._run("show_tables", str(self._logs[number]))
                     self._wait_for_the_main_agent(number)
         except DayStoppedError as error:
-            self._say(f"\nSTOPPED: {error}\n{WHAT_TO_DO_AFTER_A_STOP}")
+            self._say_why_it_stopped(str(error))
             return 1
         except StoppedByPersonError:
-            self._search_after_ctrl_c()
+            self._search_after_a_signal()
             return STOPPED_EXIT_CODE
         self._say(WHAT_TO_DO_AT_THE_END)
         return 0
@@ -179,14 +199,25 @@ class Day:
         print(text, flush=True)
         print(text, file=self._output, flush=True)
 
-    def _stop_after_ctrl_c(self) -> None:
-        if self._ctrl_c:
+    def _say_why_it_stopped(self, reason: str) -> None:
+        advice = (
+            WHAT_TO_DO_AFTER_A_FIND if self._found_a_key else WHAT_TO_DO_AFTER_A_STOP
+        )
+        self._say(f"\nSTOPPED: {reason}\n{advice}")
+
+    def _stop_if_asked(self) -> None:
+        if self._why_stopped:
             raise StoppedByPersonError
 
-    def _follow(self, command: str, *arguments: str) -> tuple[int, list[str]]:
+    def _follow(
+        self, command: str, *arguments: str, after_a_signal: bool = False
+    ) -> tuple[int, list[str]]:
         """Gives back the exit code of the command, and the lines that it printed."""
         self._say(f"\n== runner.{' '.join([command, *arguments])}")
         lines = []
+        # A signal in the moment between this look and the start is seen only later.
+        if not after_a_signal:
+            self._stop_if_asked()
         with self._start_process(
             [sys.executable, "-m", f"runner.{command}", *arguments],
             # Nobody is there to answer a question.
@@ -197,22 +228,21 @@ class Day:
             # A paid run must not end because one character cannot be read.
             errors="replace",
         ) as process:
+            self._process = process
             for line in process.stdout or []:
                 lines.append(line.rstrip("\n"))
                 self._say(lines[-1])
             return process.wait(), lines
 
     def _run(self, command: str, *arguments: str) -> None:
-        self._stop_after_ctrl_c()
         exit_code, _ = self._follow(command, *arguments)
-        self._stop_after_ctrl_c()
+        self._stop_if_asked()
         if exit_code != 0:
             raise DayStoppedError(
                 f"runner.{command} ended with the exit code {exit_code}."
             )
 
     def _run_paid_start(self, number: int) -> None:
-        self._stop_after_ctrl_c()
         start = self._starts[number - 1]
         name = f"Start {number} of {len(self._starts)}"
         self._say(f"\n==== {name}")
@@ -223,7 +253,7 @@ class Day:
         exit_code, _ = self._follow(start.command, *arguments)
         how_it_ended = f"{name} ended with the exit code {exit_code}."
         self._say(how_it_ended)
-        self._stop_after_ctrl_c()
+        self._stop_if_asked()
 
         # Also after a start that failed: it has written files too.
         problem = self._search()
@@ -241,26 +271,31 @@ class Day:
             [self._logs[number]] = new_logs
             self._say(f"The log of start {number}: {self._logs[number]}")
 
+    def _search_once(self, after_a_signal: bool = False) -> int:
+        exit_code, lines = self._follow(SEARCH, after_a_signal=after_a_signal)
+        if any(line.startswith("FOUND") for line in lines):
+            self._found_a_key = True
+        return exit_code
+
     def _search(self) -> str:
         """Gives back why the day must stop, or an empty text."""
-        exit_code, lines = self._follow(SEARCH)
-        self._stop_after_ctrl_c()
-        found = any(line.startswith("FOUND") for line in lines)
-        if exit_code == NOT_ALL_WAS_READ and not found:
+        exit_code = self._search_once()
+        self._stop_if_asked()
+        if exit_code == NOT_ALL_WAS_READ and not self._found_a_key:
             # Another session can have packed or removed a trace just then.
             self._say("Not everything was read. The search starts one more time.")
-            exit_code, _ = self._follow(SEARCH)
-            self._stop_after_ctrl_c()
+            exit_code = self._search_once()
+            self._stop_if_asked()
         if exit_code == 0:
             return ""
         return f"The search for the keys ended with the exit code {exit_code}."
 
-    def _search_after_ctrl_c(self) -> None:
-        self._say("\nCtrl-C was pressed. Nothing more starts but one last search.")
-        exit_code, _ = self._follow(SEARCH)
-        self._say(
-            f"\nSTOPPED: Ctrl-C was pressed. The search for the keys ended with the "
-            f"exit code {exit_code}.\n{WHAT_TO_DO_AFTER_A_STOP}"
+    def _search_after_a_signal(self) -> None:
+        self._say(f"\n{self._why_stopped} Nothing more starts but one last search.")
+        exit_code = self._search_once(after_a_signal=True)
+        self._say_why_it_stopped(
+            f"{self._why_stopped} The search for the keys ended with the exit code "
+            f"{exit_code}."
         )
 
     def _look_at_the_small_log(self) -> None:
@@ -297,7 +332,7 @@ class Day:
             "it does not let it go on."
         )
         while True:
-            self._stop_after_ctrl_c()
+            self._stop_if_asked()
             if stop.exists():
                 reason = stop.read_text(encoding="utf-8", errors="replace").strip()
                 raise DayStoppedError(f"The main agent said stop. {reason}".rstrip())
@@ -315,6 +350,45 @@ def at_least_one(text: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
     return number
+
+
+def is_a_run_of(log: EvalLog, questions: int) -> bool:
+    # Inspect counts each run of a question as a sample, so a log of repeated runs is
+    # told by its number of runs too.
+    return (
+        log.eval.task == answer_questions.__name__
+        and log.eval.config.epochs == 1
+        and log.results is not None
+        and log.results.total_samples == questions
+    )
+
+
+def check_what_a_log_holds(
+    parser: argparse.ArgumentParser,
+    argument: str,
+    number: int,
+    log_file: Path,
+    questions: int,
+) -> None:
+    # The log of the last start in the place of that of start 3 would make each
+    # further scoring cost as many times more as there are repeats.
+    if not log_file.is_file():
+        parser.error(f"there is no file {log_file}")
+    try:
+        log = read_log(log_file)
+    except WrongLogError as error:
+        parser.error(f"{argument}: {error}")
+    if number == CONTROLS:
+        fits = log.eval.task == CONTROLS_TASK
+        expected = "the controls"
+    else:
+        expected_questions = 1 if number == SMALL_RUN else questions
+        fits = is_a_run_of(log, expected_questions)
+        expected = f"a run of {expected_questions} question(s), one time each"
+    if not fits:
+        parser.error(
+            f"{argument} must be the log of start {number}, {expected}: {log_file}"
+        )
 
 
 def check_the_logs(
@@ -337,11 +411,11 @@ def check_the_logs(
             )
         if log is None and number < first and number in needed:
             parser.error(f"--from-start {first} needs {argument}")
-        if log is not None and not log.is_file():
-            parser.error(f"there is no file {log}")
+        if log is not None:
+            check_what_a_log_holds(parser, argument, number, log, values.number)
 
 
-def read_arguments(arguments: list[str]) -> argparse.Namespace:
+def read_arguments(arguments: list[str], first_judge: str) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="runner.run_in_order",
         description="Start the paid runs of one day in their order.",
@@ -378,6 +452,11 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
         default=1,
         help="begin at the start with this number, after a stop",
     )
+    parser.add_argument(
+        "--a-new-day",
+        action="store_true",
+        help="begin a whole new day, which is paid again, after an earlier one",
+    )
     for number in STARTS_WITH_A_NEEDED_LOG:
         parser.add_argument(
             f"--log-of-start-{number}",
@@ -390,8 +469,18 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
     starts = list_paid_starts(values)
     if values.from_start > len(starts):
         parser.error(f"--from-start is too high: there are {len(starts)} starts")
+    if values.a_new_day and values.from_start > 1:
+        parser.error("--a-new-day and a later --from-start do not go together")
+    if values.second_judge == first_judge:
+        # It would be paid two times, and the look at the small log could not tell
+        # that one of two judges is missing.
+        parser.error(f"--second-judge {first_judge} is the first judge too")
     check_the_logs(parser, starts, values)
     return values
+
+
+def has_an_earlier_day(days: Path) -> bool:
+    return days.is_dir() and any(folder.is_dir() for folder in days.iterdir())
 
 
 def main(
@@ -399,8 +488,8 @@ def main(
     start_process: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    values = read_arguments(arguments)
     settings = EvaluationSettings()
+    values = read_arguments(arguments, settings.judge_model_name)
     missing = name_missing_keys(get_settings(), settings)
     if missing:
         # The search would ask for the key at a prompt, with nobody there.
@@ -410,16 +499,32 @@ def main(
         )
         return 1
     # Inside the folder of the runs, so that the search for the keys reads it.
-    folder = name_run_folder(settings.runs_directory / settings.run_in_order_folder)
+    days = settings.runs_directory / settings.run_in_order_folder
+    if values.from_start == 1 and not values.a_new_day and has_an_earlier_day(days):
+        # A line that is pasted twice would pay a second day after the first.
+        print(
+            f"An earlier day is in {days}. Nothing was started, because a whole day "
+            "would be paid again.\n"
+            "To go on after a stop: --from-start, with the logs of the starts before "
+            "it.\n"
+            "To pay a whole new day: --a-new-day.",
+            file=sys.stderr,
+        )
+        return 1
+    folder = name_run_folder(days)
     folder.mkdir(parents=True)
     output_file = folder / "output.txt"
     with output_file.open("w", encoding="utf-8") as output:
         day = Day(values, settings, folder, output, start_process, sleep)
-        handler_before = signal.signal(signal.SIGINT, day.remember_ctrl_c)
+        handlers_before = {
+            number: signal.signal(number, day.remember_the_stop)
+            for number in (signal.SIGINT, signal.SIGTERM)
+        }
         try:
             return day.go()
         finally:
-            signal.signal(signal.SIGINT, handler_before)
+            for number, handler in handlers_before.items():
+                signal.signal(number, handler)
 
 
 if __name__ == "__main__":
