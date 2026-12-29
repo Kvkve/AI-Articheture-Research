@@ -62,7 +62,7 @@ The owner approved its plan on 2026-12-21 (pull request #30). The plan and all r
 
 The two faults of the commands are mended with #67. The list of the results of this project that can be used again is `docs/research/reports/可复用成果清单.md`, in Chinese, since #68: the owner chose it on 2026-12-28, point 12 of "What waits for the owner". **The building session brings that list up to date at the end of each session**, with the date and the commit at its top, in the same change as this file. When the two do not agree, this file holds. What comes next, in this order:
 
-1. **A script that starts all runs of step 5 with one command.** The owner chose it on 2026-12-28: point 12 of "What waits for the owner" has what it must do. It gets a plan, a check of the plan, a review and a pull request of its own, and it is tried with made-up keys. It changes no request, no text that leaves the machine and not the estimate.
+1. **A script that starts all runs of step 5 with one command.** The owner chose it on 2026-12-28: point 12 of "What waits for the owner" has what it must do. Its plan is written, and `reuse-checker` checked it for hand-made parts on 2026-12-29: it passes, with corrections to make before the build. The plan is not in the repository yet: it goes into `docs/tasks.md` with the pull request of the script. The script still gets its build, a review and a pull request of its own, and it is tried with made-up keys. It changes no request, no text that leaves the machine and not the estimate.
 2. **The day of the runs**, step 5 of task 5, the runs on the real model. The owner has agreed to them. Point 12 has the answers and what the owner does on that day. The estimate is about 13 dollars expected, and about 6 in the low case.
 
 For the day of the runs:
