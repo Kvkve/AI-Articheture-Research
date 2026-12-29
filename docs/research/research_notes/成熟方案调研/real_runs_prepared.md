@@ -10,12 +10,17 @@ answer and for each control. The numbers of requests, part 3 and part 4 are brou
 date for it. The first yes named about
 9 dollars and two judge prompts. With this score it is about 13 dollars, and three. **The owner
 was asked again with the new numbers on the same day, and agreed.** The dry runs of part 2 were made before
-this score. They were not tried again, but for the three of section 2.7.
+this score. Those tried again with it are in sections 2.4, 2.7 and 2.9.
 
 **Changed once more in the evening of that day, with pull request #67.** `run_questions` and
 `score_again` no longer end with 0 when nothing was scored or when a judge gives no usable
 verdict. Sections 1.3 to 1.6, 2.4 and 2.6 say what holds now, and section 2.8 is new. No
 request, no text that leaves the machine and no number of the estimate changed.
+
+**Changed on 2026-12-29, with pull request #69.** The day now starts with one command:
+section 1.8. It starts the commands of section 1.3. Those commands, their arguments, what leaves
+the machine and the estimate did not change. The order by hand in section 1.5 stays, as the way to
+go on when the one command cannot be used.
 
 The four parts: the commands as the owner will type them; the dry runs against stand-ins; what
 leaves the machine; and the estimate of the cost. The ways to search for the keys are compared
@@ -25,7 +30,8 @@ in `model_key_in_run_files.md`, in this folder. "The plan" is the plan of task 5
 ## The result in short
 
 - Each command ran at full size against the stand-ins, by the same start, before the score "not
-  attempted" was added. With it, only the small runs were tried (section 2.7).
+  attempted" was added. With it, the whole day ran at full size on 2026-12-29, through the one
+  command (section 2.9).
 - Expected cost of the whole step with 3 scorings and 3 runs of each question: about 13 US
   dollars, and about 6 in the low case. With 2 and 2 about 10, with 5 and 5 about 19. The code
   itself has no limit on the cost.
@@ -425,6 +431,11 @@ When the search says something else:
 - **Never type a key behind the command.** A usage error prints it back on the screen. The key
   comes from the variable, or is typed at the prompt that does not show it.
 
+**The order by hand.** Since #69 the one command of section 1.8 does steps 3 to 9. The look at the
+verdicts after runs 1 and 2 is then the look at the small log by the command, and it prints the
+tables of `show_tables` for the main agent. The steps by hand are for the case that the command
+cannot be used.
+
 1. The branch of the worktree is at `main`. Make the two keys. The day of the keys begins.
 2. Open the shell and type the keys (section 1.1).
 3. Run 1, then the search. Run 2, then the search. Then the look at the verdicts of both
@@ -527,6 +538,194 @@ and runs 4 and 7 would then score 126 answers and cost three times as much. With
 from $3.16 to about $9.49, so the step costs about $4.8 more. With k = 2 it costs about $1.7
 more. And one failed request then loses three times as much.
 
+### 1.8 The day with one command
+
+Built on 2026-12-29 with pull request #69. The command is `runner.run_in_order`, in
+`evaluation/runner/run_in_order.py`. It starts the commands of section 1.3, one at a time, with
+the arguments that are there. It sends no request itself.
+
+#### The line that the owner pastes
+
+In the shell of section 1.1, in `evaluation/`, after both keys are typed. It is one line:
+
+```
+PYTHONPATH=../backend caffeinate -i uv run --no-sync python -m runner.run_in_order --first-question qst_0011 --number 42 --second-judge anthropic/claude-haiku-5-5 --scorings 3 --repeats 3
+```
+
+- `PYTHONPATH=../backend` and `uv run --no-sync python -m`: as in every line of section 1.3.
+- `caffeinate -i` is a program of macOS. It keeps the computer from going to sleep by itself
+  while the command runs. The computer must stay on, with its lid open.
+- `--first-question qst_0011`: the one question of the small run.
+- `--number 42`: how many questions runs 3 and 8 have.
+- `--second-judge anthropic/claude-haiku-5-5`: the first judge is the one of the settings, Sonnet.
+- `--scorings 3`: scorings in all by each judge on the log of run 3.
+- `--repeats 3`: runs of each question in run 8.
+
+None of the five values has a default in the code. A missing one starts nothing.
+
+Before the first start the command looks whether both keys are set and not empty. If not, it
+names the variable, starts nothing and ends with 1. Two more guards keep money from being paid
+twice:
+
+- **An earlier day.** When `evaluation/runs/run_in_order/` already holds the folder of a day, the
+  line above starts nothing and ends with 1. So a line that is pasted two times by accident is
+  paid once. A try that a missing key stopped leaves no folder, so it does not block the next one.
+  What to do: the owner tells the main agent, and changes nothing. The main agent gives the line
+  with `--from-start` to go on, or the line with `--a-new-day` when a whole new day is wanted. A
+  day whose start 1 failed needs `--a-new-day` too.
+- **The guard does not cover a line with `--from-start` or with `--a-new-day`.** Pasted two times,
+  a line with `--from-start` pays its starts two times, and a line with `--a-new-day` pays two
+  whole days. So paste such a line once.
+- **The same judge two times.** `--second-judge` with the name of the first judge is refused, with
+  the exit code 2. One judge would be paid two times. The main agent corrects the line.
+
+#### The eleven starts
+
+| Start | Run of section 1.3 | What it starts | After it |
+|---|---|---|---|
+| 1 | 1 | `run_questions --ids qst_0011` | the search |
+| 2 | 2 | `score_again <log of start 1>`, by Haiku | the search; `show_tables`; the look at the small log |
+| 3 | 3 | `run_questions --number 42` | the search; `show_run`; **the first wait** |
+| 4 | 4 | `score_again <log of start 3>`, by Haiku | the search |
+| 5 | 5 | `run_controls`, by Sonnet | the search |
+| 6 | 6 | `run_controls`, by Haiku | the search; `show_tables` for both logs of the controls; **the second wait** |
+| 7 | 7 | `score_again <log of start 3>`, by Sonnet | the search |
+| 8 | 7 | the same, by Haiku | the search |
+| 9 | 7 | the same, by Sonnet | the search |
+| 10 | 7 | the same, by Haiku | the search |
+| 11 | 8 | `run_questions --number 42 --repeats 3` | the search |
+
+The look at the small log: every verdict that starts 1 and 2 wanted must be there. If one is
+missing, the command prints the rows of the count and stops.
+
+#### What the owner sees, and where the output is
+
+- The first line names the file of the output. Everything that is on the screen after it is in
+  that file too: `evaluation/runs/run_in_order/<time>-<random>/output.txt`. The search for the
+  keys reads it, because it is inside the folder of the runs. The main agent reads it there.
+- `==== Start 3 of 11` stands above each paid start, and `== runner.<command>` above each
+  process. After a paid start comes `Start 3 of 11 ended with the exit code 0.`
+- After a start that writes a log, and its search: `The log of start 3: <path>`.
+- The tables of `show_run` are cut into narrow blocks, because the output goes through a pipe.
+  Started by hand it needs no key and prints them wide. The CSV files next to the log have all.
+- At the end of a good day: `== All is done`, and then what to do: type `exit`, and delete both
+  keys in the console. The exit code is 0.
+
+#### The two waits
+
+The command prints the paths of two files, `To go on:` and `To stop:`, and starts nothing until
+one of them is there. It looks every 5 seconds (`EVALUATION_WAIT_LOOK_SECONDS`). The file holds
+one line that says why, and the command prints it. An empty file to go on does not count. An
+empty file to stop stops the day. When both are there, it stops.
+
+The wait is the safe state: nothing starts in it. It has no end of its own, but the keys last one
+day. The rules by which the main agent answers are its own choices, and the owner can change them:
+
+- **After start 3.** The main agent reads the output of starts 1 to 3 and the table of
+  `show_run`. It makes the file that goes on when both of these hold:
+  - Start 3 cost at most 1.5 times the $1.51 of section 4.1, so at most $2.27. When `show_run`
+    gives no price, the tokens are compared with those of section 4.3 in the same way.
+  - The output of starts 1 to 3 has no line `WARNING: verdicts for`, and no warning of Inspect
+    about samples with errors.
+
+  Why 1.5: the yes of the owner was for about 13 dollars. 1.5 times the estimate is about 20 for
+  the whole day. That is the case "the judges write twice as much", which the owner saw before
+  choosing the limit of 50.
+- **After start 6.** The main agent reads the tables of both logs of the controls. It makes the
+  file that goes on when both of these hold for each judge:
+  - Every control got a score for correctness, and none ended with an error.
+  - For correctness, each kind that must fail has a share under one half, and each kind that must
+    pass has a share over one half. The shares are in the lines of `run_controls`. In
+    `show_tables` this is the same as more than half "as expected" in each kind.
+
+  Why one half: this stop only keeps money out of runs that a plainly broken judge scores. How
+  far a judge can be trusted is what the tables say afterwards. Starts 7 to 11 are expected to
+  cost $7.64.
+- When a rule does not hold, the main agent makes no file and asks the owner. The file that stops
+  is for the owner's word "stop", or for the end of the day.
+- In both files the main agent writes the figures that it compared.
+
+During the whole day the main agent holds its turn open and waits in the foreground. The hook at
+the end of a turn runs the checks, and they push out trace files (section 1.5).
+
+#### The lines that stop the day
+
+Each begins with `STOPPED:`. The exit code is 1, but for Ctrl-C.
+
+| The line | What it means |
+|---|---|
+| `Start N of 11 ended with the exit code C.` | That paid command failed. Its last lines, above the search, say why: section 1.4. The search has still run |
+| `The search for the keys ended with the exit code 1.` | A key was found, or the search did not start well. A line `FOUND` above names the file and which key, never the key |
+| `The search for the keys ended with the exit code 2.` | With a line `FOUND` above: a key was found. With none: two searches one after the other could not read everything |
+| `Start N of 11 left K new logs in ..., and not one.` | It is not clear which log the next starts would need |
+| `runner.show_run ended ...` or `runner.show_tables ended ...` | A table could not be made |
+| `The small log lacks a verdict ...` | A judge gave no usable verdict in the small runs. The rows are above |
+| `The main agent said stop. ...` | The second file of a wait, with its line |
+| `Ctrl-C was pressed. ...` or `The command was told to end. ...` | See below. The exit code is 130 |
+
+A wrong argument ends with 2 and starts nothing.
+
+**When a key was found**, the last lines are others: `A key was found in a file. Nothing more
+starts.`, and to tell the main agent. The line `FOUND` in the file of the output names the file and
+which key. The main agent reads it there. The owner deletes that key in the console at once, and
+the main agent says what follows. In every other case the last line says to leave the shell open.
+
+#### To go on after a stop
+
+The main agent gives the owner the whole line, and the owner only pastes. It is the line above
+with `--from-start` behind it, and with the logs of the starts before that one:
+
+```
+... --scorings 3 --repeats 3 --from-start 3
+... --scorings 3 --repeats 3 --from-start 4 --log-of-start-3 <log of start 3>
+... --scorings 3 --repeats 3 --from-start 8 --log-of-start-3 <log of start 3>
+```
+
+1. Start 3 failed. It runs again from its beginning, and is paid again.
+2. The day was stopped at the first wait. Start 3 is not paid again.
+3. Start 8 failed. The scorings of start 7 are in the log of start 3 already.
+
+- `--from-start 2` needs `--log-of-start-1`. `--from-start 6` needs the logs of starts 3 and 5.
+  A log that is needed and not named is an error, and nothing starts.
+- Each named log is read and compared with what its start writes: for start 1 a run of one
+  question, for start 3 a run of 42 questions, one time each, for start 5 the controls. Another log
+  is refused with the exit code 2, and the text names the argument. With the log of start 11 in the
+  place of that of start 3, each further scoring would cost 771 requests and not 257. The main
+  agent corrects the line. The check does not see which judge scored the controls.
+- A named log of a run that did not finish is refused too, with the exit code 2. A scoring would
+  refuse it itself, but with `--from-start 5` or `6` only after the controls were paid.
+- A log of a start that would run again is refused. So a forgotten `--from-start` does not pay the
+  finished starts a second time.
+- **The waits before the named start are passed over**, and so is the look at the small log. When
+  start 3 went well and only its search stopped the day, the main agent makes the comparison of the
+  first wait before it gives the line with `--from-start 4`.
+- Before a `score_again` is started again, read its last lines. `The log is unchanged.` means that
+  it can simply run again. `The new scores are in the log.` means that a new start adds one more
+  scoring with the next number.
+- When the search stopped the day, the line `The log of start N` is missing. The path is then in the
+  line `Log:` of the run itself.
+
+#### Ctrl-C, and a closed terminal tab
+
+- Ctrl-C reaches the command and the process that runs. The command does not kill that process. It
+  waits until Inspect has written its log, runs the search once and ends with 130. It was tried
+  two times during start 3, in an interactive zsh in a made-up terminal, with `caffeinate -i` in
+  front. Both times the shell went on only after the last search had ended and the command had
+  printed its last line. Both times the shell saw the exit code 130. No process was left running.
+- What start 3 then holds is lost for the next starts: `score_again` refuses a log of a stopped
+  run (section 1.5).
+- Press Ctrl-C once and wait. `reviewer` pressed it a second time while Inspect wrote its log: the
+  writing broke off, then the search ran, and the exit code was 130.
+- A signal that comes in the short moment between the last look and the start of a process is seen
+  only when that process has ended, or by the process itself.
+- **Stop a day with Ctrl-C.** `kill` reaches only the command and not the process that runs. The
+  command passes an interrupt on to that process, and then does the same as after Ctrl-C. This was
+  tried once, during start 3. `kill -9` cannot be caught: the paid process may go on, and no
+  search follows. Never use it.
+- **Do not close the terminal tab. No search follows it.** `reviewer` tried it with a made-up
+  terminal: no process was left. The shell and its keys are gone. Open a new one by section 1.1,
+  type the keys again and start the search by hand, before anything else.
+
 ## 2. The dry runs
 
 No real model was called and no real key was used. Every request went to one of two
@@ -559,7 +758,7 @@ The full outputs, the logs and the small scripts were in a scratch folder of the
 
 ### 2.2 The runs of step 5, at full size
 
-**These runs are from before the score "not attempted", and were not tried again.** So their
+**These runs are from before the score "not attempted". Section 2.9 has the runs with it.** So their
 numbers of requests to the judge are lower than those of section 1.3, and the names of the
 new score are missing in what they print. The same holds for sections 2.3 to 2.5.
 
@@ -874,7 +1073,8 @@ the class 'not attempted'  anthropic/claude-haiku-5-5        1               1  
 the class 'not attempted' anthropic/claude-sonnet-5-6        1               1                0                  0.000
 ```
 
-No run at full size, no run of the controls and no run that goes wrong was tried again. The
+On that day no run at full size, no run of the controls and no run that goes wrong was tried
+again. Sections 2.4 and 2.9 have those that came later. The
 tests in `evaluation/tests/` cover the controls, repeated runs, a failed request and a reply that is no bare letter.
 
 ### 2.8 Ready-made ways to fail a run that scored nothing
@@ -937,6 +1137,76 @@ Not checked, or not settled:
 - DeepEval, Ragas and lm-eval: searched, with no clear answer.
 - The issues of Inspect on GitHub: one web search, and nothing that fits.
 - arXiv 2612.06967: its abstract names no such rule, and its full text was not read.
+
+### 2.9 The dry runs of the one command
+
+On 2026-12-29, with `runner.run_in_order` of pull request #69, at full size and with the class
+"not attempted". No real model and no real key.
+
+How they were started:
+
+- In an interactive `zsh -f` in a made-up terminal, with the line of section 1.8, word for word,
+  `caffeinate -i` included.
+- The shell got the same variables as in section 2.1: four of the owner's shell, the two addresses
+  of the stand-ins, two made-up keys, the two folders and `NO_PROXY`.
+- A second process made the files of the waits. Ctrl-C was typed into the terminal.
+- The stand-ins counted each request under the start that ran.
+
+| Dry run | Exit code | Seconds | Requests agent / judge | Searches | Traces |
+|---|---|---|---|---|---|
+| No stop | 0 | 103 | 169 / 3,487 | 11 | 5 |
+| The 5th request of start 8 fails with 400 | 1 | 79 | 43 / 1,953, of which 0 / 8 in start 8 | 8 | 4 |
+| Goes on, `--from-start 8` | 0 | 32 | 126 / 1,542 | 4 | 1 |
+| The file that stops, at the first wait | 1 | 36 | 43 / 263 | 3 | 2 |
+| Goes on, `--from-start 4` | 0 | 186, with a wait for a file made by hand | 126 / 3,224 | 8 | 3 |
+| Ctrl-C at the 10th question of start 3 | 130 | 20 | 11 / 44 | 3 | 2 |
+| The agent gets 401, and the stand-in repeats the key | 1 | 11 | 3 / 0 | 1 | 1 |
+| Ctrl-C at the 5th question of start 3, on the last code of the first form | 130 | 20 | 6 / 25 | 3 | 2 |
+
+After the round of fixes, on the last code, on the same day. The traces were not counted, because
+tests ran at the same time:
+
+| Dry run | Exit code | Seconds | Requests agent / judge | Searches |
+|---|---|---|---|---|
+| No stop, and the same line pasted two times | 0, then 1 | 110 together | 169 / 3,487, and none for the second line | 11 |
+| Goes on from the day above, `--from-start 10` with its log of start 3 | 0 | 24 | 126 / 1,028 | 2 |
+| `kill` of the command at the 10th question of start 3 | 130 | 23 | 11 / 44 | 3 |
+| The agent gets 401, and the stand-in repeats the key | 1 | 11 | 3 / 0 | 1 |
+
+The requests of the day with no stop, for each start. They are those of section 1.3:
+
+| Start | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Agent | 1 | 0 | 42 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 126 |
+| Judge | 3 | 3 | 257 | 257 | 584 | 584 | 257 | 257 | 257 | 257 | 771 |
+| Which judge | Sonnet | Haiku | Sonnet | Haiku | Sonnet | Haiku | Sonnet | Haiku | Sonnet | Haiku | Sonnet |
+
+- The two parts of the day that was stopped at the wait add up to 169 / 3,487. So do the two parts
+  of the day that failed, without the 8 requests of the failed start.
+- The last lines. No stop: `== All is done`, with what the owner does next. Failure:
+  `STOPPED: Start 8 of 11 ended with the exit code 1.` The wait:
+  `STOPPED: The main agent said stop. Planned line 1: stop.` Ctrl-C:
+  `STOPPED: Ctrl-C was pressed. The search for the keys ended with the exit code 0.`
+- No made-up key was on a screen or in a file of the output. Every search was clean, but for the
+  run with 401. There it found the key of the agent in one `events.jsonl`, 6 times, and the last
+  line named both: the failed start and the search.
+- After Ctrl-C, Inspect wrote the log of what was done, and no process was left running.
+- The last code of the first form differs from the other runs of the first table in one printed
+  line, the one that names the file.
+- With real logs, four named logs of a wrong start and a second judge that is the first one were
+  each refused before anything started. After the find in the run with 401 the last lines were those
+  of a found key.
+
+Two faults of the script that drove these runs, and not of the command. It hung after the first day
+with no stop, because it did not read the made-up terminal to its end; the script was mended and
+the day was run again, and the table has the second try. And in the run from start 4 its second
+process took the wait of the earlier part for the new one, so the file of the second wait was made
+by hand.
+
+`reviewer` ran the line of the owner too, on the first form, with a slow stand-in: one Ctrl-C, two of
+them, and a closed terminal. Section 1.8 has what it saw.
+
+Not tried: a real provider, a day as long as a real one, and `kill -9`.
 
 ## 3. What leaves the machine in a real run
 
