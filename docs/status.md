@@ -195,7 +195,7 @@ The points keep their numbers, because other files name them. For a point that i
     - The yes covers: the install on a branch of its own, the measurement of how much faster the checks are, the look for tests that collide, and a report to the owner. It does not cover the merge: the owner is asked again, with the times and with what had to change.
     - What it showed: a whole run takes about 100 seconds in place of about 276, by the middle one of three runs each. Starting the two long test runs at the same time, with no plugin, takes about 162. No test failed side by side in ten more runs, and no test was changed.
     - What it costs: two more packages in both lock files, `pytest-xdist` 3.9.0 and `execnet` 2.1.2, both MIT, as tools of the checks only; and more of the computer's processors while the checks run.
-    - On GitHub, with 6 workers on 4 processors, in one run of pull request #71: the job `checks` took 3 minutes 36 seconds in place of 5 minutes 23 seconds, and every test passed.
+    - On GitHub, with 6 workers on 4 processors, in one run of pull request #71: the job `checks` took 3 minutes 36 seconds in place of 5 minutes 23 seconds, and no test failed.
     - Not tried: a busy computer with workers, and Ctrl-C with workers.
     - The research and the trial are in `docs/research/research_notes/成熟方案调研/tools_that_run_tests_side_by_side.md`, and the main numbers in `docs/tasks.md` under "Set the rules".
 
