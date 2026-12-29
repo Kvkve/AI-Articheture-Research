@@ -192,8 +192,9 @@ RUN=$(ls logs/*_answer-questions_*.eval | tail -1) ; echo $RUN
   `WARNING`, `Status: success`.
 - Went wrong: the last lines begin with `No question of this run has a finished answer` or
   with `No verdict for`, and **the exit code is 1** (`echo $?` right after the command shows
-  it). With one question, a missing verdict is always all of them, so it never gives only
-  the line `WARNING: verdicts for`. After an error Inspect also prints
+  it). With this question, which has one fact, a missing verdict is always all of them, so it
+  never gives only the line `WARNING: verdicts for`. A question with two facts or more can
+  lose the verdict on one of them, and then gets only that line and the exit code 0. After an error Inspect also prints
   `WARNING: 1 of 1 executed samples (100%) had errors and were not scored.`
 
 #### Run 2: the small scoring
@@ -876,17 +877,20 @@ tests in `evaluation/tests/` cover the controls, repeated runs, a failed request
 
 ### 2.8 Ready-made ways to fail a run that scored nothing
 
-The search before the fix of #67, by `reuse-checker` on 2026-12-28. **It found no ready-made
-way that does this job.** So the rule is the project's own: the exit code 1 when a score has no
-verdict at all, and a line `WARNING` when a part is missing. The count under it is not: it is
+The search by `reuse-checker`: before the fix of #67 on 2026-12-28, and again on the finished
+change on 2026-12-29, which corrected the first. **It found no ready-made way that does this
+job.** So the rule is the project's own: the exit code 1 when no answer is finished or a score
+has no verdict at all, and a line `WARNING` when a part is missing. The count under it is not: it is
 the table of `show_tables`, from `samples_df` of Inspect and `pandas`.
 
 In Inspect 0.3.298, read in the installed source, with a small trial with judges of `mockllm`:
 
 - `fail_on_error`, `continue_on_fail` and `score_on_error` look at errors of a sample only. In the
   trial, a judge with no verdict left no such error.
-- An error that a hook raises at the end of a run or a task becomes a warning in the log. So a
-  hook cannot fail a run.
+- An ordinary error that a hook raises becomes a warning of the Python logger, and the run goes
+  on. One kind is raised again, also at the end of a run: `LimitExceededError`
+  (`hooks/_hooks.py`, lines 1238 to 1241). So a hook could fail a run with it. Read and not
+  tried. It fits badly, because the run would then report a limit that was not reached.
 - "Not a number", the mark of a missing verdict, is taken out before the metrics, and the
   ready-made reducers pass over it.
 - `inspect_ai.analysis` gives tables. No check and no threshold was seen in it.
@@ -898,20 +902,39 @@ In Inspect 0.3.298, read in the installed source, with a small trial with judges
 - The two numbers of Inspect in the results, `scored_samples` and `unscored_samples`: with repeated
   runs they count a question and not a run, and they do not show a single fact with no verdict.
 
-Published ways of working. **Each page was read on 2026-12-28 through a tool that sums a page
-up**, so what is said here is close and not exact:
+Published ways of working. The pages of promptfoo and of Inspect were read through a tool that
+sums a page up, on 2026-12-28 and again on 2026-12-29, so what is said of them is close and not
+exact.
 
 - No standard was found for "a run must not report success when the grader gave no verdict".
-- promptfoo is the nearest. A reply of a grader with neither a verdict nor a number is an error of
+- **The closest published example is the documentation of NVIDIA NeMo Helix**, the page on a
+  judge model (https://docs.nvidia.com/nemo-helix/documentation/evaluate-models/metrics/llm-as-a-judge).
+  Its part on limits of tokens says that a job in which no row got a score that can be used
+  keeps its result files and is reported as failed. That is close to the rule here, also in
+  that the scores are kept. The page does not state it for each score on its own. The main
+  agent and `reuse-checker` read this sentence in the page itself on 2026-12-29. By
+  `reuse-checker`, from PyPI and not checked by the main agent: Apache-2.0, latest release
+  0.12.1 of 2026-12-17. It is a second framework for evaluations, so it is not installed and
+  nothing is taken from it. It supports the rule.
+- promptfoo is the second example. A reply of a grader with neither a verdict nor a number is an error of
   the grader there (https://www.promptfoo.dev/docs/configuration/expected-outputs/model-graded/),
   and one failed test gives an exit code that is not 0, 100 by default, with a threshold that can
   be set (https://www.promptfoo.dev/docs/usage/command-line/). It is stricter than the rule here,
   and a whole other framework. It supports the rule and does not replace it. Nothing is taken from it.
+  By `reuse-checker` on 2026-12-29: MIT, latest release 0.128.0 of 2026-12-13.
+- Against a part of the rule: an article of a vendor (https://oneuptime.com/blog/post/2026-08-31-llm-evaluation-ci-regression-gate/view)
+  advises to fail the job when the cover that was asked for stays incomplete. That is stricter,
+  and speaks against the exit code 0 when a part of the verdicts is missing. Read by
+  `reuse-checker` on 2026-12-29, and not by the main agent.
 - The page "Scoring Policy" of Inspect (https://inspect.aisi.org.uk/scoring-policy.html) says how
   samples with no score are counted. It names no rule that fails a run.
 
-Not checked: the license and the latest release of promptfoo; the issues of Inspect on GitHub; and
-arXiv 2612.06967, which a search named and whose file could not be read.
+Not checked, or not settled:
+
+- The source code of NeMo Helix, and how widely it is used.
+- DeepEval, Ragas and lm-eval: searched, with no clear answer.
+- The issues of Inspect on GitHub: one web search, and nothing that fits.
+- arXiv 2612.06967: its abstract names no such rule, and its full text was not read.
 
 ## 3. What leaves the machine in a real run
 

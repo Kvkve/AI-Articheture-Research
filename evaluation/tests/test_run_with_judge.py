@@ -12,11 +12,13 @@ from conftest import PREFIXES_OF_SETTINGS
 from inspect_ai.log import EvalLog, read_eval_log
 from judge_stand_in import JudgeStandIn
 from model_stand_in import ModelStandIn
+from test_scorers import ALIGNED, PlannedJudge, question, score_all
 
+from runner import run_questions
 from runner.config import EVALUATION_FOLDER, EvaluationSettings
 from runner.run_questions import main
 from runner.score_again import main as score_again
-from runner.scorers import read_prompt
+from runner.scorers import correctness, read_prompt
 from runner.verdicts import CLASS_NOT_ATTEMPTED
 
 # Each question has one fact, so it takes three requests to the judge. The second
@@ -360,3 +362,28 @@ def test_a_question_with_no_fact_wants_no_verdict_on_facts(
     assert main(["--number", "1"]) == 0
 
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.usefixtures("model_key")
+def test_a_run_whose_status_is_not_success_fails_with_every_verdict_there(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The run itself is replaced here, and gives back a prepared log: an error in a
+    # question or in a judge does not lead to such a status. The log has the verdict
+    # of a judge. "--no-judge" only saves the key of one.
+    judge = PlannedJudge({"": ALIGNED})
+    log = score_all(tmp_path, correctness(judge.model), question("one"))
+    log.status = "error"
+
+    async def give_the_prepared_log(*arguments: object) -> EvalLog:
+        return log
+
+    monkeypatch.setattr(run_questions, "run_questions", give_the_prepared_log)
+    capsys.readouterr()
+
+    assert main(["--number", "1", "--no-judge"]) == 1
+
+    printed = capsys.readouterr()
+    assert printed.out.endswith("Status: error\n")
+    # So no missing verdict gave the exit code.
+    assert printed.err == ""

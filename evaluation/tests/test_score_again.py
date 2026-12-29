@@ -3,6 +3,7 @@
 # through the provider class of Inspect, against the stand-in.
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
@@ -442,3 +443,28 @@ def test_a_second_scoring_that_is_the_first_one_for_the_class(
     assert capsys.readouterr().err == lines_for(
         "No verdict", ("correctness", 1, 1), ("the class 'not attempted'", 1, 1)
     )
+
+
+@pytest.mark.usefixtures("judge_key")
+def test_the_lines_on_missing_verdicts_come_last_in_one_file(
+    kept_log: Path,
+    judge: JudgeStandIn,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # Both outputs go into one file here, as with "> file 2>&1". As in a real start,
+    # Python keeps the usual output back then, and the error output not.
+    judge.give_no_verdict_when_the_prompt_holds("")
+    file = tmp_path / "screen.txt"
+    with (
+        file.open("a") as output,
+        file.open("a", buffering=1) as error_output,
+        monkeypatch.context() as patch,
+    ):
+        patch.setattr(sys, "stdout", output)
+        patch.setattr(sys, "stderr", error_output)
+        assert main([str(kept_log)]) == 1
+
+    _, last_lines = file.read_text().split(f"Log: {kept_log}\n")
+    assert last_lines.startswith("No verdict for completeness by ")
+    assert last_lines.count("No verdict for ") == 4
