@@ -20,6 +20,9 @@ MESSAGES_PATH = "/v1/messages"
 # The grader of SimpleQA says with it: not attempted.
 CLASS_LETTER = "C"
 
+# None of the patterns for a verdict finds one in this text.
+REPLY_WITH_NO_VERDICT = "The stand-in gives nothing that counts."
+
 
 def whole_answer(request: Request) -> Response:
     # Says yes in the form that the prompt of the request asks for, or gives the
@@ -32,11 +35,15 @@ def whole_answer(request: Request) -> Response:
         text = CLASS_LETTER
     else:
         text = "yes"
+    return answer_with(text, body["model"])
+
+
+def answer_with(text: str, model: str) -> Response:
     answer = {
         "id": "msg_judge_stand_in",
         "type": "message",
         "role": "assistant",
-        "model": body["model"],
+        "model": model,
         "content": [{"type": "text", "text": text}],
         "stop_reason": "end_turn",
         "stop_sequence": None,
@@ -92,6 +99,19 @@ class JudgeStandIn:
         self._server.clear_all_handlers()
         self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
             fail_or_answer
+        )
+
+    def give_no_verdict_when_the_prompt_holds(self, text: str) -> None:
+        # An empty text covers every request.
+        def give_no_verdict_or_answer(request: Request) -> Response:
+            body = json.loads(request.get_data())
+            if text in body["messages"][0]["content"]:
+                return answer_with(REPLY_WITH_NO_VERDICT, body["model"])
+            return whole_answer(request)
+
+        self._server.clear_all_handlers()
+        self._server.expect_request(MESSAGES_PATH, method="POST").respond_with_handler(
+            give_no_verdict_or_answer
         )
 
     def answer_and_then_fail(self, status: int) -> None:

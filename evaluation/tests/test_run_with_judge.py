@@ -2,6 +2,7 @@
 # backend's tests, and the judge against a stand-in of its own, through the
 # provider class of Inspect that a real run uses.
 import gzip
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -15,6 +16,8 @@ from model_stand_in import ModelStandIn
 from runner.config import EVALUATION_FOLDER, EvaluationSettings
 from runner.run_questions import main
 from runner.score_again import main as score_again
+from runner.scorers import read_prompt
+from runner.verdicts import CLASS_NOT_ATTEMPTED
 
 # Each question has one fact, so it takes three requests to the judge. The second
 # one lists no document.
@@ -172,7 +175,8 @@ def test_the_key_of_the_judge_is_nowhere_when_the_provider_repeats_it(
         timeout=COMMAND_WAIT_SECONDS,
     )
 
-    assert finished.returncode == 0, finished.stderr
+    # No answer has a verdict.
+    assert finished.returncode == 1, finished.stderr
     # Four, and not more: the package of the provider has read the header that
     # tells it not to try again, so the headers of the replies have stayed.
     assert len(judge.requests) == 4
@@ -206,7 +210,8 @@ def test_the_key_of_the_judge_in_a_header_is_not_in_the_text_of_the_error(
 ) -> None:
     judge.fail_with_the_key_in_a_header()
 
-    assert main(["--ids", "qst_0011"]) == 0
+    # The one answer has no verdict.
+    assert main(["--ids", "qst_0011"]) == 1
 
     [sample] = kept_log(tmp_path).samples or []
     assert sample.error is not None
@@ -249,3 +254,109 @@ def test_a_run_and_a_second_scoring_hold_the_class_of_simpleqa(tmp_path: Path) -
         score = (sample.scores or {})[name]
         assert score.value == 1
         assert (score.metadata or {})["class"] == "not attempted"
+
+
+def lines_for(kind: str, *scores: tuple[str, int, int]) -> str:
+    # The lines for scores that lack verdicts: each score with the number of
+    # verdicts that are missing and the number that were wanted.
+    judge_name = EvaluationSettings().judge_model_name
+    return "".join(
+        f"{kind} for {score} by {judge_name}: {missing} of the {wanted} that were "
+        "wanted are missing. Each run of a question is counted on its own.\n"
+        for score, missing, wanted in scores
+    )
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+def test_a_judge_that_refuses_every_request_fails_the_run(
+    judge: JudgeStandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    judge.fail_when_the_prompt_holds("")
+
+    assert main(QUESTIONS) == 1
+
+    # Only correctness was asked for. The later scores wanted a verdict too.
+    assert len(judge.requests) == 2
+    assert capsys.readouterr().err == lines_for(
+        "No verdict",
+        ("completeness", 2, 2),
+        ("correctness", 2, 2),
+        ("single facts", 2, 2),
+        ("the class 'not attempted'", 2, 2),
+    )
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+@pytest.mark.parametrize(
+    ("part_of_the_prompt", "scores"),
+    [
+        (
+            "",
+            ["completeness", "correctness", "single facts", CLASS_NOT_ATTEMPTED],
+        ),
+        ('"aligned"', ["correctness"]),
+        ("## Statement", ["completeness", "single facts"]),
+        (read_prompt("simpleqa_instructions.txt"), [CLASS_NOT_ATTEMPTED]),
+    ],
+    ids=["every score", "correctness", "facts", "class"],
+)
+def test_a_score_with_not_one_verdict_fails_the_run(
+    judge: JudgeStandIn,
+    capsys: pytest.CaptureFixture[str],
+    part_of_the_prompt: str,
+    scores: list[str],
+) -> None:
+    judge.give_no_verdict_when_the_prompt_holds(part_of_the_prompt)
+
+    assert main([*QUESTIONS, "--repeats", "2"]) == 1
+
+    assert capsys.readouterr().err == lines_for(
+        "No verdict", *((score, 4, 4) for score in scores)
+    )
+
+
+@pytest.mark.usefixtures("model_key", "judge_key", "three_questions")
+def test_a_few_missing_verdicts_give_a_warning(
+    judge: JudgeStandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The prompt about a fact does not hold the question.
+    judge.give_no_verdict_when_the_prompt_holds("The question one?")
+
+    assert main(["--number", "3"]) == 0
+
+    assert capsys.readouterr().err == lines_for(
+        "WARNING: verdicts", ("correctness", 1, 3), ("the class 'not attempted'", 1, 3)
+    )
+
+
+@pytest.mark.usefixtures("model_key", "judge_key", "judge")
+@pytest.mark.parametrize("more", [[], ["--no-judge"]], ids=["judge", "no judge"])
+def test_a_good_run_prints_no_line_about_verdicts(
+    capsys: pytest.CaptureFixture[str], more: list[str]
+) -> None:
+    # This question lists no document, so the document recall has no score.
+    assert main(["--ids", "qst_0485", *more]) == 0
+
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.endswith("Status: success\n")
+
+
+@pytest.mark.usefixtures("model_key", "judge_key", "judge")
+def test_a_question_with_no_fact_wants_no_verdict_on_facts(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    [line] = [
+        line
+        for line in EvaluationSettings().questions_file.read_text("utf-8").splitlines()
+        if json.loads(line)["question_id"] == "qst_0485"
+    ]
+    file = tmp_path / "one_question.jsonl"
+    file.write_text(json.dumps({**json.loads(line), "answer_facts": []}), "utf-8")
+    monkeypatch.setenv("EVALUATION_QUESTIONS_FILE", str(file))
+
+    assert main(["--number", "1"]) == 0
+
+    assert capsys.readouterr().err == ""

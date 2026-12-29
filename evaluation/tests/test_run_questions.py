@@ -203,7 +203,8 @@ def test_the_model_key_is_not_in_the_log_when_local_variables_are_asked_for(
 ) -> None:
     monkeypatch.setenv("INSPECT_TRACEBACK_LOCALS", "1")
 
-    assert main(["--number", "1", "--no-judge"]) == 0
+    # The one question ends with an error.
+    assert main(["--number", "1", "--no-judge"]) == 1
 
     assert_no_local_variables(kept_log(tmp_path), model_key)
 
@@ -221,7 +222,8 @@ def test_a_file_env_cannot_ask_for_local_variables(
     monkeypatch.setenv("INSPECT_TRACEBACK_LOCALS", "0")
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
 
-    assert main(["--number", "1", "--no-judge"]) == 0
+    # The one question ends with an error.
+    assert main(["--number", "1", "--no-judge"]) == 1
 
     assert_no_local_variables(kept_log(tmp_path), model_key)
 
@@ -233,6 +235,40 @@ def test_the_command_stops_when_no_model_key_is_set(
 
     assert "POC_MODEL_API_KEY" in capsys.readouterr().err
     assert not (tmp_path / "logs").exists()
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+@pytest.mark.parametrize("more", [[], ["--no-judge"]], ids=["judge", "no judge"])
+def test_a_run_with_no_finished_answer_fails(
+    stand_in: ModelStandIn, capsys: pytest.CaptureFixture[str], more: list[str]
+) -> None:
+    # The runtime tries a refused key three times for each of the two questions.
+    for _ in range(6):
+        stand_in.fail(401)
+
+    assert main(["--number", "2", *more]) == 1
+
+    printed = capsys.readouterr()
+    assert "Status: success\n" in printed.out
+    assert printed.err == (
+        "No question of this run has a finished answer: 0 of 2. "
+        "Each run of a question is counted on its own.\n"
+    )
+    assert len(stand_in.message_requests()) == 6
+
+
+@pytest.mark.usefixtures("model_key", "judge_key")
+@pytest.mark.parametrize("more", [[], ["--no-judge"]], ids=["judge", "no judge"])
+def test_a_run_with_one_finished_answer_does_not_fail(
+    stand_in: ModelStandIn, capsys: pytest.CaptureFixture[str], more: list[str]
+) -> None:
+    # No verdict is wanted for the answer that was not finished.
+    for _ in range(3):
+        stand_in.fail(401)
+
+    assert main(["--number", "2", *more]) == 0
+
+    assert capsys.readouterr().err == ""
 
 
 def test_a_runtime_that_does_not_tell_its_version_does_not_hold_the_run(
@@ -326,3 +362,42 @@ def test_the_command_runs_as_a_person_starts_it(
     assert log.eval.revision is not None
     assert log.eval.revision.commit
     assert model_key not in log.model_dump_json()
+
+
+def test_the_reason_of_a_failed_run_is_the_last_line_on_the_screen(
+    stand_in: ModelStandIn, model_key: str, tmp_path: Path
+) -> None:
+    # Both outputs go into one pipe here, as with "2>&1 | tee". The usual output
+    # is then kept back, and must be let go before the reason is printed.
+    names = ("PATH", "HOME", "XDG_CACHE_HOME", "COPILOT_CLI_EXTRACT_DIR")
+    environment = {name: os.environ[name] for name in names if name in os.environ}
+    environment |= {
+        "PYTHONPATH": "../backend",
+        "NO_PROXY": "127.0.0.1",
+        "POC_MODEL_API_KEY": model_key,
+        "POC_MODEL_PROVIDER_ADDRESS": stand_in.address,
+        "EVALUATION_LOG_DIRECTORY": str(tmp_path / "logs"),
+        "EVALUATION_RUNS_DIRECTORY": str(tmp_path / "runs"),
+    }
+    for _ in range(3):
+        stand_in.fail(401)
+    command = "uv run --no-sync python -m runner.run_questions --number 1 --no-judge"
+
+    # The command is fixed in this file, never taken from input.
+    finished = subprocess.run(  # noqa: S603
+        command.split(),
+        cwd=EVALUATION_FOLDER,
+        check=False,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=COMMAND_WAIT_SECONDS,
+    )
+
+    assert finished.returncode == 1
+    assert finished.stdout.endswith(
+        "Status: success\n"
+        "No question of this run has a finished answer: 0 of 1. "
+        "Each run of a question is counted on its own.\n"
+    )

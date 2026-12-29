@@ -9,27 +9,27 @@ It only reads the log. It calls no model, needs no key and changes no file.
 """
 
 import argparse
-import json
 import sys
 from itertools import combinations
 from pathlib import Path
 
 import pandas as pd
-from inspect_ai.analysis import SampleColumn, SampleScores, samples_df
 from inspect_ai.log import EvalLog
 from nltk.metrics.agreement import AnnotationTask
 
 from runner.run_controls import CONTROLS_TASK
 from runner.score_again import WrongLogError, read_log
-from runner.scorers import COMPLETENESS, CORRECTNESS, NOT_ATTEMPTED
-
-# Completeness is looked at in two ways: for a whole answer, which passes when
-# every fact was found in it, and for each fact on its own.
-SINGLE_FACTS = "single facts"
-
-# The answer to one question about an answer: did the grader of SimpleQA give it
-# this class? So a yes is no praise here, and a no can be a wrong answer.
-CLASS_NOT_ATTEMPTED = "the class 'not attempted'"
+from runner.scorers import COMPLETENESS, CORRECTNESS
+from runner.verdicts import (
+    CLASS_NOT_ATTEMPTED,
+    ITEM,
+    SINGLE_FACTS,
+    count_missing,
+    leave_out_failed_answers,
+    list_scorings,
+    list_verdicts,
+    read_samples,
+)
 
 WHAT_THE_SHARE_IS_OVER = (
     "The share is over the answers with a verdict, each run of a question on its own.\n"
@@ -43,128 +43,7 @@ WHAT_YES_AND_NO_MEAN = (
 
 VERDICTS = ["yes", "no"]
 
-# One verdict belongs to one run of one question, and to one of its facts. A
-# verdict on a whole answer has the number 0 in the place of the fact.
-ITEM = ["id", "epoch", "fact"]
-
 NOT_DEFINED = "not defined"
-
-
-def read_samples(log: EvalLog) -> pd.DataFrame:
-    if not log.samples:
-        raise WrongLogError("This log holds no question.")
-    return samples_df(
-        log,
-        columns=[
-            SampleColumn("id", path="id", required=True, type=str),
-            SampleColumn("epoch", path="epoch", required=True),
-            SampleColumn("metadata_*", path="metadata"),
-            *SampleScores,
-        ],
-        # Without this, Inspect leaves out a list of facts that is long.
-        full=True,
-        quiet=True,
-    )
-
-
-def leave_out_failed_answers(samples: pd.DataFrame) -> pd.DataFrame:
-    # An answer that the agent did not finish has no score of any kind, and no
-    # judge was asked about it. The error of a sample does not say this: an answer
-    # whose first judge failed keeps that error when it is scored again.
-    scores = samples.filter(regex="^score_")
-    return samples[scores.notna().any(axis="columns")]
-
-
-def list_scorings(log: EvalLog) -> pd.DataFrame:
-    # Inspect keeps the scorers in the order in which they ran, each with its
-    # judge. The tables of Inspect do not have them.
-    rows = [
-        {
-            "score": score,
-            "judge": scorer.options["judge"]["model"],
-            "column": f"score_{scorer.score_name or scorer.name}",
-        }
-        for scorer in log.eval.scorers or []
-        for score in (CORRECTNESS, COMPLETENESS, NOT_ATTEMPTED)
-        if scorer.name.startswith(f"{score}_") and scorer.options
-    ]
-    scorings = pd.DataFrame(rows, columns=["score", "judge", "column"])
-    number = scorings.groupby(["score", "judge"]).cumcount() + 1
-    return scorings.assign(scoring=number)
-
-
-def verdicts_on_answers(samples: pd.DataFrame, column: str) -> pd.DataFrame:
-    # A scoring without one single verdict can be missing as a column.
-    values = samples.reindex(columns=["id", "epoch", column])
-    return values.rename(columns={column: "verdict"}).assign(
-        fact=0,
-        verdict=lambda table: table["verdict"].astype("string").str.lower(),
-    )
-
-
-def verdicts_on_the_class(samples: pd.DataFrame, column: str) -> pd.DataFrame:
-    values = samples.reindex(columns=["id", "epoch", column])
-    return values.rename(columns={column: "verdict"}).assign(
-        fact=0,
-        verdict=lambda table: (
-            table["verdict"].map({1: "yes", 0: "no"}).astype("string")
-        ),
-    )
-
-
-def verdicts_on_facts(samples: pd.DataFrame, column: str) -> pd.DataFrame:
-    # The facts come from the question, so a fact is here too when the request
-    # about it failed and the score is missing.
-    rows = []
-    kept = samples.reindex(
-        columns=["id", "epoch", "metadata_answer_facts", f"{column}_metadata"]
-    )
-    for name, epoch, facts, score in kept.itertuples(index=False):
-        verdicts = (
-            [None] * len(json.loads(facts))
-            if pd.isna(score)
-            else [fact["verdict"] for fact in json.loads(score)["facts"]]
-        )
-        rows += [
-            {"id": name, "epoch": epoch, "fact": number, "verdict": verdict}
-            for number, verdict in enumerate(verdicts, start=1)
-        ]
-    table = pd.DataFrame(rows, columns=[*ITEM, "verdict"])
-    return table.astype({"verdict": "string"})
-
-
-def whole_answers(facts: pd.DataFrame) -> pd.DataFrame:
-    # One fact that was not found is enough for a no. With no such fact, one
-    # missing verdict leaves the answer without a verdict. This is how "all" of
-    # pandas works for a column of the type "boolean" when it skips nothing.
-    found = facts.assign(verdict=facts["verdict"].eq("yes").astype("boolean"))
-    every_fact = found.groupby(["id", "epoch"], as_index=False)["verdict"].all(
-        skipna=False
-    )
-    return every_fact.assign(
-        fact=0, verdict=every_fact["verdict"].map({True: "yes", False: "no"})
-    ).astype({"verdict": "string"})
-
-
-def list_verdicts(samples: pd.DataFrame, scorings: pd.DataFrame) -> pd.DataFrame:
-    # One row for each verdict that a judge was asked for. A missing verdict is a
-    # row too, with an empty value.
-    tables = [pd.DataFrame(columns=["score", "judge", "scoring", *ITEM, "verdict"])]
-    for scoring in scorings.itertuples():
-        if scoring.score == CORRECTNESS:
-            parts = {CORRECTNESS: verdicts_on_answers(samples, scoring.column)}
-        elif scoring.score == NOT_ATTEMPTED:
-            parts = {
-                CLASS_NOT_ATTEMPTED: verdicts_on_the_class(samples, scoring.column)
-            }
-        else:
-            facts = verdicts_on_facts(samples, scoring.column)
-            parts = {COMPLETENESS: whole_answers(facts), SINGLE_FACTS: facts}
-        tables += [
-            table.assign(score=score, judge=scoring.judge, scoring=scoring.scoring)
-            for score, table in parts.items()
-        ]
-    return pd.concat(tables, ignore_index=True)
 
 
 def add_kinds(verdicts: pd.DataFrame, samples: pd.DataFrame) -> pd.DataFrame:
@@ -201,18 +80,6 @@ def count_not_attempted(classes: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     )
     # So that a share with no verdict at all prints as "not defined".
     return counts.astype({"share": "float64"})
-
-
-def count_missing(verdicts: pd.DataFrame) -> pd.DataFrame:
-    groups = verdicts.groupby(["score", "judge", "scoring"])["verdict"]
-    counts = groups.agg(**{"with a verdict": "count", "all": "size"})
-    without = counts.pop("all") - counts["with a verdict"]
-    return counts.assign(
-        **{
-            "with no verdict": without,
-            "share with no verdict": without / groups.size(),
-        }
-    )
 
 
 def count_changes(verdicts: pd.DataFrame) -> pd.DataFrame:
@@ -288,6 +155,8 @@ def print_table(table: pd.DataFrame) -> None:
 
 
 def print_tables(log: EvalLog) -> None:
+    if not log.samples:
+        raise WrongLogError("This log holds no question.")
     samples = read_samples(log)
     is_controls = log.eval.task == CONTROLS_TASK
     print(f"Log: {log.location}")

@@ -36,6 +36,7 @@ from runner.scorers import (
     not_attempted,
     score_name,
 )
+from runner.verdicts import print_missing_verdicts
 
 
 class WrongLogError(Exception):
@@ -172,8 +173,14 @@ def main(arguments: list[str]) -> int:
         return 1
     new_scores = scored.results.scores if scored.results else []
     print_figures([score for score in new_scores if score.scorer in scorers])
-    print(f"Log: {values.log_file}")
-    return 0
+    # Let go at once, so that the lines on the error output come below it, also in a
+    # file or a pipe.
+    print(f"Log: {values.log_file}", flush=True)
+    # The verdicts of the other scores are paid for, so the scores stay in the log.
+    every_score_has_a_verdict = print_missing_verdicts(
+        scored, scorers, note="The new scores are in the log."
+    )
+    return 0 if every_score_has_a_verdict else 1
 
 
 if __name__ == "__main__":
