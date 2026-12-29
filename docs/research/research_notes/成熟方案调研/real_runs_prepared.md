@@ -573,8 +573,9 @@ twice:
   What to do: the owner tells the main agent, and changes nothing. The main agent gives the line
   with `--from-start` to go on, or the line with `--a-new-day` when a whole new day is wanted. A
   day whose start 1 failed needs `--a-new-day` too.
-- **The guard does not cover a line with `--from-start`.** Pasted two times, it pays its starts two
-  times. So paste such a line once.
+- **The guard does not cover a line with `--from-start` or with `--a-new-day`.** Pasted two times,
+  a line with `--from-start` pays its starts two times, and a line with `--a-new-day` pays two
+  whole days. So paste such a line once.
 - **The same judge two times.** `--second-judge` with the name of the first judge is refused, with
   the exit code 2. One judge would be paid two times. The main agent corrects the line.
 
@@ -691,6 +692,8 @@ with `--from-start` behind it, and with the logs of the starts before that one:
   is refused with the exit code 2, and the text names the argument. With the log of start 11 in the
   place of that of start 3, each further scoring would cost 771 requests and not 257. The main
   agent corrects the line. The check does not see which judge scored the controls.
+- A named log of a run that did not finish is refused too, with the exit code 2. A scoring would
+  refuse it itself, but with `--from-start 5` or `6` only after the controls were paid.
 - A log of a start that would run again is refused. So a forgotten `--from-start` does not pay the
   finished starts a second time.
 - **The waits before the named start are passed over**, and so is the look at the small log. When

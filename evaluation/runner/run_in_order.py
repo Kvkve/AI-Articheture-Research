@@ -378,6 +378,11 @@ def check_what_a_log_holds(
         log = read_log(log_file)
     except WrongLogError as error:
         parser.error(f"{argument}: {error}")
+    if log.status != "success":
+        # A scoring refuses such a log itself, but only after the controls were paid.
+        parser.error(
+            f"{argument}: the run of this log did not finish: {log.status}: {log_file}"
+        )
     if number == CONTROLS:
         fits = log.eval.task == CONTROLS_TASK
         expected = "the controls"

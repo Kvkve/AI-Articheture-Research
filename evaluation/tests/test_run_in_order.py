@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import pytest
 from inspect_ai.log import (
@@ -231,10 +231,16 @@ def write_small_log(tmp_path: Path, second_reply: str | None = ALIGNED) -> Path:
     return Path(log.location)
 
 
-def write_header(file: Path, task: str, samples: int, repeats: int = 1) -> None:
+def write_header(
+    file: Path,
+    task: str,
+    samples: int,
+    repeats: int = 1,
+    status: Literal["success", "cancelled", "error"] = "success",
+) -> None:
     # A log with no questions in it, only with what it says about them.
     log = EvalLog(
-        status="success",
+        status=status,
         eval=EvalSpec(
             created=datetime.now(UTC).isoformat(),
             task=task,
@@ -870,6 +876,18 @@ def test_a_second_day_starts_nothing_unless_it_is_asked_for(
     assert len(list(runs.rglob("output.txt"))) == 2
 
 
+def test_a_plain_file_in_the_folder_of_the_days_is_no_earlier_day(
+    processes: Processes, main_agent: MainAgent, runs: Path, logs: Path
+) -> None:
+    days = runs / "run_in_order"
+    days.mkdir(parents=True)
+    (days / "a note.txt").write_text("No day.", encoding="utf-8")
+
+    assert main(VALUES, processes, main_agent) == 0
+
+    assert processes.started() == lines_from(1, logs)
+
+
 def test_a_later_start_goes_on_after_an_earlier_day(
     keys: dict[str, str],
     small_log: Path,
@@ -918,6 +936,28 @@ def test_a_log_of_another_start_is_refused(
     assert stopped.value.code == 2
     message = capsys.readouterr().err.splitlines()[-1]
     assert f"--log-of-start-{number} must be the log of" in message
+    assert processes.lines == []
+
+
+@pytest.mark.parametrize("number", [1, 3, 5])
+def test_the_log_of_a_run_that_did_not_finish_is_refused(
+    number: int,
+    processes: Processes,
+    main_agent: MainAgent,
+    logs: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # A scoring refuses such a log itself, but only after the controls were paid.
+    arguments = logs_before(6, logs)
+    write_header(logs / LOGS[number], *WHAT_A_LOG_HOLDS[number], status="cancelled")
+
+    with pytest.raises(SystemExit) as stopped:
+        main([*VALUES, "--from-start", "6", *arguments], processes, main_agent)
+
+    assert stopped.value.code == 2
+    message = capsys.readouterr().err.splitlines()[-1]
+    assert f"--log-of-start-{number}: the run of this log did not finish" in message
+    assert "cancelled" in message
     assert processes.lines == []
 
 
