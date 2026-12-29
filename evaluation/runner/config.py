@@ -32,6 +32,15 @@ class EvaluationSettings(BaseSettings):
     # conversations. So they do not mix with the conversations of the product.
     runs_directory: Path = EVALUATION_FOLDER / "runs"
 
+    # The command that starts the paid runs in their order keeps its output in a
+    # folder of this name inside runs_directory. A name and not a path, because the
+    # search for the keys reads only what is inside.
+    run_in_order_folder: str = Field(default="run_in_order", pattern=r"^[\w-]+$")
+
+    # How long that command sleeps between two looks for the file that ends a
+    # wait, in seconds.
+    wait_look_seconds: float = Field(default=5, gt=0)
+
     # The longest time for one question, in seconds. It is only a last net:
     # the agent ends an answer by itself when no event comes for
     # POC_ANSWER_WAIT_SECONDS. So it is far above what an answer needs. Inspect
