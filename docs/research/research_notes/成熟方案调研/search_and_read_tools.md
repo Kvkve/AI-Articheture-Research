@@ -315,3 +315,193 @@ Notes:
 | S48 | https://github.com/vercel/ai/releases | 29 Dec | READ |
 | S48b | https://github.com/vercel/ai | Doc | READ |
 | S49 | https://github.com/assistant-ui/assistant-ui/releases | 29 Dec | READ |
+
+---
+
+## Added by the main agent on 2026-12-29
+
+The parts above are the work of `researcher` and are not changed. This part holds what the main agent did and read itself on the same day.
+
+### A look at FTS5 on the first set
+
+The script below was started on the owner's computer from a scratch folder outside the repository, against the set `first`:
+
+```
+uv run --no-sync --project <worktree>/backend python -I trial.py <folder of the set> <file of the questions> <scratch folder>
+```
+
+It read the documents as data, called no model and printed no text of a document. The query is the text of the question itself. The order of the results is `ORDER BY rank`. The output that was kept:
+
+```
+python 3.13.2 sqlite 3.54.1
+compile options with FTS: ['ENABLE_FTS3', 'ENABLE_FTS3_PARENTHESIS', 'ENABLE_FTS5']
+sqlite_compileoption_used('ENABLE_FTS5'): 1
+files: 5189 read in 0.24 s
+ids on more than one file: 0
+file names that do not start with dsid_: 0
+files with the two characters backslash-n: 1117
+empty first lines: 0 longest title: 120
+characters of a file: min 104 median 9638 p90 12571 p99 17627 max 24881
+  files over 5000 characters: 5000
+  files over 10000 characters: 2096
+  files over 20000 characters: 13
+  files over 40000 characters: 0
+kinds of source: ['confluence']
+
+== tokenizer unicode61: build 0.84 s, optimize 0.19 s, file 84.1 MB
+questions of the set first: 23
+the question itself as the query, any word, 10 results: 19 of 35 expected documents found; every expected document for 14 questions
+the same with every word needed: 21 of 23 questions find nothing
+time of a search with its excerpts: median 51.6 ms, longest 115.4 ms
+
+== tokenizer porter unicode61: build 0.84 s, optimize 0.17 s, file 81.8 MB
+questions of the set first: 23
+the question itself as the query, any word, 10 results: 14 of 35 expected documents found; every expected document for 11 questions
+the same with every word needed: 17 of 23 questions find nothing
+time of a search with its excerpts: median 57.9 ms, longest 129.4 ms
+```
+
+What this does not say:
+
+- The script puts the text into the index as it is. It does not turn the two characters `\n` into a line break, as the plan of task 6 does. Its excerpts have at most 48 words, and the plan has 64. So the numbers of the built search can differ a little.
+- It is one run on one computer, and nothing was tuned.
+
+The end of the script tries eight texts as a query, as they are and with each word in double quotes. Those lines are not in the output that was kept. Five kinds of text fail as they are, as the plan of task 6 lists them: an open quote, ` - ` between two words, an open bracket, the word `AND` alone, and an empty text. The other three gave no error: `title: x`, `x*` and `NEAR x`. With each word in double quotes, only the empty text still failed. `implementer` ran the eight texts as they are once more on 2026-12-29, against a table in memory with one made-up row and the same SQLite, and saw the same five fail.
+
+The script:
+
+```python
+"""A look at FTS5 on the first set of test documents. Reads the documents as data only.
+
+Arguments: <folder of the set> <file of the chosen questions> <folder for the trial database>.
+Prints counts, times and ids. Prints no text of a document but a few titles.
+"""
+import json
+import pathlib
+import re
+import sqlite3
+import statistics
+import sys
+import time
+
+docs = pathlib.Path(sys.argv[1])
+questions_file = pathlib.Path(sys.argv[2])
+out = pathlib.Path(sys.argv[3])
+
+print("python", sys.version.split()[0], "sqlite", sqlite3.sqlite_version)
+memory = sqlite3.connect(":memory:")
+options = [row[0] for row in memory.execute("PRAGMA compile_options")]
+print("compile options with FTS:", [o for o in options if "FTS" in o])
+print("sqlite_compileoption_used('ENABLE_FTS5'):", memory.execute("select sqlite_compileoption_used('ENABLE_FTS5')").fetchone()[0])
+
+started = time.perf_counter()
+rows = []
+ids = {}
+literal_newline = 0
+lengths = []
+title_lengths = []
+empty_titles = 0
+for path in sorted(docs.rglob("*.txt")):
+    text = path.read_text(encoding="utf-8")
+    title, _, body = text.partition("\n")
+    if not title.strip():
+        empty_titles += 1
+    document_id = path.name.split("__", 1)[0]
+    ids.setdefault(document_id, []).append(path.name)
+    if "\\n" in text:
+        literal_newline += 1
+    lengths.append(len(text))
+    title_lengths.append(len(title))
+    rows.append((document_id, path.parent.name, path.name, title, body))
+read_seconds = time.perf_counter() - started
+print("files:", len(rows), "read in", round(read_seconds, 2), "s")
+print("ids on more than one file:", sum(1 for names in ids.values() if len(names) > 1))
+print("file names that do not start with dsid_:", sum(1 for r in rows if not r[0].startswith("dsid_")))
+print("files with the two characters backslash-n:", literal_newline)
+print("empty first lines:", empty_titles, "longest title:", max(title_lengths))
+lengths.sort()
+print("characters of a file: min", lengths[0], "median", int(statistics.median(lengths)), "p90", lengths[int(len(lengths) * 0.9)], "p99", lengths[int(len(lengths) * 0.99)], "max", lengths[-1])
+for limit in (5000, 10000, 20000, 40000):
+    print("  files over", limit, "characters:", sum(1 for n in lengths if n > limit))
+print("kinds of source:", sorted({r[1] for r in rows}))
+
+for tokenizer in ("unicode61", "porter unicode61"):
+    database = out / ("trial_" + tokenizer.replace(" ", "_") + ".db")
+    database.unlink(missing_ok=True)
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "create virtual table documents using fts5("
+        "document_id unindexed, source unindexed, file_name unindexed, title, body, "
+        f"tokenize='{tokenizer}')"
+    )
+    started = time.perf_counter()
+    connection.executemany("insert into documents values (?, ?, ?, ?, ?)", rows)
+    connection.commit()
+    build_seconds = time.perf_counter() - started
+    started = time.perf_counter()
+    connection.execute("insert into documents(documents) values ('optimize')")
+    connection.commit()
+    optimize_seconds = time.perf_counter() - started
+    connection.close()
+    print(f"\n== tokenizer {tokenizer}: build {build_seconds:.2f} s, optimize {optimize_seconds:.2f} s, file {database.stat().st_size / 1e6:.1f} MB")
+    connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+
+    def as_query(text, joiner):
+        words = re.findall(r"\w+", text)
+        return joiner.join('"' + word.replace('"', '""') + '"' for word in words)
+
+    found_any = found_all = wanted = 0
+    with_all_words_nothing = 0
+    times = []
+    asked = 0
+    for line in questions_file.read_text(encoding="utf-8").splitlines():
+        question = json.loads(line)
+        if question["project"]["set"] != "first":
+            continue
+        asked += 1
+        expected = set(question["expected_doc_ids"])
+        started = time.perf_counter()
+        hits = connection.execute(
+            "select document_id, title, snippet(documents, 4, '', '', ' ... ', 48), rank "
+            "from documents where documents match ? order by rank limit 10",
+            (as_query(question["question"], " OR "),),
+        ).fetchall()
+        times.append(time.perf_counter() - started)
+        got = {hit[0] for hit in hits}
+        if expected:
+            wanted += len(expected)
+            found_any += len(expected & got)
+            found_all += 1 if expected <= got else 0
+        all_words = connection.execute(
+            "select count(*) from documents where documents match ?",
+            (as_query(question["question"], " "),),
+        ).fetchone()[0]
+        if all_words == 0:
+            with_all_words_nothing += 1
+    print(f"questions of the set first: {asked}")
+    print(f"the question itself as the query, any word, 10 results: {found_any} of {wanted} expected documents found; every expected document for {found_all} questions")
+    print(f"the same with every word needed: {with_all_words_nothing} of {asked} questions find nothing")
+    print(f"time of a search with its excerpts: median {statistics.median(times) * 1000:.1f} ms, longest {max(times) * 1000:.1f} ms")
+    for bad in ('what is "x', "a - b", "title: x", "x*", "(x", "NEAR x", "AND", ""):
+        try:
+            connection.execute("select count(*) from documents where documents match ?", (bad,)).fetchone()
+            outcome = "runs"
+        except sqlite3.Error as error:
+            outcome = "error: " + str(error)[:60]
+        quoted = as_query(bad, " OR ")
+        try:
+            connection.execute("select count(*) from documents where documents match ?", (quoted,)).fetchone()
+            outcome_quoted = "runs"
+        except sqlite3.Error as error:
+            outcome_quoted = "error: " + str(error)[:60]
+        print(f"  raw {bad!r}: {outcome} | quoted {quoted!r}: {outcome_quoted}")
+    connection.close()
+```
+
+### On the first point of "Corrections and additions to the earlier note"
+
+The sentence of `AGENTS.md` on the public domain stands in the rule for a part inside a tool. It does not widen the list of licenses for the product. So it does not settle the use of SQLite in the product. What covers SQLite is the owner's yes of 2026-12-29: the plan of task 6 in `docs/tasks.md` has the question and the answer.
+
+### The copyright of SQLite
+
+The main agent read https://www.sqlite.org/copyright.html in full on 2026-12-29, in a browser. It confirms [S2]: SQLite is in the public domain.
