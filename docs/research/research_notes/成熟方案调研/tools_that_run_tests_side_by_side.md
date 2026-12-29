@@ -137,3 +137,22 @@ Try `pytest-xdist` on its branch. Pass `-n <number>` in `check.sh` to the two ma
 - Whether any test fails side by side. Only the trial can tell.
 - A published guide on measuring test-suite speed.
 - `psutil`'s license was not read: it is already in `evaluation/uv.lock` (7.2.2) and `xdist` does not bring it.
+
+---
+
+## Added on 2026-12-29 by the check of the plan for hand-made parts
+
+`reuse-checker` read the plan of the trial before the build and searched too. The main agent wrote its points down here and did not open the pages itself.
+
+- Newer tools that run tests side by side. None is mature, so the choice of `pytest-xdist` stands:
+  - `rstest` (https://github.com/KovantAI/rstest): 0.17.0 of 2026-12-28, MIT or Apache-2.0, 6 stars, calls itself alpha.
+  - `karva` (https://github.com/MatthewMckee4/karva): 0.0.1a14 of 2026-11-25, MIT, 53 stars.
+  - `rtest` (https://github.com/hughhan1/rtest): 0.0.47 of 2026-10-15, MIT, 29 stars.
+  - `pytest-threadpool` (https://pypi.org/project/pytest-threadpool/): 0.4.0 of 2026-03-19, Apache-2.0, supports pytest only up to 9.0.2.
+  - Their licenses were taken from the data of the package or of the repository, not from the license files.
+- For starting two commands at once, one more ready-made way next to `just` and `make -j`: `concurrently` (https://github.com/open-cli-tools/concurrently), 10.1.0 of 2026-12-02, MIT, 7,879 stars. It is compared before any lines of the shell for this are merged.
+- `hyperfine` 2.0.0 of 2026-10-07: no option for mixed turns was found in it.
+- The plugin's own variable `PYTEST_XDIST_AUTO_NUM_WORKERS`: in the source of 3.9.0 it is read before any count of processors, 0 switches the workers off, and a value that is no number is ignored with a warning.
+- A closed report of the plugin tells of tests that were dropped with no message after workers crashed and the limit of restarts was used up: https://github.com/pytest-dev/pytest-xdist/issues/1461 .
+- The license files at the tags of the releases: `pytest-xdist` v3.9.0 is MIT, "Copyright (c) 2010 Holger Krekel and contributors". `execnet` v2.1.2 has the text of MIT; its file starts with the permission text and has no copyright line.
+- Not checked by it: the wheels, the issue tracker beyond the titles of issues opened since 2026-12-08, and whether 3.9.0 works with the tests of this project.
