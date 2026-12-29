@@ -40,6 +40,15 @@ Marks: `[ ]` not started, `[~]` in progress, `[x]` done.
     - The owner gets a report in Chinese: the seconds that are gained, what it costs, what was found, and the main agent's recommendation. The owner chooses whether it is merged.
   - The check of this plan for hand-made parts, on 2026-12-29, before the build: the plan passes after changes, and each is taken above. It marked a variable of the project's own for the number of workers as hand-made in a small way, because the plugin brings one: the plan uses that now. It asked to name the tool that measures and why `hyperfine` is not used, to compare the numbers of tests in each of the ten repeats, to say what "as today" means with 0 workers, and not to merge the way with no package before three ready-made ways are compared. It named four newer tools that run tests side by side, none of them mature: they are in the note now. It read both license files at the tags of the releases: MIT, and the file of `execnet` has no copyright line. It did not read the wheels and ran nothing.
   - Not in this trial: the limit of 300 seconds stays as it is; no test is made faster by a change to the test; the tests of the page and the browser test are not touched.
+  - What the trial showed, on 2026-12-29. The numbers and the tables are in the part "The trial of 2026-12-29" of the note.
+    - The time. Three whole runs of `./scripts/check.sh` in each way, in mixed turns: as today 275 to 277 seconds, the middle one 276; with the plugin 99 to 100 seconds, the middle one 99.5; with the two runs started at once 159 to 163 seconds, the middle one 161.5. So the plugin saves about 177 seconds. The run before any change took 315 seconds, more than the limit of the hook: the two wheels were fetched and unpacked next to it.
+    - The number: 6 workers, in the plugin's default mode `load`. The two long steps together took 243 seconds with 0 workers, 151 with 2, 81 with 4, 64 with 6 and 65 with 8. The mode `worksteal` was not faster.
+    - No test failed side by side. Ten more runs of the two steps with 6 workers each had the numbers of today: 502 passed and 27 skipped, and 289 passed. No worker crashed.
+    - With 0 in the variable no worker starts, and the numbers are the same. The browser step gets no workers.
+    - A failing test stops the script at its step with status 1. Found there, and older than the trial: on macOS the line "check.sh: FAILED at step" is not printed for the pytest steps of `backend/`, because the old Bash does not run the trap for a step in parentheses. It is not mended.
+    - The two wheels hold Python files only, all under MIT, with no part of another source. This was written down before the install.
+    - Changed: the two project files with their lock files, and `scripts/check.sh`. No test, no time limit and no file of GitHub's checks.
+    - Open: the times on GitHub with 6 workers on its 4 processors. In pull request #70 the job `checks` took 5 minutes 23 seconds, and `storage-on-sql-server` 54 seconds. The first pull request of this branch gives the new ones.
 
 ## Technical research
 

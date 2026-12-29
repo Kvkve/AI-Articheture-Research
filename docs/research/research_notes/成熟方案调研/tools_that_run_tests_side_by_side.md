@@ -156,3 +156,104 @@ Try `pytest-xdist` on its branch. Pass `-n <number>` in `check.sh` to the two ma
 - A closed report of the plugin tells of tests that were dropped with no message after workers crashed and the limit of restarts was used up: https://github.com/pytest-dev/pytest-xdist/issues/1461 .
 - The license files at the tags of the releases: `pytest-xdist` v3.9.0 is MIT, "Copyright (c) 2010 Holger Krekel and contributors". `execnet` v2.1.2 has the text of MIT; its file starts with the permission text and has no copyright line.
 - Not checked by it: the wheels, the issue tracker beyond the titles of issues opened since 2026-12-08, and whether 3.9.0 works with the tests of this project.
+
+---
+
+## The trial of 2026-12-29
+
+By `implementer`, on the branch `claude/trial-of-pytest-xdist`.
+
+### What the two wheels hold, read before the install
+
+The two wheels were downloaded from PyPI at about 17:05 (US Eastern Time), each into an empty folder outside the repository. The SHA-256 of each file is the one that PyPI names. They were unpacked as zip files, and nothing in them was run. The addresses: https://pypi.org/project/pytest-xdist/3.9.0/ and https://pypi.org/project/execnet/2.1.2/ .
+
+| Wheel | SHA-256 | What it holds | Terms |
+|---|---|---|---|
+| `pytest_xdist-3.9.0-py3-none-any.whl`, 48,406 bytes | `e382b84c0dbd00d6183b03ca2e10a1f39778e0fadc9f36a50096417bbb577186` | 24 files: 18 Python files under `xdist/`, and 6 files about the package | MIT: `License-Expression: MIT` in `METADATA`, and the text in `licenses/LICENSE`, "Copyright (c) 2010 Holger Krekel and contributors." |
+| `execnet-2.1.2-py3-none-any.whl`, 40,708 bytes | `67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec` | 22 files: 17 Python files and the empty file `py.typed` under `execnet/`, and 4 files about the package | MIT: `License-Expression: MIT` in `METADATA`, and the text of MIT in `licenses/LICENSE`, with no copyright line |
+
+- No compiled file, no font, no picture, no data set, no list of parts (`sboms`) and no copy of another package is in either wheel.
+- No Python file names a license of its own. Seven files of `execnet` have a copyright line in their first lines: `__init__.py`, `gateway.py`, `gateway_base.py`, `multi.py`, `rsync.py`, `rsync_remote.py` and `xspec.py`. They name Holger Krekel, Armin Rigo, Maciej Fijalkowski, Benjamin Peterson, Ronny Pfannschmidt and "others". These are read as authors of the package itself, so the files are under its MIT license. No file in the `xdist/` folder has a notice.
+- No file says that its content comes from another source. The nearest: `xdist/_path.py` says that its one function follows the interface of `py.path.local.visit()`, to make it easier to move code away from that library. It does not say that code was copied. Two files `_version.py` say that a tool made them: `vcs-versioning` and `setuptools-scm`.
+- Named and not held: the optional packages `psutil`, `setproctitle` and `filelock` of `pytest-xdist`, and `eventlet` and `gevent`, which `execnet` can use when they are installed. None of them is needed.
+- `execnet/script/` holds small programs that listen on a network port for work from another computer, and one for Windows. The project starts none of them.
+- How it was searched: the list of files, the type of each file, both `METADATA` and both license files in full, and all Python files for words such as "license", "copyright", "copied", "adapted", "based on" and for web addresses. The code was not read line by line, but for `xdist/plugin.py` in part, where the number of workers is chosen, and the programs in `execnet/script/`.
+
+By this read both packages fit the list of `AGENTS.md`, no part has terms of its own, and nothing has to be asked before the install.
+
+### How it was measured
+
+On the owner's computer: an Apple chip with 10 processors, 6 fast and 4 slow, 16 GB of memory, macOS, Bash 3.2.57. The commit was `bde5ee3` with the uncommitted change of the trial. Times are from `time` of the shell, in seconds. No other check ran next to a timed run: `pgrep` printed nothing before each whole run. "Load" is the first number of `uptime` just before the run. During some runs documents of the repository were edited, which is light work.
+
+The run as today, before any change, at 17:08: 315 seconds, load 2.5. 502 tests passed and 27 were skipped in the backend, with those of `scripts/`; 289 passed in the evaluation; 4 browser tests passed. The two wheels were downloaded and unpacked during that run. It is longer than the 300 seconds of the hook, and longer than the three later runs in the same way. The reason was not looked for.
+
+### Single runs by number of workers
+
+Both steps ran with `-n auto`, and the number came from `PYTEST_XDIST_AUTO_NUM_WORKERS`.
+
+| Workers | Backend and scripts | Load | Evaluation | Load | Both together |
+|---|---|---|---|---|---|
+| 0 | 115.7 | 2.7 | 126.9 | 2.8 | 242.6 |
+| 2 | 69.2 | 4.0 | 81.9 | 3.2 | 151.1 |
+| 4 | 36.8 | 3.1 | 44.3 | 3.5 | 81.2 |
+| 6 | 33.2 | 4.2 | 30.7 | 5.0 | 63.9 |
+| 8 | 34.1 | 6.0 | 30.8 | 5.6 | 64.9 |
+
+The two modes at 6 workers, two more runs of each in turns:
+
+| Mode | Backend and scripts | Evaluation | Both together |
+|---|---|---|---|
+| `worksteal` | 32.4 and 31.4 | 33.9 and 34.0 | 66.3 and 65.4 |
+| `load` | 32.7 and 33.1 | 30.4 and 31.0 | 63.1 and 64.0 |
+
+**Chosen: 6 workers, in the mode `load`.** 6 is the fastest for both steps together. 8 gives nothing more, and 4 costs about 17 seconds. The two modes differ by about 2 seconds, which is too little to claim. `load` is what the plugin does with `-n` alone, so it needs no option.
+
+### What the variable does
+
+- The plugin takes the number from it: the output says `created: 2/2 workers` with 2, and so on for 4, 6 and 8, in both projects.
+- With 0, no line `created:` is in the output, and the numbers are those of the run as today: 502 passed and 27 skipped, and 289 passed. The source of 3.9.0 agrees: with 0 it empties its list of processes to start.
+- The browser step gets no workers, also when the variable is 6: the output of that step has no line `created:` in the whole runs of way B. The plugin reads the variable only when `-n auto` or `-n logical` is given.
+
+### Whole runs
+
+Nine runs in mixed turns, from 17:28 to 17:55. A: `./scripts/check.sh` with 0 workers. B: with 6 workers, the default. C: a changed copy of the script, not committed, with 0 workers and the two long pytest steps started at the same time. All nine ended with status 0 and with the numbers of tests of the run as today.
+
+| Way | Run 1 | Load | Run 2 | Load | Run 3 | Load | Middle | Longest |
+|---|---|---|---|---|---|---|---|---|
+| A, as today | 274.9 | 6.2 | 276.2 | 3.8 | 276.5 | 3.7 | 276.2 | 276.5 |
+| B, the plugin | 99.5 | 3.5 | 98.5 | 3.3 | 100.4 | 2.9 | 99.5 | 100.4 |
+| C, two runs at once | 161.5 | 6.3 | 163.0 | 5.2 | 159.2 | 4.2 | 161.5 | 163.0 |
+
+By the middle runs, the plugin saves about 177 seconds and way C about 115. With the plugin about 200 of the 300 seconds of the hook are left.
+
+### Tests that fail only side by side
+
+None was found. The two steps ran ten more times with 6 workers, from 17:55 to 18:06, with a load of 3.2 to 5.9. Each of the ten had 502 passed and 27 skipped in the backend, and 289 passed in the evaluation, all with exit status 0. No output tells of a worker that crashed.
+
+| Repeat | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Backend and scripts | 33.5 | 31.3 | 32.8 | 31.4 | 31.9 | 32.0 | 31.2 | 32.0 | 31.5 | 32.5 |
+| Evaluation | 30.1 | 30.1 | 30.5 | 31.4 | 30.6 | 30.4 | 30.6 | 30.1 | 30.4 | 30.2 |
+
+The runs with workers before them, 2, 4, 6 and 8 workers and both modes, had the same numbers too.
+
+### A failure still stops the script
+
+One test that must fail was put into a new file in `backend/tests/`, and `./scripts/check.sh` ran with 6 workers. It stopped at the step "Python: pytest (backend and scripts)" with status 1, after 34 seconds: 1 failed, 502 passed, 27 skipped. No later step ran. The file was deleted, and `git status` does not show it.
+
+Seen there, and older than this trial: the line "check.sh: FAILED at step" was not printed. With the Bash 3.2 of macOS, the trap of the script does not run for a step in parentheses, and the two pytest steps in `backend/` are written that way. A script of six lines showed the same with no pytest. The script still stops. It was not changed.
+
+### GitHub
+
+- `.github/workflows/checks.yml` is not changed, so its first job gets the default of 6 workers. The runner `ubuntu-latest` has 4 processors and 16 GB of memory for a public repository, which this one is (https://docs.github.com/en/actions/reference/runners/github-hosted-runners, read on 2026-12-29 through a tool that sums up).
+- Why 6 should fit there (INFERENCE): the tests wait more than they compute. With 6 workers the backend step used about 84 seconds of processor time in about 32 seconds, which is 2.6 processors, and the evaluation about 99 in about 30, which is 3.2. Both are below 4, though the processors of the runner may be slower.
+- **Not shown: a run on GitHub.** Nothing was pushed. The first pull request shows it. If a test fails there only for lack of time, the variable can be set to a smaller number for that job.
+- The times to compare with, from pull request #70: the job `checks` took 5 minutes 23 seconds, of which `./scripts/check.sh` took 284 seconds, with 106 seconds for the tests of the backend and 127 for those of the evaluation. The job `storage-on-sql-server` took 54 seconds; it starts pytest without `-n` and is not changed.
+
+### What was not checked
+
+- A run with workers on a busy computer, where the time limits of the tests are nearest.
+- Ctrl-C during a run with workers.
+- The storage tests against a SQL Server with workers. They must not run that way.
+- A cloud session, and a computer with fewer than 6 processors.
+- The code of the two packages line by line.
