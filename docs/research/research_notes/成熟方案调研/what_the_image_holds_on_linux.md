@@ -8,6 +8,9 @@ marked. What they found is under "What `researcher` read itself". They recorded,
 what follows from a license. A second pass by `implementer` brought their reads in, and put ready
 libraries in the place of three small parsers.
 
+After a review by `reviewer`, a third pass by `implementer` added what was missing and made the lists of the commands
+again. It changed no finding. Its runs wrote into `S/fix_round/`, so that no older list was written over.
+
 ## Result in short
 
 - The image of the product for Linux on x86-64 was built and read. It holds 103 packages of
@@ -35,6 +38,9 @@ libraries in the place of three small parsers.
 - **The folder of the runtime of the SDK holds more than one binary**: 82 files, with
   other programs, scripts and a license file of Unicode. None of it was read but
   `LICENSE.md`. This is a gap. `researcher` found no list of its parts that GitHub publishes.
+- Each place that `researcher` read has one of four cases. Case 1: a license of the list of `AGENTS.md`, or no statement of terms. Case 2: a free or
+  open-source license that the list does not have. Case 3: terms that limit the use, an agreement, or terms that are no free or open-source
+  license. Case 4: no license named, or not clear which terms hold.
 - **`researcher` read 313 places of 17 keys** (192, 75 and 46), but for 17 in compiled files. Of the 313, 155 are under a license of
   the list or are false alarms, 65 are under a free license that the list does not have, 74 are case 3, and 19 are case 4: no license named, or
   not clear. The places of the other 113 keys were not read as a group.
@@ -45,6 +51,8 @@ libraries in the place of three small parsers.
 - **Case 3 only because no rating was found**, or no word on change: Latex2e in the five packages of e2fsprogs and in `bash`; `man2html` in
   `bash`; the wording `FSFULLRWD` in `gpgv`, `libp11-kit0` and Kerberos; the notices of the University of Michigan and of SWIG in Kerberos;
   of Digital Equipment Corporation and for `tst-printf.c` in `libc6` and `libc-bin`; and of eGenix in `platform.py` of Python. **For the owner.**
+- **Notices with no case of their own from a read:** a notice of Unicode in `perl-base` that is worded as an agreement, three notices of Kerberos that tie the
+  permission to the rules on export, and the "SMAIL GENERAL PUBLIC LICENSE" in `debianutils`. **For the owner.**
 - **42 parts in packages of Python, in `pip` and in Python** name a source and no terms. They come from the read of the 1,262
   lines with words of origin. **For the owner.**
 - Six parts for which the image names no terms or has no license file have a license of the list at their source: `mssqlodbc.so`,
@@ -263,7 +271,8 @@ the same name and version. The one more is `debian`, with no version. The reason
 `--package` the tool takes each file with the path `debian/copyright` for the record of a source
 package, and `ca-certificates` brings such a file as an example. It is the file of the error above.
 
-**Syft** has not run. See "What part C adds".
+**Syft 1.58.0** read the image later, in part C, without the runtime of the SDK and the compiled files of the driver of Microsoft. It names the same 103 packages as `dpkg-query -W`, with the same versions and architectures. Its licenses for them
+are no record: it keeps only the first word of a line `License:`. The note is `what_syft_holds_and_what_it_finds.md`. See "What part C adds".
 
 **The copyright files.** Each package has one. For three packages the folder is a link, and
 the file was read at the place that the link names: `libgcc-s1` and `libstdc++6` to
@@ -306,8 +315,8 @@ the whole terms are in the result, and none is cut.
 Two packages have only keys of the group `allowed`: `debconf` and `zlib1g`. This table has the
 other 101. Packages with the same expression share a row. The keys are those outside the group
 `allowed`. `gpl-3.0-plus` is accepted only together with the GCC exception in one expression,
-and that is the case in the file of `gcc-12-base` only, for some of its parts. The whole expressions are in
-`S/lists/debian_packages.jsonl`.
+and that is the case in the file of `gcc-12-base` only, for some of its parts. The whole expressions are under "The whole
+terms of each package".
 
 | Packages | Version | Keys outside the group `allowed` |
 |---|---|---|
@@ -378,13 +387,129 @@ and that is the case in the file of `gcc-12-base` only, for some of its parts. T
 | `tar` | 1.34+dfsg-1.2+deb12u1 | `bison-exception-2.2`, `gpl-2.0`, `gpl-2.0-plus`, `gpl-3.0`, `gpl-3.0-plus`, `lgpl-3.0-plus` |
 | `tzdata` | 2026f-0+deb12u1 | `public-domain` |
 
+### The whole terms of each package
+
+The license expression of the copyright file of each of the 103 packages, whole, as ScanCode Toolkit 33.0.0 gives it. The names are the keys of
+the tool. An expression says what the tool found in the file. It is no judgment, and it is on the source package, as said above. The rows come from this command:
+
+```sh
+jq -r '"| `\(.name)` | \(.version) | \(.expression) |"' S/lists/debian_packages.jsonl
+```
+
+| Package | Version | The whole expression |
+|---|---|---|
+| `adduser` | 3.134 | gpl-2.0-plus |
+| `apt` | 2.6.2 | public-domain AND (gpl-1.0-plus AND gpl-2.0-plus AND gpl-2.0) AND (gpl-2.0 AND gpl-1.0-plus) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-1.0-plus) AND bsd-new AND (mit AND gpl-2.0 AND (gpl-2.0 OR gpl-3.0) AND gpl-2.0-plus) |
+| `base-files` | 12.4+deb12u15 | gpl-2.0-plus |
+| `base-passwd` | 3.6.1 | gpl-2.0 AND public-domain AND (gpl-2.0 AND gpl-1.0-plus) |
+| `bash` | 5.2.15-2+b13 | gpl-3.0-plus AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-3.0) AND gpl-2.0-plus AND (gpl-2.0-plus AND gpl-2.0) AND (gfdl-1.3 AND gfdl-1.3-plus AND gfdl-1.1-plus) AND (latex2e AND other-permissive) AND (bsd-original-uc AND bsd-new AND mit AND historical AND other-permissive) |
+| `bsdutils` | 1:2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `ca-certificates` | 20250419~deb12u2 | gpl-2.0-plus AND mpl-2.0 |
+| `coreutils` | 9.1-1 | gpl-3.0-plus AND (gpl-3.0-plus AND bsd-original-uc AND bsd-new) AND (gpl-3.0-plus AND isc AND fsf-unlimited) AND (gpl-3.0-plus AND gfdl-1.3 AND gfdl-1.3-plus AND gfdl-1.1-plus) |
+| `dash` | 0.5.12-2 | (bsd-new AND public-domain) AND gpl-2.0-plus AND (bsd-new AND gpl-2.0-plus) |
+| `debconf` | 1.5.82 | bsd-simplified |
+| `debian-archive-keyring` | 2023.3+deb12u2 | gpl-2.0-plus |
+| `debianutils` | 5.7-0.5~deb12u1 | gpl-2.0-plus AND (gpl-2.0-plus AND (gpl-2.0-plus AND public-domain) AND public-domain AND smail-gpl AND gpl-1.0-plus) |
+| `diffutils` | 1:3.8-4 | gpl-3.0-plus AND (fsf-unlimited AND gpl-3.0-plus) AND lgpl-2.0-plus AND lgpl-2.1-plus AND (gpl-3.0-plus AND autoconf-exception-3.0 AND gpl-3.0-plus WITH autoconf-simple-exception AND gpl-3.0-plus WITH tex-exception AND (gpl-2.0-plus AND gpl-3.0)) AND gpl-2.0-plus AND (gpl-1.0-plus AND gpl-2.0-plus AND x11-xconsortium AND fsf-ap) AND gfdl-1.3 AND (lgpl-3.0-plus AND gpl-2.0-plus) AND (lgpl-3.0-plus AND gpl-2.0-plus AND (lgpl-3.0-plus OR gpl-2.0-plus) AND unknown-license-reference) AND (lgpl-3.0 AND public-domain AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND gpl-3.0-plus AND gpl-2.0-plus AND (gpl-2.0-plus AND gpl-3.0) AND fsf-unlimited AND gfdl-1.3 AND gfdl-1.3-plus AND gfdl-1.1-plus) |
+| `dpkg` | 1.21.23 | gpl-2.0-plus AND gpl-2.0 AND bsd-simplified AND public-domain AND (other-permissive AND public-domain AND gpl-2.0-plus AND gpl-2.0 AND bsd-simplified) |
+| `e2fsprogs` | 1.47.0-2+b2 | (gpl-2.0 AND gpl-2.0-plus) AND gpl-2.0 AND (lgpl-2.0 AND gpl-1.0-plus AND lgpl-2.0-plus) AND lgpl-2.0 AND (gpl-2.0 AND bsd-new) AND apache-2.0 AND (lgpl-2.0 AND gpl-2.0) AND (gpl-2.0 AND lgpl-2.0) AND (gpl-2.0 AND apache-2.0 AND isc AND (isc OR gpl-2.0-plus)) AND (gpl-1.0-plus AND mit-with-modification-obligations) AND kazlib AND latex2e AND other-copyleft AND (gpl-2.0-plus AND gpl-2.0-plus WITH tex-exception AND apache-2.0 AND bsd-new AND bsd-3-clause-tso AND gpl-2.0 AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0) |
+| `findutils` | 4.9.0-4 | gfdl-1.3-plus AND (gpl-3.0-plus AND unknown-license-reference AND fsf-ap AND gfdl-1.3-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH autoconf-simple-exception AND fsf-unlimited) AND (gpl-2.0-plus AND gpl-2.0-plus WITH autoconf-simple-exception-2.0 AND x11-xconsortium AND public-domain) AND (gpl-2.0-plus AND gfdl-1.3-plus AND gpl-3.0-plus AND gpl-1.0-plus) AND (generic-exception AND gpl-1.0-plus) AND lgpl-2.1-plus AND gpl-3.0-plus AND (lgpl-2.0-plus AND public-domain) AND lgpl-3.0-plus AND (gpl-3.0-plus AND unknown-license-reference AND lgpl-2.1-plus) AND (bsd-new AND gpl-3.0-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND lgpl-3.0 AND lgpl-3.0-plus) AND (lgpl-3.0 AND fsf-unlimited) AND fsf-unlimited AND (gpl-3.0-plus AND unknown-license-reference AND fsf-unlimited) AND lgpl-2.0-plus AND (lgpl-3.0-plus AND lgpl-2.1-plus AND isc) AND (lgpl-3.0-plus AND gpl-2.0-plus AND gpl-3.0-plus) AND (gpl-3.0-plus AND fsf-unlimited AND bsd-new AND gfdl-1.3-plus AND gpl-2.0-plus AND isc AND lgpl-2.0-plus AND gpl-3.0 AND lgpl-2.0 AND lgpl-2.1-plus AND lgpl-2.1 AND lgpl-3.0 AND lgpl-3.0-plus) |
+| `gcc-12-base` | 12.2.0-14+deb12u1 | gpl-3.0-plus WITH gcc-exception-3.1 AND bsd-new AND (uoi-ncsa AND mit) AND (mit AND gfdl-1.2 AND gcc-exception-3.1) AND lgpl-2.0-plus AND lgpl-2.1-plus AND sunpro AND gpl-2.0-plus AND (artistic-perl-1.0 OR gpl-1.0) AND zlib AND d-zlib AND gpl-3.0-plus AND gfdl-1.3-plus AND (lgpl-2.1-plus WITH gcc-exception-3.1 AND gpl-3.0-plus WITH gcc-exception-3.1) AND ((gpl-3.0 AND lgpl-2.1 AND lgpl-3.0) AND (lgpl-2.0 AND gpl-3.0) AND gpl-3.0-plus AND gnu-emacs-gpl-1988 AND (gpl-3.0 AND lgpl-2.1) AND (gpl-2.0-plus AND gpl-3.0-plus)) AND lgpl-2.1-plus WITH gcc-exception-3.1 AND (lgpl-2.0-plus AND gpl-1.0-plus) AND bsla-no-advert AND bsla AND bsd-original-uc AND flex-2.5 AND (gpl-3.0 AND gpl-2.0 AND lgpl-3.0-plus WITH cygwin-exception-lgpl-3.0-plus AND other-copyleft AND other-permissive) AND x11-lucent AND amd-historical AND hp-1986 AND nilsson-historical AND newlib-historical AND bsd-simplified AND x11-hanson AND (lgpl-2.1-plus AND lgpl-2.0-plus) AND intel-osl-1993 AND hs-regexp AND (unicode AND lgpl-2.1-plus) |
+| `gpgv` | 2.2.40-1.1+deb12u2 | gpl-3.0-plus AND (gpl-3.0-plus AND other-permissive) AND (other-permissive AND lgpl-2.1-plus) AND mit AND (gpl-3.0-plus AND bsd-new) AND (lgpl-3.0-plus AND gpl-3.0-plus) AND (gpl-3.0-plus AND other-permissive AND cc0-1.0 AND bsd-new AND fsf-unlimited-no-warranty) AND (ietf AND gpl-3.0-plus AND lgpl-3.0-plus AND lgpl-2.1-plus AND bsd-new AND mit AND cc0-1.0) |
+| `grep` | 3.8-5 | (gpl-1.0-plus AND gpl-3.0-plus) AND gpl-3.0-plus |
+| `gzip` | 1.12-1 | gpl-3.0-plus AND gfdl-1.3-plus AND (gpl-3.0-plus AND gfdl-1.3-plus AND latex2e) |
+| `hostname` | 3.23+nmu1 | gpl-2.0 |
+| `init-system-helpers` | 1.65.2+deb12u1 | bsd-new AND gpl-2.0-plus AND (gpl-2.0-plus AND bsd-new) |
+| `libacl1` | 2.3.1-3 | gpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) |
+| `libapt-pkg6.0` | 2.6.2 | public-domain AND (gpl-1.0-plus AND gpl-2.0-plus AND gpl-2.0) AND (gpl-2.0 AND gpl-1.0-plus) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-1.0-plus) AND bsd-new AND (mit AND gpl-2.0 AND (gpl-2.0 OR gpl-3.0) AND gpl-2.0-plus) |
+| `libattr1` | 1:2.5.1-4 | (gpl-2.0-plus AND gpl-2.0) AND (lgpl-2.0-plus AND lgpl-2.1-plus) |
+| `libaudit-common` | 1:3.0.9-1 | (gpl-2.0 AND lgpl-2.1) AND gpl-2.0 |
+| `libaudit1` | 1:3.0.9-1 | (gpl-2.0 AND lgpl-2.1) AND gpl-2.0 |
+| `libblkid1` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `libbz2-1.0` | 1.0.8-5+b1 | (bsd-new AND bzip2-libbzip-2010) AND (gpl-1.0-plus AND gpl-2.0) |
+| `libc-bin` | 2.36-9+deb12u15 | lgpl-2.1-plus AND (gpl-2.0-plus AND bsd-new) AND bsd-new AND historical AND isc AND (bsd-new AND carnegie-mellon-contributors) AND (bsd-new AND inner-net-2.0) AND (lgpl-2.1-plus AND lgpl-2.0-plus) AND (punycode AND ietf) AND other-permissive AND hs-regexp AND pcre AND sunpro |
+| `libc6` | 2.36-9+deb12u15 | lgpl-2.1-plus AND (gpl-2.0-plus AND bsd-new) AND bsd-new AND historical AND isc AND (bsd-new AND carnegie-mellon-contributors) AND (bsd-new AND inner-net-2.0) AND (lgpl-2.1-plus AND lgpl-2.0-plus) AND (punycode AND ietf) AND other-permissive AND hs-regexp AND pcre AND sunpro |
+| `libcap-ng0` | 0.8.3-1+b3 | lgpl-2.1-plus AND gpl-2.0-plus AND (gpl-3.0 AND lgpl-2.1-plus AND gpl-2.0-plus AND gpl-2.0) |
+| `libcap2` | 1:2.66-4+deb12u3+b1 | (bsd-new AND gpl-2.0) AND (bsd-new AND gpl-2.0-plus) AND (bsd-new AND gpl-2.0-plus AND gpl-2.0) |
+| `libcom-err2` | 1.47.0-2+b2 | (gpl-2.0 AND gpl-2.0-plus) AND gpl-2.0 AND (lgpl-2.0 AND gpl-1.0-plus AND lgpl-2.0-plus) AND lgpl-2.0 AND (gpl-2.0 AND bsd-new) AND apache-2.0 AND (lgpl-2.0 AND gpl-2.0) AND (gpl-2.0 AND lgpl-2.0) AND (gpl-2.0 AND apache-2.0 AND isc AND (isc OR gpl-2.0-plus)) AND (gpl-1.0-plus AND mit-with-modification-obligations) AND kazlib AND latex2e AND other-copyleft AND (gpl-2.0-plus AND gpl-2.0-plus WITH tex-exception AND apache-2.0 AND bsd-new AND bsd-3-clause-tso AND gpl-2.0 AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0) |
+| `libcrypt1` | 1:4.4.33-2 | lgpl-2.1-plus AND (lgpl-2.1-plus AND bsd-new AND public-domain AND bsd-zero AND bsd-simplified) AND bsd-zero AND (bsd-zero AND bsd-simplified AND public-domain AND bsd-new) AND (gpl-3.0-plus WITH autoconf-exception-3.0 AND bsd-zero AND fsf-ap AND gpl-2.0-plus WITH autoconf-simple-exception-2.0) |
+| `libdb5.3` | 5.3.28+dfsg2-1 | unknown-license-reference AND (sleepycat AND bsd-new) AND (bsd-new AND ms-pl AND (artistic-perl-1.0 OR gpl-1.0-plus) AND gpl-1.0-plus AND artistic-perl-1.0 AND x11-xconsortium) AND (mit AND mit-old-style-no-advert) AND tcl AND (newlib-historical AND warranty-disclaimer) AND (bsd-new AND gpl-3.0 AND zlib) AND (artistic-perl-1.0 AND bsd-new AND artistic-1.0) AND (artistic-perl-1.0 AND bsd-new AND gpl-1.0-plus) |
+| `libdebconfclient0` | 0.270 | (public-domain AND bsd-simplified) AND gpl-2.0-plus AND (gpl-2.0-plus AND bsd-simplified AND bsd-unmodified) |
+| `libext2fs2` | 1.47.0-2+b2 | (gpl-2.0 AND gpl-2.0-plus) AND gpl-2.0 AND (lgpl-2.0 AND gpl-1.0-plus AND lgpl-2.0-plus) AND lgpl-2.0 AND (gpl-2.0 AND bsd-new) AND apache-2.0 AND (lgpl-2.0 AND gpl-2.0) AND (gpl-2.0 AND lgpl-2.0) AND (gpl-2.0 AND apache-2.0 AND isc AND (isc OR gpl-2.0-plus)) AND (gpl-1.0-plus AND mit-with-modification-obligations) AND kazlib AND latex2e AND other-copyleft AND (gpl-2.0-plus AND gpl-2.0-plus WITH tex-exception AND apache-2.0 AND bsd-new AND bsd-3-clause-tso AND gpl-2.0 AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0) |
+| `libffi8` | 3.4.4-1 | mit AND (mit AND x11-xconsortium AND public-domain AND gpl-2.0-plus) AND gpl-3.0-plus AND (mpl-1.1 AND gpl-2.0-plus AND (mpl-1.1 OR gpl-2.0-plus OR lgpl-2.1-plus) AND (mpl-1.1 OR gpl-2.0 OR lgpl-2.0) AND lgpl-2.1 AND public-domain AND cc-pd) AND (gpl-3.0-plus AND gpl-2.0-plus AND gpl-1.0-plus AND mit AND (lgpl-3.0-plus OR gpl-2.0-plus) AND gpl-3.0) |
+| `libgcc-s1` | 12.2.0-14+deb12u1 | gpl-3.0-plus WITH gcc-exception-3.1 AND bsd-new AND (uoi-ncsa AND mit) AND (mit AND gfdl-1.2 AND gcc-exception-3.1) AND lgpl-2.0-plus AND lgpl-2.1-plus AND sunpro AND gpl-2.0-plus AND (artistic-perl-1.0 OR gpl-1.0) AND zlib AND d-zlib AND gpl-3.0-plus AND gfdl-1.3-plus AND (lgpl-2.1-plus WITH gcc-exception-3.1 AND gpl-3.0-plus WITH gcc-exception-3.1) AND ((gpl-3.0 AND lgpl-2.1 AND lgpl-3.0) AND (lgpl-2.0 AND gpl-3.0) AND gpl-3.0-plus AND gnu-emacs-gpl-1988 AND (gpl-3.0 AND lgpl-2.1) AND (gpl-2.0-plus AND gpl-3.0-plus)) AND lgpl-2.1-plus WITH gcc-exception-3.1 AND (lgpl-2.0-plus AND gpl-1.0-plus) AND bsla-no-advert AND bsla AND bsd-original-uc AND flex-2.5 AND (gpl-3.0 AND gpl-2.0 AND lgpl-3.0-plus WITH cygwin-exception-lgpl-3.0-plus AND other-copyleft AND other-permissive) AND x11-lucent AND amd-historical AND hp-1986 AND nilsson-historical AND newlib-historical AND bsd-simplified AND x11-hanson AND (lgpl-2.1-plus AND lgpl-2.0-plus) AND intel-osl-1993 AND hs-regexp AND (unicode AND lgpl-2.1-plus) |
+| `libgcrypt20` | 1.10.1-3+deb12u1 | (lgpl-2.1-plus AND gpl-2.0-plus) AND (gpl-2.0-plus AND other-permissive AND public-domain AND fsf-unlimited-no-warranty AND (lgpl-2.1-plus AND gpl-2.0-plus) AND (lgpl-2.0-plus AND gpl-1.0-plus)) AND (lgpl-2.0-plus AND lgpl-2.1-plus AND gpl-1.0-plus) AND gpl-2.0-plus AND (other-permissive AND other-copyleft) AND bsd-new AND (bsd-new OR gpl-2.0) AND (bsd-new OR gpl-1.0-plus) AND x11-xconsortium AND (public-domain AND ocb-open-source-2013) AND ocb-open-source-2013 AND gpl-2.0 |
+| `libgdbm6` | 1.23-3 | (gpl-3.0-plus AND gpl-2.0-plus) AND (gpl-3.0-plus AND gfdl-1.3-plus AND gpl-3.0 AND gpl-2.0-plus) |
+| `libgmp10` | 2:6.2.1+dfsg1-1.1 | gfdl-1.1-plus AND (gpl-2.0-plus AND lgpl-3.0-plus AND (lgpl-3.0-plus OR gpl-2.0-plus)) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-2.0-plus AND gpl-2.0 AND lgpl-3.0-plus AND lgpl-3.0) |
+| `libgnutls30` | 3.7.9-2+deb12u7 | (lgpl-2.1-plus AND gpl-3.0-plus AND (lgpl-3.0-plus AND gpl-2.0-plus)) AND lgpl-2.1-plus AND (gpl-3.0-plus AND gfdl-1.1-plus) AND gfdl-1.3-plus AND (lgpl-2.0-plus AND lgpl-3.0 AND gpl-1.0-plus AND gpl-3.0 AND gfdl-1.3) AND (lgpl-2.1-plus AND (lgpl-3.0-plus OR gpl-2.0-plus)) AND (lgpl-2.0-plus AND gpl-3.0) AND (bsd-new OR gpl-1.0-plus) AND bsd-simplified AND public-domain AND isc AND cc0-1.0 AND mit AND apache-2.0 AND (lgpl-3.0-plus AND gpl-2.0-plus) AND (mit AND lgpl-2.1-plus) AND (lgpl-2.1-plus AND (lgpl-3.0-plus AND gpl-2.0-plus)) AND ((lgpl-3.0-plus AND gpl-2.0-plus) AND mit) AND (lgpl-2.1-plus AND (lgpl-3.0-plus AND gpl-2.0-plus) AND (lgpl-3.0-plus OR gpl-2.0-plus)) AND gpl-3.0-plus AND (gpl-3.0-plus AND lgpl-2.1-plus) AND bsd-new |
+| `libgpg-error0` | 1.46-1 | lgpl-2.1-plus AND (lgpl-2.1-plus AND bsd-new) AND (lgpl-2.1-plus AND g10-permissive) AND g10-permissive AND (gpl-3.0-plus AND g10-permissive AND fsf-unlimited-no-warranty AND lgpl-2.1-plus AND bsd-new) |
+| `libgssapi-krb5-2` | 1.20.1-2+deb12u5 | (bsd-simplified AND generic-export-compliance AND cc-by-sa-3.0) AND proprietary-license AND openvision AND mit-no-advert-export-control AND brian-gladman AND bsd-new AND mit AND bsd-simplified AND michigan-disclaimer AND fsf-unlimited-no-warranty AND openldap-2.8 AND bsd-2-clause-first-lines AND cmu-uc AND nrl-permission AND mit-old-style AND (bsd-simplified AND hpnd-export-us-acknowledgement) AND bsd-original-uc AND bsd-original AND isc AND other-permissive AND rsa-md4 AND rsa-md5 AND rsa-1990 AND mit-with-modification-obligations AND (bsd-simplified OR gpl-2.0-plus) AND unknown-license-reference |
+| `libhogweed6` | 3.8.1-2 | (lgpl-3.0-plus AND gpl-2.0-plus AND ((gpl-2.0-plus OR gpl-3.0-plus) AND other-permissive AND public-domain)) AND lgpl-2.0 AND lgpl-2.0-plus AND (lgpl-3.0-plus AND gpl-2.0-plus) AND (lgpl-3.0-plus AND gpl-2.0-plus AND lgpl-2.0-plus) AND mit AND (lgpl-3.0-plus AND gpl-2.0-plus AND gpl-3.0-plus AND gpl-3.0-plus WITH tex-exception) AND (lgpl-3.0-plus AND gpl-2.0-plus AND gpl-2.0-plus WITH autoconf-simple-exception-2.0 AND gpl-3.0-plus AND autoconf-exception-3.0) AND public-domain AND gpl-2.0 AND (fsfap-no-warranty-disclaimer AND lgpl-3.0-plus AND gpl-2.0-plus AND mit) |
+| `libidn2-0` | 2.3.3-1+b1 | (gpl-3.0-plus AND lgpl-3.0-plus AND gpl-2.0-plus) AND (gpl-3.0-plus AND unicode AND gpl-2.0-plus AND lgpl-3.0-plus) |
+| `libk5crypto3` | 1.20.1-2+deb12u5 | (bsd-simplified AND generic-export-compliance AND cc-by-sa-3.0) AND proprietary-license AND openvision AND mit-no-advert-export-control AND brian-gladman AND bsd-new AND mit AND bsd-simplified AND michigan-disclaimer AND fsf-unlimited-no-warranty AND openldap-2.8 AND bsd-2-clause-first-lines AND cmu-uc AND nrl-permission AND mit-old-style AND (bsd-simplified AND hpnd-export-us-acknowledgement) AND bsd-original-uc AND bsd-original AND isc AND other-permissive AND rsa-md4 AND rsa-md5 AND rsa-1990 AND mit-with-modification-obligations AND (bsd-simplified OR gpl-2.0-plus) AND unknown-license-reference |
+| `libkeyutils1` | 1.6.3-2 | (gpl-2.0-plus AND lgpl-2.0-plus) AND (lgpl-2.0-plus AND gpl-2.0-plus) |
+| `libkrb5-3` | 1.20.1-2+deb12u5 | (bsd-simplified AND generic-export-compliance AND cc-by-sa-3.0) AND proprietary-license AND openvision AND mit-no-advert-export-control AND brian-gladman AND bsd-new AND mit AND bsd-simplified AND michigan-disclaimer AND fsf-unlimited-no-warranty AND openldap-2.8 AND bsd-2-clause-first-lines AND cmu-uc AND nrl-permission AND mit-old-style AND (bsd-simplified AND hpnd-export-us-acknowledgement) AND bsd-original-uc AND bsd-original AND isc AND other-permissive AND rsa-md4 AND rsa-md5 AND rsa-1990 AND mit-with-modification-obligations AND (bsd-simplified OR gpl-2.0-plus) AND unknown-license-reference |
+| `libkrb5support0` | 1.20.1-2+deb12u5 | (bsd-simplified AND generic-export-compliance AND cc-by-sa-3.0) AND proprietary-license AND openvision AND mit-no-advert-export-control AND brian-gladman AND bsd-new AND mit AND bsd-simplified AND michigan-disclaimer AND fsf-unlimited-no-warranty AND openldap-2.8 AND bsd-2-clause-first-lines AND cmu-uc AND nrl-permission AND mit-old-style AND (bsd-simplified AND hpnd-export-us-acknowledgement) AND bsd-original-uc AND bsd-original AND isc AND other-permissive AND rsa-md4 AND rsa-md5 AND rsa-1990 AND mit-with-modification-obligations AND (bsd-simplified OR gpl-2.0-plus) AND unknown-license-reference |
+| `libltdl7` | 2.4.7-7~deb12u1 | (gpl-2.0-plus AND gfdl-1.3-plus) AND (gpl-2.0-plus AND autoconf-simple-exception-2.0 AND gpl-2.0 AND gfdl-1.3-plus AND gfdl-1.2-plus) |
+| `liblz4-1` | 1.9.4-1 | bsd-simplified AND gpl-2.0-plus AND (gpl-2.0-plus AND bsd-simplified) AND (bsd-simplified AND gpl-2.0-plus) |
+| `liblzma5` | 5.4.1-1+deb12u2 | public-domain AND (public-domain AND lgpl-2.1-plus AND gpl-2.0-plus AND (public-domain AND gpl-2.0-plus AND gpl-3.0-plus)) AND ((other-permissive AND other-copyleft) AND public-domain-disclaimer AND (lgpl-2.1 AND gpl-2.0 AND gpl-3.0) AND public-domain) AND gpl-2.0-plus AND lgpl-2.1-plus AND other-permissive AND gpl-2.0 AND (unknown AND public-domain) AND fsf-unlimited AND (autoconf-exception-2.0 AND gpl-2.0) AND (lgpl-2.1-plus AND lgpl-2.0-plus AND lgpl-2.0 AND lgpl-2.1) AND (gpl-2.0 AND gpl-3.0 AND lgpl-2.1 AND other-copyleft AND public-domain AND lgpl-2.1-plus AND gpl-2.0-plus AND gpl-3.0-plus WITH autoconf-macro-exception AND other-permissive AND fsf-unlimited AND fsf-ap) |
+| `libmd0` | 1.0.4-2 | bsd-new AND bsd-simplified AND isc AND beerware AND public-domain |
+| `libmount1` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `libncursesw6` | 6.4-4 | mit AND x11-xconsortium AND bsd-new AND x11-fsf |
+| `libnettle8` | 3.8.1-2 | (lgpl-3.0-plus AND gpl-2.0-plus AND ((gpl-2.0-plus OR gpl-3.0-plus) AND other-permissive AND public-domain)) AND lgpl-2.0 AND lgpl-2.0-plus AND (lgpl-3.0-plus AND gpl-2.0-plus) AND (lgpl-3.0-plus AND gpl-2.0-plus AND lgpl-2.0-plus) AND mit AND (lgpl-3.0-plus AND gpl-2.0-plus AND gpl-3.0-plus AND gpl-3.0-plus WITH tex-exception) AND (lgpl-3.0-plus AND gpl-2.0-plus AND gpl-2.0-plus WITH autoconf-simple-exception-2.0 AND gpl-3.0-plus AND autoconf-exception-3.0) AND public-domain AND gpl-2.0 AND (fsfap-no-warranty-disclaimer AND lgpl-3.0-plus AND gpl-2.0-plus AND mit) |
+| `libp11-kit0` | 0.24.1-2 | bsd-new AND (other-permissive AND fsf-unlimited-no-warranty AND bsd-new) AND mit AND isc AND ibm-dhcp AND (bsd-new AND lgpl-2.1-plus AND apache-2.0) |
+| `libpam-modules` | 1.5.2-6+deb12u3 | (bsd-new AND gpl-1.0-plus AND (bsd-new OR lgpl-2.0-plus) AND gpl-2.0) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-3.0 AND gpl-1.0-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-3.0) AND bsd-new AND (lgpl-2.0-plus AND lgpl-2.0) AND public-domain AND beerware |
+| `libpam-modules-bin` | 1.5.2-6+deb12u3 | (bsd-new AND gpl-1.0-plus AND (bsd-new OR lgpl-2.0-plus) AND gpl-2.0) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-3.0 AND gpl-1.0-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-3.0) AND bsd-new AND (lgpl-2.0-plus AND lgpl-2.0) AND public-domain AND beerware |
+| `libpam-runtime` | 1.5.2-6+deb12u3 | (bsd-new AND gpl-1.0-plus AND (bsd-new OR lgpl-2.0-plus) AND gpl-2.0) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-3.0 AND gpl-1.0-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-3.0) AND bsd-new AND (lgpl-2.0-plus AND lgpl-2.0) AND public-domain AND beerware |
+| `libpam0g` | 1.5.2-6+deb12u3 | (bsd-new AND gpl-1.0-plus AND (bsd-new OR lgpl-2.0-plus) AND gpl-2.0) AND (gpl-2.0-plus AND gpl-2.0 AND gpl-3.0 AND gpl-1.0-plus) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND gpl-3.0) AND bsd-new AND (lgpl-2.0-plus AND lgpl-2.0) AND public-domain AND beerware |
+| `libpcre2-8-0` | 10.42-1+deb12u2 | bsd-new AND pcre2-exception AND x11-xconsortium AND public-domain AND bsd-simplified |
+| `libreadline8` | 8.2-1.3 | gpl-3.0-plus AND (gpl-2.0-plus AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0-plus AND lgpl-2.1-plus) AND (gfdl-1.3-plus AND gfdl-1.1-plus AND isc AND markus-kuhn-license) AND ((gpl-2.0-plus AND gpl-3.0) AND gpl-3.0) |
+| `libseccomp2` | 2.5.4-1+deb12u1 | lgpl-2.1 |
+| `libselinux1` | 3.4-1+b6 | selinux-nsa-declaration-1.0 AND gpl-2.0 AND lgpl-2.1-plus |
+| `libsemanage-common` | 3.4-1 | lgpl-2.1-plus AND gpl-2.0 |
+| `libsemanage2` | 3.4-1+b5 | lgpl-2.1-plus AND gpl-2.0 |
+| `libsepol2` | 3.4-2.1 | (lgpl-2.1-plus AND gpl-2.0 AND zlib) AND (gpl-2.0 AND gpl-1.0-plus AND other-copyleft) AND (gpl-2.0-plus AND gpl-2.0) |
+| `libsmartcols1` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `libsqlite3-0` | 3.40.1-2+deb12u2 | public-domain AND (gpl-2.0-plus AND (gpl-2.0 OR gpl-3.0) AND public-domain) |
+| `libss2` | 1.47.0-2+b2 | (gpl-2.0 AND gpl-2.0-plus) AND gpl-2.0 AND (lgpl-2.0 AND gpl-1.0-plus AND lgpl-2.0-plus) AND lgpl-2.0 AND (gpl-2.0 AND bsd-new) AND apache-2.0 AND (lgpl-2.0 AND gpl-2.0) AND (gpl-2.0 AND lgpl-2.0) AND (gpl-2.0 AND apache-2.0 AND isc AND (isc OR gpl-2.0-plus)) AND (gpl-1.0-plus AND mit-with-modification-obligations) AND kazlib AND latex2e AND other-copyleft AND (gpl-2.0-plus AND gpl-2.0-plus WITH tex-exception AND apache-2.0 AND bsd-new AND bsd-3-clause-tso AND gpl-2.0 AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0) |
+| `libssl3` | 3.0.22-1~deb12u2 | apache-2.0 AND openssl-ssleay AND (artistic-perl-1.0 OR gpl-1.0-plus) AND gpl-1.0-plus AND artistic-perl-1.0 |
+| `libstdc++6` | 12.2.0-14+deb12u1 | gpl-3.0-plus WITH gcc-exception-3.1 AND bsd-new AND (uoi-ncsa AND mit) AND (mit AND gfdl-1.2 AND gcc-exception-3.1) AND lgpl-2.0-plus AND lgpl-2.1-plus AND sunpro AND gpl-2.0-plus AND (artistic-perl-1.0 OR gpl-1.0) AND zlib AND d-zlib AND gpl-3.0-plus AND gfdl-1.3-plus AND (lgpl-2.1-plus WITH gcc-exception-3.1 AND gpl-3.0-plus WITH gcc-exception-3.1) AND ((gpl-3.0 AND lgpl-2.1 AND lgpl-3.0) AND (lgpl-2.0 AND gpl-3.0) AND gpl-3.0-plus AND gnu-emacs-gpl-1988 AND (gpl-3.0 AND lgpl-2.1) AND (gpl-2.0-plus AND gpl-3.0-plus)) AND lgpl-2.1-plus WITH gcc-exception-3.1 AND (lgpl-2.0-plus AND gpl-1.0-plus) AND bsla-no-advert AND bsla AND bsd-original-uc AND flex-2.5 AND (gpl-3.0 AND gpl-2.0 AND lgpl-3.0-plus WITH cygwin-exception-lgpl-3.0-plus AND other-copyleft AND other-permissive) AND x11-lucent AND amd-historical AND hp-1986 AND nilsson-historical AND newlib-historical AND bsd-simplified AND x11-hanson AND (lgpl-2.1-plus AND lgpl-2.0-plus) AND intel-osl-1993 AND hs-regexp AND (unicode AND lgpl-2.1-plus) |
+| `libsystemd0` | 252.39-1~deb12u2 | lgpl-2.1-plus AND cc0-1.0 AND (gpl-2.0 AND linux-syscall-exception-gpl AND mit) AND (public-domain AND public-domain-disclaimer) AND gpl-2.0-plus AND (lgpl-2.1-plus AND mit AND gpl-2.0 AND linux-syscall-exception-gpl AND gpl-2.0 WITH linux-syscall-exception-gpl AND gpl-2.0-plus AND cc0-1.0) |
+| `libtasn1-6` | 4.19.0-2+deb12u1 | (lgpl-2.1-plus AND gpl-3.0-plus) AND lgpl-2.1-plus AND ((gpl-3.0-plus AND gfdl-1.3-plus) AND gfdl-1.3) |
+| `libtinfo6` | 6.4-4 | mit AND x11-xconsortium AND bsd-new AND x11-fsf |
+| `libudev1` | 252.39-1~deb12u2 | lgpl-2.1-plus AND cc0-1.0 AND (gpl-2.0 AND linux-syscall-exception-gpl AND mit) AND (public-domain AND public-domain-disclaimer) AND gpl-2.0-plus AND (lgpl-2.1-plus AND mit AND gpl-2.0 AND linux-syscall-exception-gpl AND gpl-2.0 WITH linux-syscall-exception-gpl AND gpl-2.0-plus AND cc0-1.0) |
+| `libunistring2` | 1.0-2 | (lgpl-3.0-plus AND gpl-2.0-plus) AND (fsf-unlimited AND gpl-3.0-plus AND gfdl-1.2-plus AND gpl-2.0-plus) AND (gpl-2.0-plus AND gpl-1.0-plus WITH autoconf-simple-exception-2.0) AND (gpl-2.0-plus AND x11-xconsortium AND mit) AND (gpl-3.0-plus AND lgpl-3.0-plus AND gpl-2.0-plus AND gfdl-1.2-plus AND mit AND x11-xconsortium) |
+| `libuuid1` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `libxxhash0` | 0.8.1-1 | (bsd-new AND gpl-1.0-plus AND bsd-simplified AND gpl-2.0) AND (gpl-2.0 AND bsd-simplified AND gpl-2.0-plus) |
+| `libzstd1` | 1.5.4+dfsg2-5+deb12u1 | (bsd-new AND gpl-2.0) AND (zlib AND mit AND bsd-new AND gpl-2.0) AND (mit AND gpl-2.0 AND bsd-new) |
+| `login` | 1:4.13.1+dfsg1-0+deb12u1 | bsd-original AND bsd-new AND gpl-1.0 AND gpl-2.0-plus AND (gpl-2.0-plus AND bsd-new) AND (gpl-2.0-plus AND public-domain) AND (public-domain AND gpl-2.0-plus) AND (gpl-2.0-plus AND bsd-new AND gpl-1.0-plus AND gpl-1.0) |
+| `logsave` | 1.47.0-2+b2 | (gpl-2.0 AND gpl-2.0-plus) AND gpl-2.0 AND (lgpl-2.0 AND gpl-1.0-plus AND lgpl-2.0-plus) AND lgpl-2.0 AND (gpl-2.0 AND bsd-new) AND apache-2.0 AND (lgpl-2.0 AND gpl-2.0) AND (gpl-2.0 AND lgpl-2.0) AND (gpl-2.0 AND apache-2.0 AND isc AND (isc OR gpl-2.0-plus)) AND (gpl-1.0-plus AND mit-with-modification-obligations) AND kazlib AND latex2e AND other-copyleft AND (gpl-2.0-plus AND gpl-2.0-plus WITH tex-exception AND apache-2.0 AND bsd-new AND bsd-3-clause-tso AND gpl-2.0 AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0) |
+| `mawk` | 1.3.4.20200120-3.1 | gpl-2.0 AND (gpl-2.0 AND x11-xconsortium AND public-domain AND cc-by-3.0) |
+| `mount` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `ncurses-base` | 6.4-4 | mit AND x11-xconsortium AND bsd-new AND x11-fsf |
+| `ncurses-bin` | 6.4-4 | mit AND x11-xconsortium AND bsd-new AND x11-fsf |
+| `netbase` | 6.4 | gpl-2.0 |
+| `openssl` | 3.0.22-1~deb12u2 | apache-2.0 AND openssl-ssleay AND (artistic-perl-1.0 OR gpl-1.0-plus) AND gpl-1.0-plus AND artistic-perl-1.0 |
+| `passwd` | 1:4.13.1+dfsg1-0+deb12u1 | bsd-original AND bsd-new AND gpl-1.0 AND gpl-2.0-plus AND (gpl-2.0-plus AND bsd-new) AND (gpl-2.0-plus AND public-domain) AND (public-domain AND gpl-2.0-plus) AND (gpl-2.0-plus AND bsd-new AND gpl-1.0-plus AND gpl-1.0) |
+| `perl-base` | 5.36.0-7+deb12u4 | (gpl-1.0-plus OR artistic-perl-1.0) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus)) AND mit AND (artistic-perl-1.0 OR gpl-1.0-plus) AND gpl-3.0-plus AND unicode AND (gpl-1.0-plus AND (gpl-1.0-plus OR artistic-perl-1.0)) AND (gpl-1.0-plus AND (gpl-1.0-plus OR artistic-perl-1.0) AND (gpl-1.0-plus OR artistic-1.0)) AND zlib AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (gpl-1.0-plus OR artistic-1.0)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (gpl-1.0-plus OR artistic-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus) AND artistic-2.0) AND ((gpl-2.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-2.0-plus)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus) AND (gpl-1.0-plus OR artistic-1.0)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (gpl-2.0 OR bsd-new) AND (gpl-1.0-plus OR artistic-1.0)) AND (barr-tex AND (gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus) AND gpl-2.0-plus WITH libtool-exception-2.0 AND artistic-1.0) AND (mit AND (gpl-1.0-plus OR artistic-perl-1.0) AND (mit OR gpl-1.0-plus OR artistic-perl-1.0)) AND (mit AND (gpl-1.0-plus OR artistic-perl-1.0) AND (mit OR artistic-perl-1.0 OR gpl-1.0-plus)) AND metamail AND (artistic-perl-1.0 AND public-domain AND (artistic-2.0 AND public-domain-disclaimer)) AND bsd-new AND (mit AND (gpl-1.0-plus OR artistic-perl-1.0)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND public-domain) AND (public-domain AND cc0-1.0) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND bsd-original AND bsd-new) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND bsd-new AND ((artistic-perl-1.0 OR gpl-1.0-plus) AND bsd-new)) AND (artistic-perl-1.0 AND artistic-1.0) AND (artistic-perl-1.0 AND public-domain) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-2.0 AND public-domain-disclaimer)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND gpl-1.0-plus AND other-copyleft) AND (artistic-perl-1.0 OR artistic-dist-1.0 OR gpl-1.0-plus) AND artistic-dist-1.0 AND (artistic-perl-1.0 AND (gpl-1.0-plus OR artistic-perl-1.0)) AND (artistic-dist-1.0 OR gpl-1.0-plus) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND mit)) AND ((gpl-1.0-plus OR artistic-perl-1.0) AND (artistic-perl-1.0 OR gpl-1.0-plus) AND lgpl-2.1 AND gpl-1.0-plus AND gpl-2.0-plus AND gpl-2.0 AND artistic-perl-1.0 AND artistic-2.0 AND bzip2-libbzip-2010) AND (zlib AND mit AND bsd-new AND bsd-original AND unicode AND regexp AND ttwl AND gpl-1.0-plus AND other-copyleft AND public-domain) AND public-domain AND (public-domain AND gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND paul-hsieh-derivative) AND (bsd-x11 AND cc0-1.0 AND fsf-ap AND artistic-dist-1.0) |
+| `readline-common` | 8.2-1.3 | gpl-3.0-plus AND (gpl-2.0-plus AND (gpl-2.0-plus AND gpl-3.0) AND lgpl-2.0-plus AND lgpl-2.1-plus) AND (gfdl-1.3-plus AND gfdl-1.1-plus AND isc AND markus-kuhn-license) AND ((gpl-2.0-plus AND gpl-3.0) AND gpl-3.0) |
+| `sed` | 4.9-1+deb12u1 | (gpl-3.0-plus AND x11-xconsortium AND public-domain AND gfdl-1.3-plus AND gfdl-1.3) AND (gpl-3.0-plus AND isc) AND (bsd-original-uc AND bsd-simplified) AND (bsd-new AND boost-1.0) AND pcre |
+| `sysvinit-utils` | 3.06-4 | gpl-2.0-plus AND (gpl-2.0-plus AND gpl-3.0) AND (gpl-2.0 AND gpl-2.0-plus AND gpl-1.0-plus AND gpl-3.0) |
+| `tar` | 1.34+dfsg-1.2+deb12u1 | (gpl-3.0-plus AND gpl-3.0) AND (gpl-3.0-plus AND gpl-3.0-plus WITH bison-exception-2.2 AND (gpl-2.0-plus AND gpl-3.0)) AND lgpl-3.0-plus AND (gpl-2.0-plus AND gpl-2.0) |
+| `tzdata` | 2026f-0+deb12u1 | public-domain |
+| `usr-is-merged` | 37~deb12u1 | gpl-2.0-plus |
+| `util-linux` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `util-linux-extra` | 2.38.1-5+deb12u4 | (gpl-2.0-plus AND gpl-2.0) AND gpl-2.0 AND (gpl-3.0-plus AND gpl-2.0) AND public-domain AND (bsd-original AND mit AND bsd-new) AND bsd-new AND (bsd-new AND lgpl-2.0-plus) AND lgpl-2.0-plus AND (lgpl-2.0-plus AND lgpl-2.1-plus) AND lgpl-2.1-plus AND (lgpl-2.1-plus AND lgpl-3.0-plus) AND gpl-2.0-plus AND (gpl-2.0-plus AND public-domain AND gpl-2.0 AND gpl-3.0-plus AND bsd-new AND bsd-original AND bsd-original-uc AND bsla AND lgpl-2.0-plus AND lgpl-2.1-plus AND lgpl-3.0-plus AND mit) |
+| `zlib1g` | 1:1.2.13.dfsg-1+deb12u1 | zlib |
+
 ## The packages of Python
 
 Folders with `.dist-info`: 41 in `product/backend/.venv/lib/python3.13/site-packages`, and one,
 `pip`, in `usr/local/lib/python3.13/site-packages`. There is no other place.
 
-**The wheel of each package.** `S/scripts/every_wheel_with_pylock.py` is a copy of the script of the
-session of the night. One line differs, so that it prints every wheel:
+**The wheel of each package.** `S/scripts/every_wheel_with_pylock.py` is a copy of `wheel_sizes_with_pylock.py`, the script of the
+session of the night. The note `what_the_question_of_step_3_rests_on.md` has the whole text of that script, under "The sizes of the wheels". One line differs, so
+that the copy prints every wheel:
 
 ```diff
 83c83
@@ -394,7 +519,7 @@ session of the night. One line differs, so that it prints every wheel:
 ```
 
 ```sh
-uv run --no-sync --project W/backend python S/scripts/every_wheel_with_pylock.py W/backend linux-x86-64-glibc-2.36 no-dev list
+uv run --no-sync --project W/backend python S/scripts/every_wheel_with_pylock.py W/backend linux-x86-64-glibc-2.36 no-dev list > S/lists/wheels_selected.txt
 ```
 
 It gave 41 wheels. `parse_wheel_filename` of the library `packaging` read the tags in their names. They
@@ -463,6 +588,8 @@ No package has a folder `<name>.libs`.
   address for the list REDIST. The file `libs/LICENSING` speaks only of files for Windows, and
   those are not in this wheel. The owner agreed to the terms of the driver on 2026-12-06: see
   `docs/sources.md`.
+  Section 4 of the terms also says what the taker may not do. By 4 b: "reverse engineer, decompile or disassemble the software". By 4 e: share, publish, distribute or lend it,
+  but for the code that may be passed on. `researcher` recorded both, `reviewer` read 4 b, and `implementer` read section 4 after that.
 - **`secure`. For the owner.** 12 files in `secure/headers/` say that a text of the MDN Web Docs in
   them is under CC-BY-SA 2.5.
 - **`typing_extensions`.** Its license file holds the whole stack of the terms of Python, with the
@@ -641,10 +768,19 @@ sentence with a score of 15, and one `.pyc` file of `requests`. The full list is
 
 - 82 compiled files of Python: 78 modules in `lib-dynload`, `libpython3.13.so.1.0`, `libpython3.so`,
   `bin/python3.13` and `config-3.13-x86_64-linux-gnu/python.o`. The tool looks at the
-  text inside such a file and sees little.
+  text inside such a file and sees little. The names of the 78 are below.
 - 1,171 files `.pyc`. The tool finds a text of a license in 31 of them.
 - 14 pictures of `idlelib`, the wheel of `pip`, `var/log/apt/eipp.log.xz`, `etc/ld.so.cache` and
   `var/cache/ldconfig/aux-cache`.
+
+The 78 modules in `usr/local/lib/python3.13/lib-dynload`. Each name goes on with `.cpython-313-x86_64-linux-gnu.so`:
+
+`_asyncio`, `_bisect`, `_blake2`, `_bz2`, `_codecs_cn`, `_codecs_hk`, `_codecs_iso2022`, `_codecs_jp`, `_codecs_kr`, `_codecs_tw`, `_contextvars`, `_csv`, `_ctypes`, `_ctypes_test`, `_curses`, `_curses_panel`, `_datetime`, `_dbm`, `_decimal`, `_elementtree`, `_gdbm`, `_hashlib`, `_heapq`, `_interpchannels`, `_interpqueues`, `_interpreters`, `_json`, `_lsprof`, `_lzma`, `_md5`, `_multibytecodec`, `_multiprocessing`, `_opcode`, `_pickle`, `_posixshmem`, `_posixsubprocess`, `_queue`, `_random`, `_sha1`, `_sha2`, `_sha3`, `_socket`, `_sqlite3`, `_ssl`, `_statistics`, `_struct`, `_testbuffer`, `_testcapi`, `_testclinic`, `_testclinic_limited`, `_testexternalinspection`, `_testimportmultiple`, `_testinternalcapi`, `_testlimitedcapi`, `_testmultiphase`, `_testsinglephase`, `_tkinter`, `_uuid`, `_xxtestfuzz`, `_zoneinfo`, `array`, `binascii`, `cmath`, `fcntl`, `grp`, `math`, `mmap`, `pyexpat`, `readline`, `resource`, `select`, `syslog`, `termios`, `unicodedata`, `xxlimited`, `xxlimited_35`, `xxsubtype`, `zlib`.
+
+```sh
+LC_ALL=C comm -12 S/lists/compiled_files.txt S/lists/no_package_by_metadata.txt > S/lists/compiled_of_no_package.txt
+grep '/lib-dynload/' S/lists/compiled_of_no_package.txt | sed -E 's#.*/##; s#[.]cpython-313-x86_64-linux-gnu[.]so$##'
+```
 
 **The runtime of the SDK.** Only the names and sizes were listed, in `S/lists/runtime_files.tsv`.
 Next to `runtime.node` (192 MB) the folder holds the programs `copilot`, `copilot-launcher`,
@@ -758,7 +894,9 @@ recorded and did not judge. "No earlier answer" means that the reads name no ans
 **Terms that limit the use, or an agreement of a company or a person**
 
 - The ODBC driver of Microsoft in `mssql-python-odbc`. The read: an agreement, for use "to develop and
-  test your applications". **The owner agreed on 2026-12-06.**
+  test your applications". The terms also forbid to "reverse engineer, decompile or disassemble the software", and to lend it. **The owner agreed on 2026-12-06.**
+- **What the tool work of part A did with the compiled files of that package.** `file` and `strings` ran on them, and ScanCode Toolkit read them in its scan of the image. The brief of
+  part A named `file`, to see what a file is, and did not name `strings`. So that went beyond the brief. No file was started or taken apart. "The libraries with no license file" has what was seen.
 - The terms of Microsoft Visual Studio 2017 Tools in the same package. No file for them was found in the
   wheel for Linux. The read: they are there for `msvcp140.dll`, by inference. No earlier answer.
 - The license of the runtime of the SDK, `LICENSE.md`, of GitHub. The read: only unchanged copies, and not alone. The
@@ -766,7 +904,12 @@ recorded and did not judge. "No earlier answer" means that the reads name no ans
 - **New: OCB license 1** in `libgcrypt20`, a patent license for open-source software only. Its author wrote in 2021 that he gave up
   the patents. No earlier answer.
 - **New: the notice of OpenVision** in the four packages of Kerberos, a company's terms with acceptance. No earlier answer.
-- **New: the notice of the University of Southern California** in the same four packages, tied to the rules on export. No earlier answer.
+- **New: a notice of Unicode** in `perl-base`, lines 2369 to 2385 of the copyright file, for data files and software of Unicode. `researcher` saw no limit on the use in it, gave it **no case**, and says that
+  it is worded as an agreement. `reviewer` read lines 2369 to 2374 and quotes the words "BY DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING" and "AGREE TO BE BOUND BY". `implementer` read the place after that:
+  the words are there, and a permission to use, copy, change and sell free of charge follows. No earlier answer.
+- **New: the notice of the University of Southern California** in the same four packages of Kerberos, tied to the rules on export. No earlier answer.
+- **New: four more notices in the same four packages with the words "WITHIN THAT CONSTRAINT"**, which tie the permission to the rules on export: Apple (line 475), FundsXpress (from line 124), M.I.T.
+  with Basch and Lehman Brothers (from line 883), and CyberSAFE with M.I.T. (from line 1142). The read put the one of Apple under case 2, by inference. It gave the three others **no case**. No earlier answer.
 - **New: the "derivative license" of Paul Hsieh** in `perl-base`. Which code it covers is not clear. No earlier answer.
 - **New: the notice of the texts of the GPL and the LGPL** in `liblzma5` and `perl-base`: the license document may not be
   changed. By inference it is not on code. No earlier answer.
@@ -795,6 +938,8 @@ that reason, but where a line says more. "That I found no rating is not proof th
 - For the last four points the image still holds no text of the license for the part.
 - The programs, scripts and texts in the folder of the runtime. **They are not read.** The read of public pages: GitHub publishes no list
   of these parts that `researcher` could find.
+- The six programs for Windows of `distlib` in `pip` 26.2.2, such as `t32.exe`, `t64.exe` and `w64-arm.exe`. No file names terms for them apart from those of `distlib`. No read of part A covers them. By the
+  read of part B, for the same kind of files in `pip` 25.0, no terms were found at their source either.
 - "Used with permission": three places in `requests`, the same three in `pip`, and three in Python. The read: no terms are written in
   `_pydatetime.py` and `hp_roman8.py`. `unittest` names the terms of Python. For `requests` and `pip` two reads differ.
 - Parts of the source of Perl, where Debian assumes the terms, and two groups of files in `liblzma5`. The read: case 4, with
@@ -831,6 +976,10 @@ read. **For the other 113 keys nobody looked up how each is rated.** They are fo
 Everything under "For the owner" goes into it, with the licenses of case 2 of each read. By the reads, `mssqlodbc.so`, `microsoft-copilot-sdk`,
 OpenSSL, `libffi`, `expat` and `libmpdec` have a license of the list at their source. What stays open for them is that
 the image holds no text of it.
+
+Some notices got no case from a read, and they go into the list too: the notice of Unicode in `perl-base`, which is worded as an agreement; the three notices of
+FundsXpress, of M.I.T. with Basch and Lehman Brothers, and of CyberSAFE in the four packages of Kerberos; and the "SMAIL GENERAL PUBLIC LICENSE" in `debianutils`. So do the six programs for
+Windows in `pip`, for which nobody named terms.
 
 The licenses of case 2, brought together from the four reads. The tables in the next section name the packages:
 
@@ -1005,11 +1154,23 @@ not compare each text with those of SPDX or ScanCode; some may match a rated lic
 | FSFULLR | `findutils` |
 | NCSA; BSD-4-Clause-UC | `gcc-12-base` |
 | SunPro and Spencer-94, both by inference | `gcc-12-base` (newlib) |
-| HPND-export-US, by inference, for code of Apple | the four packages of Kerberos |
+| HPND-export-US, by inference, for code of Apple. Three more notices have the same constraint: see below | the four packages of Kerberos |
 | OLDAP-2.8 | the four packages of Kerberos |
 | Python-2.0, the whole stack of the terms of Python | `typing_extensions`; `distlib` in `pip` |
 
 The rows of `gcc-12-base` hold for `libgcc-s1` and `libstdc++6` too.
+
+**Three more notices with "WITHIN THAT CONSTRAINT".** `researcher` names their lines under "Also to look at". They have no mark of this key, so it did not count them and
+gave them no case. All four packages of Kerberos have them: `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3` and `libkrb5support0` have the same copyright file, by its SHA-256.
+`implementer` read the three places in the file of `libkrb5-3`:
+
+| Lines | Whose notice, and for what | What it says |
+|---|---|---|
+| 124 to 146 | FundsXpress, 1998, for portions of `src/lib/crypto` | Export from the United States may need a license, and getting it is the task of who exports. "WITHIN THAT CONSTRAINT": use, copy, change and distribute for any purpose without fee, if the notice stays and the name is not used in advertising |
+| 883 to 902 | M.I.T., 2008; Richard P. Basch and Lehman Brothers, 1995 | The same |
+| 1142 to 1164 | CyberSAFE, 1994, and M.I.T., for portions of `src/lib/krb5` | The same, and one condition more: who changes the software must label it as changed |
+
+The notice of Apple (line 475) has the same words. The one for `ksu` (line 816) has the constraint too, with another permission. That the three are `HPND-export-US` or a text near to it was not looked up.
 
 **Limits of this read.**
 
@@ -1117,7 +1278,9 @@ and changed copies, under the same license and with the name. Case 2.
 | CC-BY-SA 2.5 | `secure` (outside the 75 places) |
 | CC-BY-SA 3.0, for the documents, lines 54 to 56 | the four packages of Kerberos (outside the 75 places) |
 
-**Limits of this read.** Web pages came as extracts. The page of the Free Software Foundation could not be read, so every
+**The web pages.** All links of this section were opened on 2026-12-30, by the note of `researcher`. They came through a tool that gives an extract or a summary, and not the whole page.
+
+**Limits of this read.** The page of the Free Software Foundation could not be read, so every
 statement on how it rates a license is unverified. Lines 46 to 75 and 79 to 100 of the terms of the driver were not read.
 The copyright files of Kerberos, `libgcrypt20`, `perl-base` and `libdb5.3` were read in parts,
 and those of `libc6`, `libc-bin` and `libgpg-error0` by search. The sources of `myna`, `computer-use-mcp` and `copilot-computer-use`
@@ -1276,7 +1439,10 @@ page of the Free Software Foundation does not name it. Whether it is free is unv
 **No case given: the notices of Unicode** in `gcc-12-base` (line 1464), `libidn2-0` (80 to 97) and `perl-base` (154, 1236, and 2369 to 2385). No limit
 on the use was seen. The copy in `perl-base` is worded as an agreement: "AGREE TO BE BOUND". It was not compared with the text of Unicode-DFS-2016.
 
-**Limits of this read.** Web pages came as summaries or extracts. A search by words does not find a copied part with none of these
+**The web pages.** All links of this section were opened on 2026-12-30, by the note of `researcher`. They came through a tool that gives a summary or an extract, and not the whole page. Where a row says
+"search result", only that was seen.
+
+**Limits of this read.** A search by words does not find a copied part with none of these
 words. Most license files were read by search or at the needed places. The compiled files were not read: whether a part is compiled in
 is an inference. The lists of parts were read only at the matched places.
 
@@ -1288,7 +1454,7 @@ text in two places. `implementer` made this comparison from the four notes. It m
 | What | One read | Another read |
 |---|---|---|
 | Parts of Perl whose terms Debian assumes | Case 4 in the reads of the references and of the words | Case 4 too in the read of the other keys. It adds that by the sentence of `AGENTS.md`, "A file with no notice of its own counts as under the license of its package", they would be case 2 |
-| Notices of Kerberos with the constraint on export | Code of Apple, line 475: `HPND-export-US`, by inference, case 2 | The notice for `ksu`, line 816: `HPND-export-US-acknowledgement`, case 3, because no rating was found |
+| Notices of Kerberos with the constraint on export | Code of Apple, line 475: `HPND-export-US`, by inference, case 2 | The notice for `ksu`, line 816: `HPND-export-US-acknowledgement`, case 3, because no rating was found. No read gave a case to the three others with the same constraint, from lines 124, 883 and 1142 |
 | "used with permission" in `requests` and `pip` | The references: case 4, no terms named | The other keys: case 1, because the file is of `requests`, under Apache-2.0, and Werkzeug is BSD-3-Clause today |
 | `DOC/liblzma5` 179, tables that a program made, "License: none" | The other keys: case 1, because line 23 says "liblzma is in the public domain" | The words: case 4 |
 | The license file of `mssql-python`, which excepts files for Windows | The references: case 1, because those files were not found in the image | The other keys: case 3, for what the line points to |
@@ -1318,11 +1484,12 @@ The note: `docs/research/research_notes/成熟方案调研/what_syft_holds_and_w
   `debian-inspector` read the names of the wheels, the files `RECORD` and the files `status`.
 - **Read by `implementer` itself.** `LICENSE.md` of the runtime. The copyright file of `libxcrypt`. The terms of
   the ODBC driver in part. `libs/LICENSING`. The license file of `mssql-python`. A few lines of other files, where this note
-  names them, also in the second pass, for "Where the reads differ". `implementer` is an agent.
+  names them, also in the second pass, for "Where the reads differ". In the third pass: section 4 of the terms of the driver, the notice of Unicode in `perl-base`, and the notices of Kerberos with "WITHIN THAT CONSTRAINT". `implementer` is an agent.
 - **Read by `researcher`.** Four agents, which wrote four notes. The first read 191 of the 192 places with an unknown reference. The second read 60 of
   the 75 places of 14 other keys, `LICENSE.md` of the runtime, and public pages on the parts with no license named. The third read 45 of the
   46 places with a collective key. The fourth read the 1,262 lines with words of origin and the 103 lines on limits, and the
   files around the lines that name a source. Each read many of the license files only in part.
+- **Read by `reviewer`.** The change of parts A and B, on the commit `c5dd4d9`. This note takes from it: section 4 b of the terms of the driver, and the notice of Unicode in `perl-base`.
 - **Not read by anyone.** The folder of the runtime but for `LICENSE.md`. The inside of the 826 compiled files. The 17 marked places in compiled files, of which only
   the text in the list was seen. The places of the other 113 keys, as a group. The files of the 1,128
   lines that were judged plain from the list. The search for words of origin did not look at the files of the packages of Debian. The files of the old images, of which only
@@ -1437,18 +1604,51 @@ jq -r '.files[]|select(.type=="file")|[([.scan_timings[]?]|add//0),.path]|@tsv' 
 
 ### The packages of Python
 
-`S/lists/python_metadata.tsv` has the fields of `METADATA` and the lines `Tag:` of `WHEEL`, taken with
-`grep`. Then:
+`importlib.metadata` reads the fields of `METADATA` and the lines `Tag:` of `WHEEL`:
+
+```sh
+# for each of the three images <tag>
+uv run --no-sync --project W/backend python S/scripts/python_metadata.py S/volume/<tag> product/backend/.venv/lib/python3.13/site-packages usr/local/lib/python3.13/site-packages | LC_ALL=C sort > S/lists/python_metadata_<tag>.tsv
+cut -f1-3 S/lists/python_metadata_<tag>.tsv > S/lists/python_<tag>.tsv
+# the packages of the product in the new image, without the column of the folder
+grep '^\./product/' S/lists/python_metadata_amd64-task9-f4e2631.tsv | cut -f2- > S/lists/python_metadata.tsv
+```
+
+The first pass took these lists with `grep`. The third pass made them again: `python_metadata.tsv` and the three lists `python_<tag>.tsv` have the same lines as before, and only the order of the lines differs.
+
+`S/scripts/python_metadata.py`:
+
+```python
+"""python_metadata.py <image> <folder of packages> ...: one line for each package of Python: folder, name, version, the lines Tag: of WHEEL, and what METADATA says of the license."""
+import sys
+from email.parser import HeaderParser
+from importlib.metadata import distributions
+from pathlib import Path
+
+image = Path(sys.argv[1])
+for folder in sys.argv[2:]:
+    for package in distributions(path=[str(image / folder)]):
+        fields = package.metadata
+        # WHEEL has the same form as METADATA: a name, a colon and a value on each line.
+        tags = HeaderParser().parsestr(package.read_text("WHEEL")).get_all("Tag", [])
+        # Of a classifier such as "License :: OSI Approved :: MIT License" the list needs the last part, the name.
+        classifiers = [line.split(" :: ")[-1] for line in fields.get_all("Classifier", []) if line.startswith("License ::")]
+        print("./" + folder, fields["Name"], fields["Version"], ",".join(sorted(tags)), fields.get("License-Expression", ""),
+              fields.get("License", "").partition("\n")[0], ",".join(classifiers), ",".join(fields.get_all("License-File", [])), sep="\t")
+```
+
+Then:
 
 ```sh
 jq -c -L S/config --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json -f S/config/python_packages.jq T/results/image_amd64.json > S/lists/python_packages.jsonl
 jq -r '.components[]?|[.name,.version,([.licenses[]?|(.expression//.license.id//.license.name)]|join(" ; "))]|@tsv' <list of parts>
 ```
 
-`packaging` brings the names of the wheels to tags: one line for each name, version and tag. The lines `Tag:` are in
-`S/lists/wheel_tags_installed.txt` in the same form. The first pass split the names with a loop of the shell. The lists are the same.
+`packaging` brings the names of the wheels to tags: one line for each name, version and tag. `S/lists/wheel_tags_installed.txt` has the lines `Tag:` in the same form, with the
+names in small letters and with `-`, as `packaging` writes them. The first pass split the names with a loop of the shell. The lists are the same.
 
 ```sh
+jq -Rr 'split("\t") | (.[0] | ascii_downcase | gsub("[-_.]+"; "-")) as $name | .[1] as $version | .[2] | split(",")[] | [$name, $version, .] | @tsv' S/lists/python_metadata.tsv | LC_ALL=C sort > S/lists/wheel_tags_installed.txt
 uv run --no-sync --project W/backend python S/scripts/wheel_tags.py S/lists/wheels_selected.txt | LC_ALL=C sort > S/lists/wheel_tags_by_packaging.txt
 diff S/lists/wheel_tags_by_packaging.txt S/lists/wheel_tags_installed.txt
 ```
@@ -1491,7 +1691,12 @@ $list[0] as $list
    outside: ([$mine[] | all_keys] | add // [] | unique - $list.allowed)}
 ```
 
-`S/config/python_table.jq` makes the rows of the table:
+`S/config/python_table.jq` makes the rows of the table. The row of `mssql-python-odbc` was then changed by hand: the filter leaves out the files of Microsoft and writes "none" for the license files.
+
+```sh
+grep -o '[^ ]*\.whl$' S/lists/wheels_selected.txt > S/lists/wheels.txt
+jq -r --rawfile wheels S/lists/wheels.txt --rawfile metadata S/lists/python_metadata.tsv -f S/config/python_table.jq S/lists/python_packages.jsonl | sort -f
+```
 
 ```jq
 # The rows of the table of the packages of Python in the note.
@@ -1509,9 +1714,7 @@ jq -r -L S/config 'include "image"; .files[]|select(.type=="file" and ((.for_pac
 cat I/var/lib/dpkg/info/*.list | sed -E 's#^/##; s#^(lib|lib64|bin|sbin)/#usr/\1/#' | LC_ALL=C sort -u > S/lists/named_by_dpkg.txt
 uv run --no-sync --project W/backend python S/scripts/files_of_records.py I product/backend/.venv/lib/python3.13/site-packages usr/local/lib/python3.13/site-packages | LC_ALL=C sort -u > S/lists/named_by_record_metadata.txt
 LC_ALL=C sort -u S/lists/named_by_dpkg.txt S/lists/named_by_record_metadata.txt | LC_ALL=C comm -23 S/lists/all_files.txt - > S/lists/no_package_by_metadata.txt
-# no_package_by_records.txt is the list of the first pass, which the lines below read. cmp shows no difference
-cmp S/lists/no_package_by_metadata.txt S/lists/no_package_by_records.txt
-LC_ALL=C comm -23 S/lists/no_package_by_scancode.txt S/lists/no_package_by_records.txt > S/lists/only_records_name.txt
+LC_ALL=C comm -23 S/lists/no_package_by_scancode.txt S/lists/no_package_by_metadata.txt > S/lists/only_records_name.txt
 for f in I/var/lib/dpkg/info/*.list; do n=$(basename $f .list); n=${n%%:*}; sed -E 's#^/##; s#^(lib|lib64|bin|sbin)/#usr/\1/#' $f | grep -v '^\.*$' | awk -v n=$n '{print $0"\t"n}'; done > S/lists/owner_by_dpkg.tsv
 (cd I; find . -path ./product/copilot-runtime -prune -o -type f -print0 | xargs -0 file --separator '|' -N) > S/lists/file_types.txt
 grep -E '\| *(ELF|PE32|Mach)' S/lists/file_types.txt | cut -d'|' -f1 | sed 's#^\./##' | LC_ALL=C sort > S/lists/compiled_files.txt
@@ -1535,17 +1738,16 @@ for folder in sys.argv[2:]:
 ### The comparisons of the images
 
 `debian-inspector` reads the file `status`, in the sandbox of the scanner. It gave 103 packages for each of the three
-images. The first pass read the file with `awk`, into `S/lists/debian_status_<tag>.tsv`. `diff` shows no line between the two, for any
-of the three images. The line with `cut` ran on the older list.
+images. The first pass read the file with `awk`. `diff` showed no line between the two, for any
+of the three images. The line with `cut` first ran on the list of `awk`. The third pass ran it on this one, and the result is the same, byte for byte.
 
 ```zsh
 # for each image <tag>
 env -i HOME=T/home PATH=/usr/bin:/bin TMPDIR=T/tmp LANG=en_US.UTF-8 sandbox-exec -f T/scripts/no_network.sb T/env/bin/python -I -B T/scripts/debian_status.py S/volume/<tag>/var/lib/dpkg/status | sort > S/lists/debian_status_by_inspector_<tag>.tsv
-diff S/lists/debian_status_by_inspector_<tag>.tsv S/lists/debian_status_<tag>.tsv
-cut -f1-2 S/lists/debian_status_<tag>.tsv > S/lists/debian_<tag>.txt
+cut -f1-2 S/lists/debian_status_by_inspector_<tag>.tsv > S/lists/debian_<tag>.txt
 (cd S/volume/<tag>; find . -path ./product/copilot-runtime/prebuilds -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256 | awk '{h=$1;sub(/^[0-9a-f]+  \.\//,"");print $0"\t"h}' | LC_ALL=C sort) > S/lists/hashes_<tag>.tsv
 grep -i -E '(^|/)(usr/share/doc|usr/share/common-licenses)/|(licen[sc]|copying|notice|authors|copyright|third.?party)[^/	]*	' S/lists/hashes_<tag>.tsv > S/lists/license_files_<tag>.tsv
-# for each pair <one> and <two>; the list python_<tag>.tsv has the name and version of each METADATA
+# for each pair <one> and <two>; the list python_<tag>.tsv is made under "The packages of Python"
 diff S/lists/debian_<one>.txt S/lists/debian_<two>.txt
 diff S/lists/python_<one>.tsv S/lists/python_<two>.tsv
 diff S/lists/license_files_<one>.tsv S/lists/license_files_<two>.tsv
@@ -1590,6 +1792,37 @@ env -i HOME=$T/home PATH=/usr/bin:/bin TMPDIR=$T/tmp SCANCODE_CACHE=$T/cache \
   --json-pp $T/results/$2.json > $T/results/$2.log 2>&1
 ```
 
+`O/keys_with_category.tsv` is the list of the older script of the main agent. The two last lines of the first block only hold the new list against it. Nothing else needs it.
+
+### The places that `researcher` read
+
+The keys come from the categories, and the places from `S/lists/findings_with_owner.jsonl`:
+
+```sh
+awk -F'\t' '$3 !~ /^(Permissive|Copyleft|Copyleft Limited|Public Domain)$/ {print $1}' S/lists/keys_with_category_by_option.tsv > S/lists/keys_to_read.txt
+printf 'other-permissive\nother-copyleft\n' > S/lists/keys_collective.txt
+jq -r -L S/config --rawfile wanted S/lists/keys_to_read.txt -f S/config/places_of_keys.jq S/lists/findings_with_owner.jsonl | LC_ALL=C sort > S/lists/places_to_read.tsv
+awk -F'\t' '$1 == "unknown-license-reference"' S/lists/places_to_read.tsv > S/lists/places_unknown_references.tsv
+awk -F'\t' '$1 != "unknown-license-reference"' S/lists/places_to_read.tsv > S/lists/places_other_keys.tsv
+jq -r -L S/config --rawfile wanted S/lists/keys_collective.txt -f S/config/places_of_keys.jq S/lists/findings_with_owner.jsonl | LC_ALL=C sort > S/lists/places_collective_keys.tsv
+```
+
+They give 15 and 2 keys, and 267, 192, 75 and 46 places. The main agent had picked the places with commands that nobody kept. These commands were written in the third pass. `cmp` shows no difference
+between their four lists of places and those in `O`, which the agents read.
+
+`S/config/places_of_keys.jq`:
+
+```jq
+# One line for each place of the keys that are wanted: the wanted keys, the package, the file, the lines, the score, detection or clue, and the start of the text.
+include "image";
+($wanted | split("\n")) as $wanted
+| . as $file | .matches[]
+| (.terms | keys_of | unique | map(select(IN($wanted[])))) as $keys
+| select($keys != [])
+| [($keys | join(",")), $file.package, $file.path, .start_line, .end_line, .score, .place, (.text | gsub("[\n\t]+"; " ") | .[0:220])]
+| @tsv
+```
+
 ### The words of origin and the words of limits
 
 `S/scripts/words_of_origin.sh`, started with `I` and `S/lists`:
@@ -1610,10 +1843,11 @@ for list in words_strong words_strong_without_set_phrases; do
 done
 ```
 
-The second search ran in `I`, over the same files, the copyright files and `usr/share/common-licenses`:
+The second search ran in `I`, over the same files, the copyright files and `usr/share/common-licenses`. The third pass made it again: the same 103 lines, in another order.
 
 ```sh
-LC_ALL=C grep -a -H -n -i -E 'non-?commercial|personal use only|proprietary|used with permission|terms of use|no license|License: none|license.{0,20}unknown|unknown.{0,20}licen|internal use|academic|research purposes|evaluation purposes'
+cd I
+{ cat S/lists/files_for_the_word_search.txt; find usr/share/doc -name copyright -type f | LC_ALL=C sort; find usr/share/common-licenses -type f | LC_ALL=C sort; } | tr '\n' '\0' | LC_ALL=C xargs -0 grep -a -H -n -i -E 'non-?commercial|personal use only|proprietary|used with permission|terms of use|no license|License: none|license.{0,20}unknown|unknown.{0,20}licen|internal use|academic|research purposes|evaluation purposes' | LC_ALL=C cut -c1-600 > S/lists/words_of_limits.txt
 ```
 
 ## New files in the folder of the trial
@@ -1625,6 +1859,8 @@ LC_ALL=C grep -a -H -n -i -E 'non-?commercial|personal use only|proprietary|used
 - Changed by the tool itself: `packagedcode/data/cache/package_patterns_index/index_cache` in `T/env`, and
   a lock file in `T/cache`. A `.pyc` file of `packaging` in `T/env` is new.
 
-In `S`: `build/`, `tar/`, `lists/`, `config/`, `scripts/`, `page/`, `note/`, and the disk image
+Of the third pass, in `S`: `scripts/python_metadata.py`, `config/places_of_keys.jq` and `fix_round/`, with the lists that were made again.
+
+In `S`: `build/`, `tar/`, `lists/`, `config/`, `scripts/`, `page/`, `note/`, `fix_round/`, and the disk image
 `image_files.sparsebundle`, attached at `S/volume`, with the files of the three images, of the small trial and of the
 wheel of `pip`. After a restart it is no longer attached.

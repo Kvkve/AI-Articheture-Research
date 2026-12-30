@@ -17,8 +17,8 @@ what follows from a license.
 - The files of the tool name a license for the standard library only. So two public services were asked, with the
   owner's yes. deps.dev names a license for 272 of the 273, and ClearlyDefined had data for 157.
 - 235 modules are plain: deps.dev names one license, it is in the list, and ClearlyDefined names the same one or
-  has no data. 38 modules are not plain. An agent read four of these 38 at their sources, and in four more
-  the file `PATENTS`. For all others the terms are as the services name them, and nobody read their license files, but for the file `PATENTS` of eight plain modules.
+  has no data. For 137 of them both services name the same license. **The other 98 rest on deps.dev alone.** 38 modules are not plain. An agent read four of these 38 at their sources, and in four more
+  the file `PATENTS`, and for two of these, `xerrors` and `protobuf`, the file `LICENSE` too. For all others the terms are as the services name them, and nobody read their license files, but for the file `PATENTS` of eight plain modules.
 - **Asked first, and answered: a patent text of Google** in the standard library of Go and in 12 modules, next to BSD-3-Clause. It gives
   the use of patents free of charge and for good. It names no group of users and no purpose. It ends only for one who starts a patent suit about
   this implementation of Go. **The owner agreed on 2026-12-30 that Syft runs in the sandbox.** The text goes into the list of step 5.
@@ -42,6 +42,7 @@ what follows from a license.
 | Syft, for macOS on ARM | 1.58.0, commit `0849d9ac0695f61ecbfa508ae7371db90d35ddea`, built 2026-12-16 with go1.27.5, by `syft version` | the packages of the image, and the lists of parts inside compiled files |
 | ScanCode Toolkit (`scancode-toolkit-mini`) | 33.0.0 | the three files of text of the archive, and the texts of four licenses from its own data |
 | `jq`, of macOS | 1.7.1 | the list of parts, and the answers of the two services |
+| `debian-inspector`, which came with ScanCode Toolkit. Apache-2.0, BSD-3-Clause and MIT, by `scancode_trial.md` | 31.1.1 | the names of the licenses in the copyright files of Debian |
 | `curl`, of macOS | 8.7.1 | the downloads and the requests, by the main agent |
 | `shasum`, `tar`, `file`, `strings`, `grep`, `awk`, `cut`, `sort`, `comm`, `cmp`, `join` | as macOS 15.7.8 has them | |
 
@@ -85,6 +86,7 @@ tar -xOzf Y/download/syft_1.58.0_darwin_arm64.tar.gz <name> | cmp - Y/unpacked/<
 ### The license of Syft
 
 ```sh
+mkdir -p T/inputs/syft_text_files && cp Y/unpacked/LICENSE Y/unpacked/README.md Y/unpacked/CHANGELOG.md T/inputs/syft_text_files/
 zsh T/scripts/scan_with_times.sh syft_text_files 600 T/inputs/syft_text_files
 ```
 
@@ -179,7 +181,11 @@ ClearlyDefined, by license:
 | a name that begins with `LicenseRef` | 9 |
 | other expressions with more than one license | 7 |
 
-Of the 157 modules with data, 137 have the same license in both answers.
+Of the 157 modules with data, 137 have the same license in both answers. These are 137 of the 235 plain modules. The other 98 plain modules have no data at ClearlyDefined, so they rest on deps.dev alone:
+
+```sh
+jq -Rr 'split("\t") | select((.[3]=="") or (.[3]|contains("|")) or ((.[4]!="(no data)") and (.[4]!=.[3])) | not) | if .[4]=="(no data)" then "deps.dev alone" else "the same in both" end' Y/lookups/joined.tsv | sort | uniq -c
+```
 
 ### The 38 modules that are not plain
 
@@ -255,6 +261,8 @@ The saved answers of ClearlyDefined name a file for most of these findings:
 | `lzip-go` | `README.md` and other files of text; a page of its manual; `testdata/test.txt` | CC-BY-4.0; also CPAL-1.0; GPL-2.0 |
 | `mikelolasagasti/xz` | seven files `dec_*.go` and `reader.go`, tests and the readme | public domain, next to 0BSD for the module |
 | `plist` | `LICENSE` | BSD-2-Clause-Views, BSD-3-Clause, and something that it could not name |
+| `go-textseg` | `LICENSE` | Apache-2.0, MIT, and "NOASSERTION": something that it could not name. deps.dev names Unicode-DFS-2016 for the module |
+| `filepath-securejoin` | `pathrs-lite/internal/gocompat/README.md` | an unknown reference to a license |
 
 ### The four modules that `researcher` read
 
@@ -379,7 +387,7 @@ The rule in `AGENTS.md` has three kinds of parts that are not under a license of
 |---|---|
 | Terms that limit who may use a part or for what, or that are no free or open-source license: **the owner is asked first** | The patent text of Google in the standard library of Go and in 12 modules. The owner was asked, and agreed to the run |
 | No license named, or not clear which terms hold: **the owner is told** | The six points under "To tell, no question" |
-| A free or open-source license that the list does not have: recorded | `xi2/xz`: public domain, by a clear statement of its authors. `go-digest`: CC-BY-SA-4.0, which `AGENTS.md` counts as free for a text. ImageMagick for `xxhash`, if it is no false match. GPL-2.0-or-later for `tools-golang` as one side of a choice |
+| A free or open-source license that the list does not have: recorded | `xi2/xz`: public domain, by a clear statement of its authors. `go-digest`: CC-BY-SA-4.0, which `AGENTS.md` counts as free for a text. ImageMagick for `xxhash`, if it is no false match. GPL-2.0-or-later for `tools-golang` as one side of a choice. By the answers of the services only: the source files of `mikelolasagasti/xz`, public domain; ICU, next to MIT, in the file `LICENSE` of `saintfish/chardet`; bzip2-1.0.6 for `bzip2/prefix.go` of `dsnet/compress`; and BSD-2-Clause-Views for `plist`, if the word "BSD" in the list does not cover it |
 
 ## How Syft was run
 
@@ -432,7 +440,13 @@ A folder of made-up files, in `T/inputs/syft_trial/`, tried the patterns and the
 - By default Syft writes only the files of a package into its result. The setting `file.metadata.selection: all` in `T/scripts/syft_settings.yaml` makes it write every file that it met. So the result can prove what was not met.
 
 A second trial tried the reader for Rust. `make_file_with_list.py` writes a tiny made-up file with a list of two parts, as `cargo auditable` puts it: packed JSON in a section `.dep-v0`. **Syft named both parts, with `cargo-auditable-binary-cataloger`.** So when it finds none
-in a real file, that is not because the reader does not work. The form of such a list is the own knowledge of `implementer`, and Syft read it.
+in a real file, that is not because the reader does not work. The form of such a list is published: [`PARSING.md` of `cargo-auditable`](https://github.com/rust-secure-code/cargo-auditable/blob/master/PARSING.md) names the section `.dep-v0`, and JSON in it that is packed with zlib.
+`reuse-checker` read that page on 2026-12-30, through a tool that gives an extract.
+
+**Why this script is the project's own.** It is for this one trial: the reader needs a file in which a list is known to be, and no such file was known on the computer. `reuse-checker` names two ready ways. Nobody tried them:
+
+- `cargo auditable` makes a real program with such a list. It was not taken because it is a download, and the owner would be asked first. By `reuse-checker`: 0.7.8 of 2026-11-25, 386,700 bytes for macOS on ARM. Its license was not checked, nor whether Rust 1.67.1, which is on the computer, is new enough.
+- `llvm-objcopy --add-section` puts a section into a file that exists. It is on the computer, in LLVM 19.1.7 of Homebrew. It was not taken because LLVM is under Apache-2.0 with the LLVM exception. `AGENTS.md` accepts that for a part inside a package and not for a tool itself, so the owner would be asked first.
 
 ## The image
 
@@ -457,6 +471,7 @@ the folder for this. An archive of `docker save` was not tried.
 
 ```sh
 P=product/backend/.venv/lib/python3.13/site-packages; J=T/results/syft_image.json
+mkdir -p L
 (cd I; find product/copilot-runtime -type f; find $P/mssql_python $P/mssql_python_odbc -type f \( -name '*.so*' -o -name '*.rll' \)) | LC_ALL=C sort > L/left_out.txt
 (cd I; find . -type f | sed 's|^\./||') | LC_ALL=C sort > L/image_all_files.txt
 jq -r '.files[]|select(.metadata.type=="RegularFile")|.location.path|ltrimstr("/")' $J | LC_ALL=C sort > L/image_files_met.txt
@@ -490,19 +505,34 @@ the type `deb`, from a note inside `libsystemd.so.0.35.0` and `libudev.so.1.7.5`
 
 ### The licenses of the packages of Debian
 
-**The report of the first word holds in Syft 1.58.0.** The first word of each line `License:` was taken from the copyright files with `sed` and held against the names that Syft gives.
+**The report of the first word holds in Syft 1.58.0.** `debian-inspector`, the library that came with ScanCode Toolkit, reads the copyright files: `is_machine_readable_copyright` says which files are machine-readable, and `DebianCopyright.from_file` gives the name in each field `License:`. The first word of each name was held against the names that Syft gives.
 
 ```sh
 jq -r '.artifacts[]|select(.type=="deb")|[.name,(.locations[]|select(.path|endswith("/copyright"))|.path)]|@tsv' T/results/syft_image.json > L/copyright_files.tsv
-zsh L/first_words.sh L/copyright_files.tsv I > L/first_words.tsv
+env -i HOME=T/home PATH=/usr/bin:/bin TMPDIR=T/tmp LANG=en_US.UTF-8 sandbox-exec -f T/scripts/no_network.sb T/env/bin/python -I -B T/scripts/debian_license_names.py L/copyright_files.tsv I > L/license_names.tsv
+awk -F'\t' '{split($2, words, " "); print $1"\t"words[1]}' L/license_names.tsv | LC_ALL=C sort -u > L/first_words.tsv
 jq -r '.artifacts[]|select(.type=="deb")|.name as $n|.licenses[]|select(.type=="declared")|[$n,.value]|@tsv' T/results/syft_image.json | LC_ALL=C sort -u > L/syft_words.tsv
-LC_ALL=C comm -3 L/first_words.tsv L/syft_words.tsv
-# for each copyright file: the lines "Format:", the lines "License:", and those of them with more than one word
-grep -c '^Format:' <file>; grep -cE '^License:' <file>; grep -cE '^License: +[^ ]+ +[^ ]' <file>
+LC_ALL=C comm -23 L/first_words.tsv L/syft_words.tsv    # three lines, see below
+# the machine-readable files, the names, the names with more than one word, and the packages that have such a name
+cut -f1 L/license_names.tsv | sort -u | wc -l
+wc -l < L/license_names.tsv
+awk -F'\t' '$2 ~ / /' L/license_names.tsv | wc -l
+awk -F'\t' '$2 ~ / / {print $1}' L/license_names.tsv | sort -u | wc -l
+# what only Syft has, and whether the same copyright file points to /usr/share/common-licenses/<name>
+LC_ALL=C comm -13 L/first_words.tsv L/syft_words.tsv > L/only_syft_words.tsv
+while IFS=$'\t' read -r package name; do grep -q -F "/usr/share/common-licenses/$name" I/usr/share/doc/$package/copyright && echo yes || echo no; done < L/only_syft_words.tsv | sort | uniq -c
+# the packages whose file is not machine-readable, those for which Syft names no license, and how many of the files point to common-licenses
+cut -f1 L/license_names.tsv | LC_ALL=C sort -u | LC_ALL=C comm -13 - <(cut -f1 L/copyright_files.tsv | LC_ALL=C sort) > L/not_machine_readable.txt
+jq -r '.artifacts[]|select(.type=="deb" and ([.licenses[]|select(.type=="declared" and (.value|startswith("sha256:")|not))]|length)==0)|.name' T/results/syft_image.json | LC_ALL=C sort | diff - L/not_machine_readable.txt
+while read -r package; do grep -l -F /usr/share/common-licenses/ I/usr/share/doc/$package/copyright; done < L/not_machine_readable.txt | wc -l
 ```
 
+**The number that this note keeps is 390 names in 33 packages.** The library counts 391 in 34. The one more is in `liblzma5`: the field `License:` in the head of that file has no name on its line, and prose stands below it, "Different licenses apply to different files in this package. Here". The
+library takes the first line of the prose for the name. It is no name of a license, so it is not counted. For the same reason the library gives 472 pairs of a package and a first word, and this note has 471. The first pass had read the files with `sed` and `grep`, in a small script `first_words.sh`. The
+library takes its place: `reuse-checker` found the script hand-made. Apart from this one line the 471 pairs are the same, by `diff`.
+
 - 85 of the 103 packages have a machine-readable copyright file, with a line `Format:`. These have 1,643 lines `License:`. **390 of them, in 33 packages, have more than one word, and Syft keeps the first word only.** No name of a license in the result has a blank in it.
-- Of the 471 pairs of a package and a first word, Syft has 469. The two others: `none` for `liblzma5`, which names no license, and `CC0-1.0` for `perl-base`. In that file the two lines are "License:  CC0-1.0", with two blanks. **Syft misses such a line.** That the second blank is the reason is an inference.
+- Of the 471 pairs of a package and a first word, Syft has 469. The first command with `comm` prints three lines: the word "Different" of the prose in `liblzma5`, and two more. The two others: `none` for `liblzma5`, which names no license, and `CC0-1.0` for `perl-base`. In that file the two lines are "License:  CC0-1.0", with two blanks. **Syft misses such a line.** That the second blank is the reason is an inference.
 - Syft has 132 more pairs. Each of them is a name such as `GPL-2` for which the same file points to `/usr/share/common-licenses/`. A search for each of the 132 found that path.
 - **18 packages have no line `Format:`, and for exactly these Syft names no license.** It gives the SHA-256 of the copyright file in the place of a name: `base-files`, `debian-archive-keyring`, `gcc-12-base`, `libc-bin`, `libc6`, `libcrypt1`, `libgcc-s1`, `libgcrypt20`, `libgnutls30`, `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`,
   `libkrb5support0`, `libselinux1`, `libsemanage-common`, `libsemanage2`, `libstdc++6` and `libtasn1-6`. All 18 files point to `/usr/share/common-licenses/`, and Syft does not use that for them.
@@ -569,11 +599,14 @@ find B/unpacked/scan B/browser B/ffmpeg B/npm/*_unpacked -name '*msodbc*' -o -na
 `.obj` of `greenlet`, two files `.a` of `numpy`, and `webp_codec.wasm` of `playwright`.
 
 ```sh
-# L/grep_files.txt: the 381 files of B/lists/compiled_files_wheels.txt, the two .node, and each file of the browser and of ffmpeg that `file` calls ELF
+# L/grep_files.txt: the 381 compiled files of the wheels, the two .node, and the programs of the browser and of ffmpeg that Syft met
+{ cut -d'|' -f1 B/lists/compiled_files_wheels.txt | sed "s#^#B/unpacked/scan/#"; ls B/npm/*_unpacked/package/*.node; for run in ffmpeg browser; do jq -r --arg folder B/$run '.files[]|select(.executable)|$folder+.location.path' T/results/syft_$run.json; done; } > L/grep_files.txt
 tr '\n' '\0' < L/grep_files.txt | LC_ALL=C xargs -0 grep -l -a -F '.dep-v0'
 LC_ALL=C comm -13 L/left_out.txt A/lists/compiled_files.txt > L/image_compiled_read.txt
 (cd I; tr '\n' '\0' < L/image_compiled_read.txt | LC_ALL=C xargs -0 grep -l -a -F '.dep-v0')
 ```
+
+The command that makes `L/grep_files.txt` was written after the review by `reviewer`. It gives the same 389 names as the list that was searched, in another order. The search itself was not run again.
 
 ## What is left unseen
 
@@ -594,11 +627,18 @@ For none of these files did ScanCode Toolkit or Syft give a list of the parts in
 | The checks | `ffmpeg-linux` | 1 |
 | **The checks, together** | | **389** |
 
+The split of the 813 files of the image that were not left out, 717, 82, 8 and 6:
+
+```sh
+cut -f1 A/lists/owner_by_dpkg.tsv | LC_ALL=C sort -u | LC_ALL=C comm -12 - L/image_compiled_read.txt > L/of_debian.txt; wc -l < L/of_debian.txt
+LC_ALL=C comm -23 L/image_compiled_read.txt L/of_debian.txt | sed -E 's#^product/backend/\.venv/.*#packages of Python#; s#^usr/local/lib/python3\.13/site-packages/pip/.*#pip#; s#^usr/local/.*#Python itself#' | sort | uniq -c
+```
+
 - For seven wheels a list of parts lies next to the file: `cryptography`, `pydantic_core` and `mssql-python-rs` in the image, and `ast_serialize`, `jiter`, `rpds_py` and `ruff` in the checks. It says what the makers name, and not what is in the file.
 - For the browser and for some wheels, such as `numpy` and `pyarrow`, a license file names parts. The notes of part A and part B have them.
 - Syft gives a name and a version for `python3.13` and `node`. That is no list of their parts.
 - The compiled files of the eight wheels that the image and the checks share are counted in the image only.
-- The plan names `cargo-about` as the reserve for the parts of Rust. It needs Rust and downloads, so the owner is asked first. It was not used.
+- The plan names `cargo-about` as the reserve for the parts of Rust. Rust 1.67.1 is on the computer, at `/usr/local/bin/cargo`: `reuse-checker` found it, and `ls -l` shows a link into the folder of Homebrew for that version. `cargo-about` itself is a download, so the owner is asked first. It was not used.
 
 ## For the owner
 
@@ -626,29 +666,55 @@ From the runs of Syft, also with no question:
 | `rolldown-binding.linux-x64-gnu.node`, `lightningcss.linux-x64-gnu.node` and the compiled file of `tiktoken` | Built from Rust, with no list of parts inside or next to them. What is built into the first two stays unseen |
 | The six programs for Windows in `pip` 26.2.2 in the image, `Simple Launcher` 1.1.0.14 | Syft names no license for them |
 
+### The work went beyond its brief in one place
+
+`implementer` ran one `grep` for the name of the section `.dep-v0` over the 389 compiled files of the checks and the 813 of the image. The brief of part C asked only for Syft on a compiled file. That went beyond the brief. Nothing was started. The search did not touch the folder of the
+runtime of the SDK or the 13 compiled files of the two packages of Microsoft.
+
 ## For the list of step 5
 
-- The patent text of Google in the standard library of Go and in 12 modules inside Syft, next to the seven patent texts of step 2.
-- From the runs of Syft: no new part under other terms. What is left unseen is above.
+Everything under "For the owner" goes into it: the patent text of Google in the standard library of Go and in 12 modules inside Syft, next to the seven patent texts of step 2, and the points to tell. Among these are the two texts on tests that may limit the use, the JSON license and the license of the W3C for a test
+suite, and `Simple Launcher`, for which no license is named.
+
+The free or open-source licenses, by their names, that the list of `AGENTS.md` does not have. For a part inside a tool the list does not apply, so this is a record:
+
+| License | Part | Who says so |
+|---|---|---|
+| Public domain | `xi2/xz`, the whole module | Its authors, by the read of `researcher` |
+| Public domain | `mikelolasagasti/xz`, seven source files, tests and the readme. The module is under 0BSD | ClearlyDefined |
+| ICU | `saintfish/chardet`, the file `LICENSE`, next to MIT, and `icu-license.html` | ClearlyDefined |
+| bzip2-1.0.6 | `dsnet/compress`, `bzip2/prefix.go`: a source file, and no test | ClearlyDefined |
+| BSD-2-Clause-Views | `plist`, next to BSD-3-Clause. The list says "BSD" with no more words | both services |
+| GPL-2.0-or-later | `spdx/tools-golang`, as one side of a choice. The other side is Apache-2.0 | `researcher`, at the source |
+| CC-BY-SA-4.0 | `go-digest`, for the documentation, by inference | both services |
+| ImageMagick | `OneOfOne/xxhash`, if it is no false match. `researcher` takes it for one, by inference | ClearlyDefined |
+| Unicode-DFS-2016 | `go-textseg`. The list has it only for a part inside the installed files of a package | deps.dev |
+
+More names stand only on files of tests, documents and settings, by ClearlyDefined. That such files are not in the program is an inference: GPL-2.0-or-later (`go-diskfs`), the GPL (`go-lzo`), GPL-2.0 and CPAL-1.0 (`lzip-go`), CC-BY-3.0 as one side of a choice (`chardet`), W3C (`json-gold`), Python-2.0
+(`protoc-gen-validate`) and OpenSSL (the two files `.bouncer.yaml`). Apart from ImageMagick, nobody looked up here how these licenses are rated.
+
+From the runs of Syft: no new part under other terms. What is left unseen is above.
 
 ## Who read what
 
 - **Read by a tool.** ScanCode Toolkit read the three files of text of the archive. `grep` took the modules out of the program, and `strings` its text. `jq` read the list of parts and the
   546 saved answers. The two services had read the files of the modules before, with their own tools.
+  `debian-inspector` read the copyright files of Debian.
   Syft read the image, the two packages of npm, the browser, `ffmpeg` and the 26 wheels. `grep` searched the compiled files for the name of one section.
 - **Read by `implementer` itself.** The lines of `README.md` on licenses. The texts of the patent license and of the Developer Certificate of Origin, in the data of ScanCode Toolkit. The rows of the 38
   modules. The list of files with licenses, but for those of `licensecheck`. `implementer` is an agent.
 - **Read by `researcher`.** Four modules at their sources, in part, and the pages on the seven ways. The file `PATENTS` of 12 more modules and of the standard library, three files `LICENSE`, and pages on how others rate the text.
-- **Read by `reuse-checker`.** The code and the documentation of Syft 1.58.0, in extracts. What this note takes from it: the order in which Syft loads an image and leaves out files.
+- **Read by `reuse-checker`.** The code and the documentation of Syft 1.58.0, in extracts. What this note takes from it: the order in which Syft loads an image and leaves out files. In its check before the merge, in extracts too: `PARSING.md` and the list of releases of `cargo-auditable`.
+- **Read by `reviewer`.** The change of part C, on the commit `9b194bb`. After it `implementer` added what was missing, and wrote the commands that had not been kept. No finding changed.
 - **Not read by anyone.** The inside of the compiled files under "What is left unseen". The files of the other 257 modules. For two of them, `golang.org/x/oauth2` and `google.golang.org/api`, `researcher` saw the names of the files at the root. The code of the program.
 
 ## The small files of this read
 
 The main agent wrote the first three scripts, in `Y/scripts/`. Its second run of the first and the third on 2026-12-30 gave the same four files, and `cmp` of `implementer` saw it too.
-`lookup.sh` was not run again.
+`lookup.sh` was not run again. The main agent had given `make_addresses.sh` a list of its own, `Y/lists/dep_from_program.tsv`. `Y/part_c/dep.tsv` has the same bytes, by `cmp`, and gives the same addresses.
 
 ```sh
-zsh Y/scripts/make_addresses.sh Y/lists/dep_from_program.tsv > Y/lists/lookup_addresses.tsv
+zsh Y/scripts/make_addresses.sh Y/part_c/dep.tsv > Y/lists/lookup_addresses.tsv
 zsh Y/scripts/lookup.sh Y/lists/lookup_addresses.tsv Y/lookups/depsdev Y/lookups/clearlydefined Y/lookups/status.tsv
 zsh Y/scripts/make_license_lists.sh Y/lookups Y/lookups
 zsh Y/part_c/not_plain.sh Y/lookups/joined.tsv > Y/part_c/not_plain.tsv
@@ -884,16 +950,24 @@ sections = section(0, 0, 0, 0) + section(names.index(b".dep-v0"), 1, packed_at, 
 Path(sys.argv[1]).write_bytes(head + packed + names + sections)
 ```
 
-`first_words.sh`:
+`T/scripts/debian_license_names.py`:
 
-```sh
-#!/bin/zsh
-# first_words.sh <list with a tab: package, copyright file> <folder of the image>: the first word of each line "License:" of each machine-readable copyright file.
-set -eu
-while IFS=$'\t' read -r package file; do
-  grep -q '^Format:' $2$file || continue
-  sed -n -E 's/^License: *([^ ]+).*/\1/p' $2$file | sed "s|^|$package	|"
-done < $1 | LC_ALL=C sort -u
+```python
+"""debian_license_names.py <list with a tab: package, copyright file> <folder of the image>: package and license name of each field "License:" of each machine-readable copyright file, as `debian_inspector` reads it."""
+import sys
+from pathlib import Path
+
+from debian_inspector.copyright import DebianCopyright, is_machine_readable_copyright
+
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    package, file = line.split("\t")
+    location = sys.argv[2] + file
+    if not is_machine_readable_copyright(Path(location).read_text(encoding="utf-8", errors="replace")):
+        continue
+    for paragraph in DebianCopyright.from_file(location).paragraphs:
+        license = getattr(paragraph, "license", None)
+        if license and license.name:
+            print(package, license.name, sep="\t")
 ```
 
 The two trials. `F` is `T/inputs/syft_trial/folder`, and `G` is `T/inputs/syft_trial_list`:
@@ -903,7 +977,8 @@ zsh T/scripts/make_syft_trial.sh
 zsh T/scripts/syft_in_sandbox.sh syft_trial_control scan dir:F -c T/scripts/syft_settings.yaml --override-default-catalogers image -vv -o json
 # syft_trial: the same with --base-path F and the four --exclude of the image
 jq -r '.artifacts[]|.name+"  "+([.locations[].path]|join(" "))' T/results/syft_trial.json; jq -r '.files[]?.location.path' T/results/syft_trial.json
-uv run --no-sync python T/scripts/make_file_with_list.py G/made_up.so
+mkdir -p G
+uv run --no-sync --project W/backend python T/scripts/make_file_with_list.py G/made_up.so
 zsh T/scripts/syft_in_sandbox.sh syft_trial_list scan dir:G --base-path G -c T/scripts/syft_settings.yaml -vv -o json
 ```
 
@@ -915,4 +990,5 @@ zsh T/scripts/syft_in_sandbox.sh syft_trial_list scan dir:G --base-path G -c T/s
 - In `Y/part_c/`: the scripts `not_plain.sh`, `rows.sh`, `files_with_licenses.sh` and `license_texts.py`, and the lists that they and the commands above write.
 - From the runs, in `T`: `scripts/syft_in_sandbox.sh`, `syft_settings.yaml`, `syft_settings_overlap.yaml`, `make_syft_trial.sh` and `make_file_with_list.py`; `inputs/syft_trial/` and `inputs/syft_trial_list/`; in `results/`, a file `.json` and a file `.log` for each run named
   above, and for `syft_help`, `syft_help_cataloger` and `syft_help_config`; more lines in `results/times.log`; and the empty cache of Syft in `cache/syft/`. No script that was there before was changed.
-- From the runs, in `Y`: `part_c/second_half/`, with `first_words.sh`, the lists that the commands above write, and the scripts that put the text into the documents.
+- After the review: `T/scripts/debian_license_names.py`, and `Y/part_c/fix_round/` with the lists that were made again. No older list was written over.
+- From the runs, in `Y`: `part_c/second_half/`, with `first_words.sh`, which the library has replaced, the lists that the commands above write, and the scripts that put the text into the documents.

@@ -34,6 +34,8 @@ wheels that are also in the image, which part A read.
   for macOS does not show that. Its folder has no word on it. **For the owner.**
 - `pip` 25.0, with which the wheels were fetched, carries 18 packages of others. For eleven of them
   its files name no license. **For the owner.**
+- Each place that `researcher` read has one of four cases. Case 1: a license of the list of `AGENTS.md`, or no statement of terms. Case 2: a free or open-source license that the list
+  does not have. Case 3: terms that limit the use, an agreement, or terms that are no free or open-source license. Case 4: no license named, or not clear which terms hold.
 - **`researcher` read 82 places in the wheels.** 76 are under a license of the list or are false alarms, and six are under a free
   license that the list does not have. None limits the use, and none is without a license.
 - **It read the 15 new parts of the license file of the browser.** Ten are case 1, four are case 2 (`fontconfig`, `gtk`, `Speech Dispatcher` and
@@ -42,7 +44,7 @@ wheels that are also in the image, which part A read.
   of Google that is in `playwright` under case 3. "Where the reads differ" has ten such rows.
 - For most parts with no license named, the source names one: a license of the list for the eleven packages in `pip`, for those of Rust in `tiktoken` and for Zstandard,
   and the LGPL for the GNU C library. The files on the computer still name none.
-- Syft has not read the compiled files. That is part C.
+- Syft 1.58.0 read the compiled files later, in part C. None of the 389 holds a list of its parts, so what is inside them stays unseen. The note is `what_syft_holds_and_what_it_finds.md`.
 
 ## The programs
 
@@ -62,13 +64,16 @@ In this note `W` is the folder of the repository, `S` the scratch folder of this
 folder of the trial of ScanCode Toolkit, `N` the folder of the session of the night, `P` the
 folder `site-packages` in the unpacked image of part A, and `R` the folder of the note of `researcher`.
 
+After a review by `reviewer`, `implementer` made five lists and the unpacked wheels again, to show their commands. Those runs wrote into `S/fix_round/`, so that nothing older was written over.
+
 - `S`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b`
 - `T`: `/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial`
 - `P`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4/volume/amd64-task9-f4e2631/product/backend/.venv/lib/python3.13/site-packages`
 
 - `R`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b_read`
+- `N`: `~/Library/Application Support/Claude/side-session-notes/local_b57fbd87-438e-43f8-a6a1-d3d7c9837b99/session-2026-12-30-night/task9_step3`. The path has a blank, so in a command it stands in quotes.
 
-A restart of the computer clears `S`, `T` and `R`.
+A restart of the computer clears `S`, `T` and `R`, and not `N`.
 
 ## `pip`, read before its first use
 
@@ -1085,6 +1090,36 @@ unzip -q <wheel of pip> -d S/pip_wheel/unpacked; cd S/pip_wheel/unpacked/pip/_ve
 LC_ALL=C grep -a -r -n -i -E 'licen[sc]e|copyright|public domain|SPDX|copying' . --include='*.py' --include='*.pem' --include='*.txt'
 ```
 
+### The unpacked wheels, and the lists of their names
+
+```zsh
+# the names of the 34 wheels, by the script of the night
+(cd W; for folder in backend evaluation; do uv run --no-sync --offline --project backend python -I "N/wheel_sizes_with_pylock.py" $folder linux-x86-64-glibc-2.39 dev list; done) > S/lists/wheels_today.txt
+zsh S/scripts/unpack_wheels.sh S/wheels P S/unpacked
+# these two before the archives inside the wheels are unpacked, because they go into the same folder
+ls S/unpacked/scan | LC_ALL=C sort > S/lists/names_26.txt
+(cd S/unpacked/scan; find . -type f | sed 's#^\./##' | LC_ALL=C sort) > S/lists/wheel_files.txt
+# after S/lists/compiled_files_wheels.txt is made, see "The archives and the kinds of files"
+cut -d'|' -f1 S/lists/compiled_files_wheels.txt | LC_ALL=C sort > S/lists/compiled_names.txt
+```
+
+`S/scripts/unpack_wheels.sh`:
+
+```zsh
+#!/bin/zsh
+# unpack_wheels.sh <folder of wheels> <site-packages of the image> <new folder>: unpacks each wheel into in_image/<name> when the image has the same package in the same version, and into scan/<name> when it does not.
+set -eu
+for wheel in $1/*.whl; do
+  parts=(${(s:-:)${wheel:t}})
+  if [ -d $2/$parts[1]-$parts[2].dist-info ]; then group=in_image; else group=scan; fi
+  mkdir -p $3/$group/$parts[1]
+  unzip -q $wheel -d $3/$group/$parts[1]
+done
+```
+
+The first pass did not keep these commands. They were written after the review. `cmp` shows no difference for the four lists. `diff -r` shows no difference between the unpacked files and those that were there,
+but for the folder `archives_of_wheels/`, which came later. 26 wheels go into `scan` and eight into `in_image`.
+
 ### The hashes, and the wheels against the lock files, the image and macOS
 
 ```zsh
@@ -1113,6 +1148,7 @@ jq -r '.components[]?|[.name,.version,([.licenses[]?|(.expression//.license.id//
 ```zsh
 cd S/unpacked/scan
 for a in $(grep -E '\.(gz|npz)$' S/lists/wheel_files.txt); do d=S/unpacked/scan/archives_of_wheels/$(echo $a | cut -d/ -f1)/$(basename $a).unpacked; mkdir -p $d; case $a in *.gz) gunzip -c $a > $d/$(basename $a .gz);; *) unzip -q $a -d $d;; esac; done
+# the list has the 5,612 files of the wheels, so it was taken before the line above
 find . -type f -print0 | xargs -0 file --separator '|' -N > S/lists/file_types.txt
 grep -E '\| *(ELF|Mach|PE32|.*COFF|current ar|WebAssembly)' S/lists/file_types.txt | sed 's#^\./##' > S/lists/compiled_files_wheels.txt
 LC_ALL=C xargs grep -l -a -E 'cargo/registry|/rustc/' < S/lists/compiled_names.txt
@@ -1255,14 +1291,16 @@ cut -f1-3 R/keys_with_category_b.tsv | LC_ALL=C sort > S/second_pass/lists/keys_
 diff S/second_pass/lists/keys_with_category_by_option.tsv S/second_pass/lists/keys_with_category_by_script.tsv
 # nothing: without the filter the option has all 81
 LC_ALL=C comm -13 S/second_pass/lists/all_keys_by_option.tsv S/second_pass/lists/keys_with_category_by_script.tsv
-# nothing: the twelve keys to read
-awk -F'\t' '$3!~/^(Permissive|Copyleft|Copyleft Limited|Public Domain)$/ || $1=="other-permissive" || $1=="other-copyleft" {print $1}' S/second_pass/lists/keys_with_category_by_option.tsv | LC_ALL=C sort | diff - <(LC_ALL=C sort R/keys_to_read_b.txt)
+# the twelve keys to read. cmp shows no difference to R/keys_to_read_b.txt, the list that the main agent had made
+awk -F'\t' '$3!~/^(Permissive|Copyleft|Copyleft Limited|Public Domain)$/ || $1=="other-permissive" || $1=="other-copyleft" {print $1}' S/second_pass/lists/keys_with_category_by_option.tsv | LC_ALL=C sort > S/lists/keys_to_read_b.txt
 ```
+
+`R/keys_with_category_b.tsv` is the list of the older script of the main agent. The lines with `cut`, `diff` and `comm` only hold the new list against it. Nothing else needs it.
 
 The scan of npm has no place in the list, so it was left out. The places: a line is taken when one of the twelve keys is in its first column.
 
 ```zsh
-awk -F'\t' 'NR==FNR {wanted[$1]=1; next} {n=split($1,keys,/[^A-Za-z0-9.+_-]+/); for(i=1;i<=n;i++) if(keys[i] in wanted) {print; next}}' R/keys_to_read_b.txt S/lists/findings_for_researcher.tsv > S/second_pass/lists/places_all_b.tsv
+awk -F'\t' 'NR==FNR {wanted[$1]=1; next} {n=split($1,keys,/[^A-Za-z0-9.+_-]+/); for(i=1;i<=n;i++) if(keys[i] in wanted) {print; next}}' S/lists/keys_to_read_b.txt S/lists/findings_for_researcher.tsv > S/second_pass/lists/places_all_b.tsv
 cut -f2 S/second_pass/lists/places_all_b.tsv | sort | uniq -c    # 51, 108 and 82
 cmp S/second_pass/lists/places_all_b.tsv R/places_all_b.tsv      # nothing
 ```
@@ -1303,4 +1341,4 @@ strings -a S/ffmpeg/ffmpeg-linux | grep -i -E 'license|copyright|--enable|VP8 En
 - The tool itself wrote files `.pyc` into `T/env`. No script of `T/scripts` was added or changed. The scans read the files where they lie in `S`.
 
 In `S`: `pip_wheel/`, `pip_env/`, `wheels/`, `unpacked/`, `npm/`, `npm_cache/`, `npm_logs/`, `browser_zip/`, `browser/`, `ffmpeg_zip/`, `ffmpeg/`,
-`scan_browser/`, `scan_npm/`, `scan_ffmpeg/`, `parts_macos/`, `lists/`, `config/`, `scripts/`, `logs/`, `note/` and, of the second pass, `second_pass/`.
+`scan_browser/`, `scan_npm/`, `scan_ffmpeg/`, `parts_macos/`, `lists/`, `config/`, `scripts/`, `logs/`, `note/` and, of the second pass, `second_pass/`. After the review: `scripts/unpack_wheels.sh` and `fix_round/`.
