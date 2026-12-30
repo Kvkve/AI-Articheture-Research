@@ -618,3 +618,177 @@ The plan's choice (none of the three) still holds. Each one needs a styling syst
 - D8 https://duckdb.org/docs/2.0/core_extensions/full_text_search.html ; D9 https://duckdb.org/docs/2.0/guides/sql_features/full_text_search.html ; D10 https://duckdb.org/docs/1.5/core_extensions/full_text_search
 - D11 https://duckdb.org/docs/2.0/extensions/installing_extensions.html ; D12 https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/securing_extensions.html ; D13 https://duckdb.org/2025/06/13/text-analytics
 - D14 https://github.com/duckdb/duckdb-fts/issues/95 ; D15 https://github.com/duckdb/duckdb-fts/issues/19 ; D16 https://github.com/duckdb/duckdb-fts/issues/6
+
+---
+
+## Added on 2026-12-29 with the build of step 1 of task 6
+
+`implementer` wrote this part, with the build of `backend/app/document_index.py`. The part on writing a file whole is what `reuse-checker` read in its check of the brief of the build.
+
+### The measurement of the built index and search
+
+The script uses the functions of the product and the defaults of its settings. It ran on the owner's computer, from a scratch folder outside the repository:
+
+```
+uv run --no-sync --project <worktree>/backend python -I measure.py <worktree>/backend <folder of the set first> <file of the chosen questions> <scratch folder>
+```
+
+It read the documents as data, called no model and printed no text of a document. The query is the text of the question itself. The output:
+
+```
+python 3.13.2 sqlite 3.54.1
+results 10 words of an excerpt 64 words of a query 32
+documents: 5189
+time of a build, three times: [1.99, 1.34, 1.34] s
+size of the file: 84.1 MB
+time of the check at the start: 0.4 ms
+questions of the set first: 23 and 20 of them name documents
+named documents among the results: 19 of 35
+questions with every named document found: 14
+time of a search: middle 38.6 ms, longest 53.0 ms
+```
+
+What this says and does not say:
+
+- 19 of 35 is the number of the first look too, and the number of questions with every named document found is 14 again. Nothing was tuned on it.
+- The first of the three builds was slower than the other two. The files had not been read just before; whether this is the cause was not looked into.
+- The time of a search holds the opening and the closing of the file.
+- It is one run on one computer.
+
+The script:
+
+```python
+"""Measures the index and the search of step 1 with the functions of the product.
+
+Arguments: <folder backend> <folder of the set> <file of the chosen questions> <scratch folder>.
+Reads the documents as data, and prints no text of one.
+"""
+
+import json
+import sqlite3
+import statistics
+import sys
+import time
+from pathlib import Path
+
+backend, documents, questions_file, scratch = (Path(text) for text in sys.argv[1:5])
+# The option -I leaves the folder of the backend out of the import path.
+sys.path.insert(0, str(backend))
+
+from app.config import Settings  # noqa: E402
+from app.document_index import build_index, check_index, search_index  # noqa: E402
+
+settings = Settings()
+print("python", sys.version.split()[0], "sqlite", sqlite3.sqlite_version)
+print(
+    "results", settings.most_search_results,
+    "words of an excerpt", settings.search_excerpt_words,
+    "words of a query", settings.most_search_words,
+)
+
+index_file = scratch / "measured.db"
+index_file.unlink(missing_ok=True)
+build_times = []
+for _ in range(3):
+    started = time.perf_counter()
+    number = build_index(documents, index_file)
+    build_times.append(time.perf_counter() - started)
+print("documents:", number)
+print("time of a build, three times:", [round(seconds, 2) for seconds in build_times], "s")
+print("size of the file:", round(index_file.stat().st_size / 1e6, 1), "MB")
+
+started = time.perf_counter()
+check_index(index_file)
+print("time of the check at the start:", round((time.perf_counter() - started) * 1000, 1), "ms")
+
+questions = [
+    question
+    for question in map(json.loads, questions_file.read_text(encoding="utf-8").splitlines())
+    if question["project"]["set"] == "first"
+]
+times = []
+named = found = questions_that_name = whole = 0
+for question in questions:
+    started = time.perf_counter()
+    results = search_index(
+        index_file,
+        question["question"],
+        most_results=settings.most_search_results,
+        excerpt_words=settings.search_excerpt_words,
+        most_words=settings.most_search_words,
+    )
+    times.append(time.perf_counter() - started)
+    expected = set(question["expected_doc_ids"])
+    got = {result.id for result in results}
+    named += len(expected)
+    found += len(expected & got)
+    questions_that_name += bool(expected)
+    whole += bool(expected) and expected <= got
+print("questions of the set first:", len(questions), "and", questions_that_name, "of them name documents")
+print("named documents among the results:", found, "of", named)
+print("questions with every named document found:", whole)
+print(
+    "time of a search: middle", round(statistics.median(times) * 1000, 1),
+    "ms, longest", round(max(times) * 1000, 1), "ms",
+)
+```
+
+### A query with one very long piece
+
+The limit on words counts the pieces between white space, so a long text with no white space counts as one. The main agent measured on 2026-12-29, on an index of its trial, how the time grows with the length of such a piece. `implementer` ran the same script, `long_piece.py`, once more on the built index. The worst of the three patterns tried, the two characters `a,` again and again:
+
+```
+'a,' 200 characters 18 ms
+'a,' 500 characters 36 ms
+'a,' 1000 characters 63 ms
+'a,' 2000 characters 128 ms
+'a,' 5000 characters 329 ms
+'a,' 10000 characters 758 ms
+```
+
+Up to 10,000 characters the time grows evenly, by about 0.07 seconds for each 1,000. One run of the main agent with 200,000 characters took 32 seconds, which is more than that rate gives. `implementer` did not repeat that run.
+
+### Writing a file whole or not at all
+
+Chosen: `tempfile` and `os.replace` of Python's standard library. `reuse-checker` read the candidates on 2026-12-29, through a tool that sums a page up. Nothing was installed.
+
+| Candidate | License | Latest release | Why not taken |
+|---|---|---|---|
+| `atomicwrites` | MIT | 1.4.1, 2022-07-08 | No longer maintained. Its README points to `os.replace` |
+| `boltons`, the function `atomic_save` | BSD | 26.2.0, 2026-09-07 | It gives an open file, and SQLite needs a path |
+| `safer` | MIT | 6.1.0, 2026-10-10 | It opens streams |
+| `safewrite` | MIT | 0.1.3, 2026-08-17 | One maintainer, and it gives no path |
+| `VACUUM INTO` of SQLite | public domain | part of SQLite | By its page, the file can be corrupt when the command is interrupted "by an unplanned shutdown or power loss" |
+| The backup of SQLite | public domain | part of SQLite | It writes under the final name |
+
+- Not read: `safeatomic`.
+- Unclear: whether `atomicwriter` (MIT or Apache-2.0, 0.3.0 of 2025-08-07) gives a path.
+- What the chosen way does not cover: a process that is killed cannot remove its temporary folder.
+- SQLite calls the renaming of a database file that is open "undefined and probably undesirable" (https://www.sqlite.org/howtocorrupt.html, section 2.5). So the build closes its connection first, and each search opens the file for itself and closes it.
+
+### One more package for the query
+
+The same check found `fts5_query` (MIT, 1.1.0). It can join the words of a query with `OR`, and it is written in Dart, so the backend cannot use it.
+
+### The mark of the file
+
+`implementer` read three pages on 2026-12-29, through a tool that sums a page up.
+
+- https://www.sqlite.org/pragma.html: an application that uses SQLite as its file format should set the application ID to a unique integer. SQLite makes no use of the user version itself.
+- https://www.geopackage.org/guidance/getting-started: GeoPackage 1.2 and later has the application ID 0x47504B47, which is `GPKG` in ASCII, and gives its version in the user version.
+- https://raw.githubusercontent.com/sqlite/sqlite/master/magic.txt: the list of the assigned numbers. The number of this project, 0x50444F43 or `PDOC`, is not in it.
+
+### An addition to section B, of 2026-12-29: APSW and `litesearch`
+
+`reuse-checker` found both on 2026-12-29, in its check of the change. Section B says that no library read there joins the words of a free text with `OR`. These two do. Nothing was installed or run.
+
+| | APSW | `litesearch` |
+|---|---|---|
+| License | its own, in the style of zlib, or any license that the OSI approves | Apache-2.0 |
+| Maintainer | Roger Binns | the GitHub user Karthik777 |
+| Latest release | 3.55.0.0, 2026-12-14 | 0.1.66, 2026-11-25 |
+| "Any word" (OR) | yes: the module `apsw.fts5query` has `OR`, `PHRASE` and `to_query_string` | yes: `pre()` joins with `OR` |
+| Why not taken | A new package, and the owner chose SQLite with no new package. By a reading of its source, which was not tried, its `quote()` leaves a bare `AND` or `NOT` with no quotes, so the project's quoting would stay | A new package that brings many others. It drops common words and matches the beginnings of words |
+| Links | https://pypi.org/project/apsw/ and https://rogerbinns.github.io/apsw/textsearch.html | https://pypi.org/project/litesearch/ |
+
+So the choice of section B stays: the module `sqlite3` with the SQL as the documentation of FTS5 shows it. What changes is the reason. It is not that nothing joins with `OR`, but that a new package would save a few lines, and that APSW would leave the quoting to the project. How `litesearch` quotes was not read.
