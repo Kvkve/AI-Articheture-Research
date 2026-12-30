@@ -204,6 +204,10 @@ class ReportedToolCall:
     # calls. None when the call had not ended when the answer did, for example
     # after a stop.
     worked: bool | None
+    # The text that the model got for the call, also when the call did not
+    # work. None when the call had not ended, or when the event that ends it
+    # holds no text.
+    result: str | None
 
 
 @dataclass(frozen=True)
@@ -864,12 +868,33 @@ def _tokens_of(usage: AssistantUsageData) -> TokenCounts:
     )
 
 
+def _reported_call(
+    started: ToolExecutionStartData, ended: ToolExecutionCompleteData | None
+) -> ReportedToolCall:
+    result = None
+    if ended is not None:
+        # When the function raised an error, and when a call was refused, the
+        # event has no result. The text for the model is in its error then. The
+        # result comes first, because the error of a wrong argument has another
+        # text than the one that the model got.
+        if ended.result is not None:
+            result = ended.result.content
+        elif ended.error is not None:
+            result = ended.error.message
+    return ReportedToolCall(
+        name=started.tool_name,
+        arguments=started.arguments,
+        worked=None if ended is None else ended.success,
+        result=result,
+    )
+
+
 def _report_from(events: list[SessionEvent]) -> AnswerReport:
     requests: list[TokenCounts] = []
     failed_requests = 0
     started_calls: list[ToolExecutionStartData] = []
-    # Whether a call worked, by the id of the call.
-    worked: dict[str, bool] = {}
+    # The event that ended a call, by the id of the call.
+    ended_calls: dict[str, ToolExecutionCompleteData] = {}
     for event in events:
         if event.type is SessionEventType.ASSISTANT_USAGE:
             requests.append(_tokens_of(cast(AssistantUsageData, event.data)))
@@ -881,14 +906,10 @@ def _report_from(events: list[SessionEvent]) -> AnswerReport:
             started_calls.append(cast(ToolExecutionStartData, event.data))
         elif event.type is SessionEventType.TOOL_EXECUTION_COMPLETE:
             ended_call = cast(ToolExecutionCompleteData, event.data)
-            worked[ended_call.tool_call_id] = ended_call.success
+            ended_calls[ended_call.tool_call_id] = ended_call
     return AnswerReport(
         tool_calls=[
-            ReportedToolCall(
-                name=call.tool_name,
-                arguments=call.arguments,
-                worked=worked.get(call.tool_call_id),
-            )
+            _reported_call(call, ended_calls.get(call.tool_call_id))
             for call in started_calls
         ],
         tokens=TokenCounts(

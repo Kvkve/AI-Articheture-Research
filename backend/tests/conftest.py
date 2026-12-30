@@ -74,6 +74,7 @@ def fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "POC_MOST_SEARCH_RESULTS",
         "POC_SEARCH_EXCERPT_WORDS",
         "POC_MOST_SEARCH_WORDS",
+        "POC_LONGEST_SEARCH_QUERY_CHARACTERS",
         "POC_LONGEST_MESSAGE_CHARACTERS",
         "POC_TITLE_CHARACTERS",
         "POC_BUILT_PAGE_FOLDER",

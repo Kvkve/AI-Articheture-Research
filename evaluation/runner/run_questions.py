@@ -29,10 +29,12 @@ from inspect_ai.model import Model
 from app.agent import Agent
 from app.agent_tool import AgentTool
 from app.config import Settings, get_settings
+from app.document_index import DocumentIndexError, check_index, count_documents
+from app.knowledge_tools import product_tools
 from runner.agent_solver import ask_the_agent
 from runner.config import EvaluationSettings
 from runner.judge import NoJudgeKeyError, make_judge, print_judge
-from runner.product_agent import PRODUCT_TOOLS, make_agent
+from runner.product_agent import make_agent
 from runner.scorers import (
     completeness,
     correctness,
@@ -56,6 +58,11 @@ LOGGED_SETTINGS = {
     "answer_wait_seconds",
     "most_tool_calls_per_answer",
     "longest_tool_result_characters",
+    "document_index_file",
+    "most_search_results",
+    "search_excerpt_words",
+    "most_search_words",
+    "longest_search_query_characters",
 }
 
 # The same for the settings of the judge. Its key is not among them.
@@ -197,6 +204,8 @@ async def run_questions(
         number_of_repeats,
     )
     number_of_questions = count_chosen(questions.dataset, choice)
+    index_file = settings.document_index_file
+    number_of_documents = None if index_file is None else count_documents(index_file)
     await agent.start()
     try:
         runtime_version = await ask_runtime_version(
@@ -224,6 +233,7 @@ async def run_questions(
             log_format="eval",
             metadata={
                 "document_set": document_set,
+                "documents_in_the_index": number_of_documents,
                 "runtime_version": runtime_version,
                 "package_versions": {name: version(name) for name in LOGGED_PACKAGES},
                 "settings": settings.model_dump(mode="json", include=LOGGED_SETTINGS),
@@ -329,6 +339,14 @@ def main(arguments: list[str]) -> int:
         # Every question would fail with the same error.
         print("No model key is set. Set POC_MODEL_API_KEY.", file=sys.stderr)
         return 1
+    try:
+        # As at the start of the backend.
+        if settings.document_index_file is not None:
+            check_index(settings.document_index_file)
+        tools = product_tools(settings)
+    except DocumentIndexError as error:
+        print(error, file=sys.stderr)
+        return 1
     keep_local_variables_out_of_the_log()
     evaluation_settings = EvaluationSettings()
     choice = Choice(values.number, values.ids, values.question_types)
@@ -340,7 +358,7 @@ def main(arguments: list[str]) -> int:
                 evaluation_settings,
                 choice,
                 values.document_set,
-                PRODUCT_TOOLS,
+                tools,
                 judge,
                 values.repeats,
             )

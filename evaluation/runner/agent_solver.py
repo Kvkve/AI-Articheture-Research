@@ -3,11 +3,13 @@
 # state of the question, which Inspect writes into the log.
 import time
 from dataclasses import asdict
+from typing import Any
 
 from inspect_ai.model import ModelOutput
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
-from app.agent import Agent, AnswerPiece
+from app.agent import Agent, AnswerPiece, AnswerReport
+from app.knowledge_tools import documents_of
 
 
 class AnswerText:
@@ -32,6 +34,15 @@ class AnswerText:
         return self._text_of_ended_calls + self._text_of_this_call
 
 
+def report_for_the_log(report: AnswerReport) -> dict[str, Any]:
+    # The log holds no text of a result: with documents it would hold their
+    # text. The ids of the documents are in two lists of their own.
+    logged = asdict(report)
+    for call in logged["tool_calls"]:
+        del call["result"]
+    return logged
+
+
 @solver
 def ask_the_agent(agent: Agent, model_name: str) -> Solver:
     # Inspect writes the arguments of a solver into the log. Of an object such
@@ -49,8 +60,7 @@ def ask_the_agent(agent: Agent, model_name: str) -> Solver:
             seconds_until_end=None,
             attempts_given_up=0,
             # The ids of the documents that a search gave back, and of those
-            # that were read. The product has no tool for documents yet, so
-            # there is nothing to put into them.
+            # that were read.
             documents_found=[],
             documents_read=[],
         )
@@ -76,11 +86,15 @@ def ask_the_agent(agent: Agent, model_name: str) -> Solver:
             # Nothing here may wait, because a stopped solver is stopped again
             # at every wait. Inspect itself adds the error or the limit.
             state.output = ModelOutput.from_content(model_name, text.joined())
+            report = answer.report
+            documents = documents_of(report.tool_calls)
             state.metadata.update(
-                answer_report=asdict(answer.report),
+                answer_report=report_for_the_log(report),
                 seconds_until_first_text=seconds_until_first_text,
                 seconds_until_end=time.monotonic() - started_at,
                 attempts_given_up=attempts_given_up,
+                documents_found=[document.id for document in documents.found],
+                documents_read=[document.id for document in documents.read],
             )
         return state
 

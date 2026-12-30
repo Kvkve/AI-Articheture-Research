@@ -1,8 +1,8 @@
 """The index of the documents: one SQLite file with the full-text search FTS5.
 
 This is the only module that knows the tables of the index. It builds the
-file from a folder of text files, checks it at the start of the backend, and
-searches it. The file is made one time, whole, and then only read. To change
+file from a folder of text files, checks it at the start of the backend,
+searches it and reads one document from it. The file is made one time, whole, and then only read. To change
 it, build it again.
 """
 
@@ -61,6 +61,13 @@ WHERE document_words MATCH :expression
 ORDER BY rank
 LIMIT :most_results
 """
+
+READ_DOCUMENT = """
+SELECT id, file_name, source_type, title, text
+FROM documents
+WHERE id = :id
+"""
+COUNT_DOCUMENTS = "SELECT count(*) FROM documents"
 
 CREATE_TRIAL_TABLE = "CREATE VIRTUAL TABLE trial USING fts5(words)"
 
@@ -298,6 +305,34 @@ def search_index(
             },
         ).fetchall()
     return [SearchResult(*row) for row in rows]
+
+
+def read_document(index_file: Path, document_id: str) -> Document | None:
+    """Read one document, or return None when no document has the id."""
+    if not can_be_an_id(document_id):
+        return None
+    with closing(open_index(index_file)) as connection:
+        row = connection.execute(READ_DOCUMENT, {"id": document_id}).fetchone()
+    return None if row is None else Document(*row)
+
+
+def can_be_an_id(text: str) -> bool:
+    # SQLite does not define what an expression gives for a text that holds the
+    # code 0, and sqlite3 cannot bind half of a surrogate pair. The build has
+    # stored no id with either: an id is the beginning of the name of a file.
+    if "\0" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def count_documents(index_file: Path) -> int:
+    with closing(open_index(index_file)) as connection:
+        [number] = connection.execute(COUNT_DOCUMENTS).fetchone()
+    return int(number)
 
 
 def match_expression(query: str, most_words: int) -> str:

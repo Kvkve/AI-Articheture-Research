@@ -175,11 +175,22 @@ def test_an_answer_that_goes_on_asking_is_ended(
     assert next_answer == "A new answer."
     assert [call.name for call in note.calls] == ["trees", "birds"]
     # The report also has the calls that were refused.
+    refused = f"Denied by preToolUse hook: {TOOL_CALL_REFUSED_TEXT}"
     assert calls == [
-        ReportedToolCall("read_note", {"name": "trees"}, worked=True),
-        ReportedToolCall("read_note", {"name": "birds"}, worked=True),
-        ReportedToolCall("read_note", {"name": "fish"}, worked=False),
-        ReportedToolCall("read_note", {"name": "stones"}, worked=False),
+        ReportedToolCall(
+            "read_note",
+            {"name": "trees"},
+            worked=True,
+            result="The note trees says: maple.",
+        ),
+        ReportedToolCall(
+            "read_note",
+            {"name": "birds"},
+            worked=True,
+            result="The note birds says: maple.",
+        ),
+        ReportedToolCall("read_note", {"name": "fish"}, worked=False, result=refused),
+        ReportedToolCall("read_note", {"name": "stones"}, worked=False, result=refused),
     ]
 
 

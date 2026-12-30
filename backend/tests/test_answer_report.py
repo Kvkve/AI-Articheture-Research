@@ -15,6 +15,7 @@ from test_agent_tools import (
 )
 
 from app.agent import (
+    TOOL_FAILED_TEXT,
     Agent,
     AnswerPiece,
     AnswerReport,
@@ -23,6 +24,14 @@ from app.agent import (
     TokenCounts,
 )
 from app.agent_tool import AgentTool
+
+# What the model gets from the tool of these tests, and from the runtime for a
+# tool that is not in the list.
+TREES = "The note trees says: maple."
+BIRDS = "The note birds says: maple."
+NO_SUCH_TOOL = (
+    "Tool 'read_plan' does not exist. Available tools that can be called are read_note."
+)
 
 
 async def report_of(agent: Agent, conversation_id: str) -> AnswerReport:
@@ -49,8 +58,10 @@ def test_the_report_lists_the_tool_calls_in_order(stand_in: ModelStandIn) -> Non
     stand_in.answer("Maple.")
 
     assert report_of_one_answer(NoteTool().tool).tool_calls == [
-        ReportedToolCall("read_note", {"name": "trees", "lines": 3}, worked=True),
-        ReportedToolCall("read_note", {"name": "birds"}, worked=True),
+        ReportedToolCall(
+            "read_note", {"name": "trees", "lines": 3}, worked=True, result=TREES
+        ),
+        ReportedToolCall("read_note", {"name": "birds"}, worked=True, result=BIRDS),
     ]
 
 
@@ -66,7 +77,9 @@ def test_a_call_whose_function_raises_an_error_did_not_work(
     stand_in.answer("I could not read it.")
 
     assert report_of_one_answer(tool).tool_calls == [
-        ReportedToolCall("read_note", {"name": "trees"}, worked=False)
+        ReportedToolCall(
+            "read_note", {"name": "trees"}, worked=False, result=TOOL_FAILED_TEXT
+        )
     ]
 
 
@@ -78,7 +91,9 @@ def test_a_call_of_a_tool_that_is_not_in_the_list_did_not_work(
     stand_in.answer("I cannot do that.")
 
     assert report_of_one_answer(NoteTool().tool).tool_calls == [
-        ReportedToolCall("read_plan", {"name": "trees"}, worked=False)
+        ReportedToolCall(
+            "read_plan", {"name": "trees"}, worked=False, result=NO_SUCH_TOOL
+        )
     ]
 
 
@@ -109,7 +124,7 @@ def test_a_call_that_a_stop_cut_short_has_no_result(
             return answer.report
 
     assert asyncio.run(steps()).tool_calls == [
-        ReportedToolCall("read_note", {"name": "trees"}, worked=None)
+        ReportedToolCall("read_note", {"name": "trees"}, worked=None, result=None)
     ]
 
 
@@ -190,7 +205,7 @@ def test_a_call_that_broke_off_and_came_again_is_one_call(
     report = report_of_one_answer(note.tool)
     assert note.calls == [NoteArguments(name="trees")]
     assert report.tool_calls == [
-        ReportedToolCall("read_note", {"name": "trees"}, worked=True)
+        ReportedToolCall("read_note", {"name": "trees"}, worked=True, result=TREES)
     ]
     assert report.model_requests == len(stand_in.message_requests()) == 3
 
@@ -215,7 +230,9 @@ def test_the_report_of_a_stopped_answer_holds_what_was_seen(
             return answer.report
 
     assert asyncio.run(steps()) == AnswerReport(
-        tool_calls=[ReportedToolCall("read_note", {"name": "trees"}, worked=True)],
+        tool_calls=[
+            ReportedToolCall("read_note", {"name": "trees"}, worked=True, result=TREES)
+        ],
         tokens=TokenCounts(
             input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
         ),
@@ -250,7 +267,9 @@ def test_the_report_of_an_answer_that_failed_holds_what_was_seen(
             return answer.report
 
     assert asyncio.run(steps()) == AnswerReport(
-        tool_calls=[ReportedToolCall("read_note", {"name": "trees"}, worked=True)],
+        tool_calls=[
+            ReportedToolCall("read_note", {"name": "trees"}, worked=True, result=TREES)
+        ],
         tokens=TokenCounts(
             input=100, read_from_cache=0, written_to_cache=0, output=20, reasoning=0
         ),
