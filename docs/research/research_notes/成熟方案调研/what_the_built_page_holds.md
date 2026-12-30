@@ -21,7 +21,13 @@ tools. What `researcher` found has a section of its own near the end.
 - The build tools put code of their own into the script: ten helpers of
   Rolldown, and a function for `modulepreload` that Vite asks for and Rolldown
   holds. Both tools are under MIT. That the helpers are derived from esbuild,
-  also MIT, is an inference.
+  also MIT, is an inference. An older source of Vite says that the function is
+  adapted from `es-module-shims`, also MIT.
+- Some source files in the page say in a comment, or in the readme of their
+  package, that a part comes from another work. One such part is under terms
+  that the list of `AGENTS.md` does not have: two lists of names of HTML tags in
+  `micromark-util-html-tag-name`, from the CommonMark specification, under
+  CC-BY-SA 4.0. The other works whose terms were read are under MIT.
 - The three built files hold no license notice.
 
 ## What built the page
@@ -137,7 +143,7 @@ ScanCode Toolkit has its own names for licenses. Its program
 `scancode-license-data` did not start: it needs the module `distutils`, which
 Python 3.13 does not have. Nothing was installed for it. The keys came from the
 tool's own library instead, with `get_licenses_db()` of `licensedcode.cache`, in
-the same sandbox.
+the same sandbox. The call is in "The small files of this read" below.
 
 | Name in the list of `AGENTS.md` | Key of ScanCode Toolkit |
 |---|---|
@@ -168,7 +174,8 @@ Any other form would have been listed as outside. None was found.
 ### Findings outside the list
 
 `jq` took the keys of each file, from `detected_license_expression` and
-`license_clues`, less the keys of the table. The option `--license-policy`, which
+`license_clues`, less the keys that the list allows without a condition. The
+filter is in "The small files of this read" below. The option `--license-policy`, which
 the plan names, was not used. It marks the keys that are in its file and puts
 nothing on a key that is not, so it cannot find what is outside
 (`reuse-checker` read this in the plugin on 2026-12-30).
@@ -188,6 +195,11 @@ derivative work based on React, under MIT, © Facebook, Inc. The license file of
 the package names only its own author. The source map shows
 `lib/hast-to-react.js` of this package in the page. The terms are in the list.
 What `researcher` read on the notice of React is in its section below.
+
+The scan names licenses. It does not say that a part comes from another work when
+no license stands next to it: it found no license in
+`micromark-util-html-tag-name/index.js`. See "Parts that say that they come from
+another source".
 
 ## The packages in the page
 
@@ -274,7 +286,8 @@ a font or a picture.
 - The built style sheet holds only the project's own rules.
   `frontend/src/styles.css` was passed through `lightningcss` alone, with
   `minify` on. The result equals the built style sheet byte for byte, but for
-  one line end at the end of the file (`cmp`).
+  one line end at the end of the file (`cmp`). The call is in "The small files of
+  this read" below.
 - In `frontend/src`, the only import of a style sheet is `./styles.css` in
   `main.tsx`.
 - `frontend/` has no folder `public`, from which Vite would copy files.
@@ -298,7 +311,7 @@ and `__toESM`. No piece of the map uses them.
 **Code with no source.** The map marks 32 pieces of the script as having no
 source, 1,928 characters together. They were read out with
 `@jridgewell/sourcemap-codec` 1.6.0 (MIT), which is in `frontend/node_modules`
-already.
+already. The script is in "The small files of this read" below.
 
 | Where in the script | What stands there |
 |---|---|
@@ -311,11 +324,156 @@ Positions count from 0. The section of `researcher` below says which tool these
 pieces come from, and under which terms. A map can also give a source to code
 that a tool changed or added, and this list would not show it.
 
+## Parts that say that they come from another source
+
+A file can say in a comment that a list or a function comes from another work,
+with no license next to it. The scan does not report that. So the main agent
+searched the source files by words, and `researcher` read each hit on 2026-12-30.
+`implementer` ran the same search again and got the same 81 lines.
+
+**This is a search by words. It is no proof that the list is full.** A part whose
+file and readme say nothing of its origin is not found this way.
+
+The 152 source files of packages that the map names, and the search in them. It
+was run in the root of the repository:
+
+```sh
+jq -r '.sources[]' S/builds/with_source_maps/assets/index-QKemsWiJ.js.map > S/lists/map_sources.txt
+sed -n 's#^.*node_modules/#frontend/node_modules/#p' S/lists/map_sources.txt | sort -u > S/lists/package_sources_in_the_page.txt
+xargs grep -n -i -E 'copied from|copy of|derivative|derived from|based on|adapted from|ported from|port of|taken from|borrowed from|forked from|fork of|inspired by|originally (from|by|written)|^[ /*]*from:|credit|courtesy|stolen|ripped|lifted from|see https?://|https?://[^ )]*(github|gitlab|stackoverflow|spec\.|w3\.org|whatwg|ecma|unicode\.org|ietf|mozilla)' < S/lists/package_sources_in_the_page.txt
+```
+
+It gave 81 hits in 18 packages:
+
+| Group | Hits |
+|---|---|
+| The lines belong to a statement of a copy or a derivation | 15 |
+| Only a link or a mention, such as a link to a specification or the address of a namespace | 63 |
+| Not clear | 3 |
+
+`researcher` also searched the readme and license files of the 57 packages. Three
+more parts are named only there.
+
+### The parts
+
+Every package here is under MIT by its own `package.json`. "Page" is the line of
+the built script where a word of the part was found. The built script holds no
+notice of any of these works.
+
+| Part | What it says | The other work and its terms | In the list of `AGENTS.md` | Notice in the package | Page |
+|---|---|---|---|---|---|
+| `micromark-util-html-tag-name` 2.0.1, `index.js` lines 11 to 12 and 88 to 89: two lists of names of HTML tags | "copied from" | CommonMark specification 0.30, John MacFarlane, **CC-BY-SA 4.0** [1, 2] | **no** | No. It links the section, and names no author and no license | line 11 |
+| `micromark-util-edit-map` 1.0.0, `index.js` lines 13 to 14: the class `EditMap` | "Port of" | `edit_map.rs` of `markdown-rs`, MIT, © 2022 Titus Wormer [3] | yes | Its license file names its own author. Inference: the same person, so the same notice | line 11 |
+| `vfile` 6.0.3, `lib/minpath.browser.js` lines 1 to 24 | "A derivative work based on" | `path-browserify`, MIT, © 2013 James Halliday [4] | yes | Yes, the whole text in the file | line 23 |
+| `vfile` 6.0.3, the same file, lines 25 to 50 | "extracted from" the module `path` of Node.js | Node.js `lib/path.js`, MIT, © Joyent, Inc. and other Node contributors [5] | yes | Yes, the whole text in the file | line 23 |
+| `vfile` 6.0.3, `lib/minproc.browser.js` lines 1 to 3: `cwd()` | "Somewhat based on". It adds the author's doubt that one tiny line can be copyrighted | `node-process`, MIT, © 2013 Roman Shtylman [6] | yes | No | line 23 |
+| `vfile` 6.0.3, `lib/minurl.shared.js` line 19: `isUrl()` | "From:" | Node.js `lib/internal/url.js`, MIT [5, 7] | yes | None in this file | line 23 |
+| `inline-style-parser` 0.2.9, `README.md` line 11 | "copied from" | `css/lib/parse/index.js` of `reworkcss/css` 3.0.0, MIT, © 2012 TJ Holowaychuk [8] | yes | Yes: its license file has this copyright line and the MIT text | lines 10 to 11 |
+| `extend` 3.0.2, `README.md` lines 7 and 65 | "a port of the classic extend() method from jQuery" | jQuery, MIT. Today's notice names the OpenJS Foundation and other contributors [9]. The notice of the version that was ported: unverified | yes | No: its license file names only Stefan Thomas | line 23 |
+| `property-information` 7.2.0, `readme.md` lines 1010 to 1011 | "Derivative work based on" React | React, MIT, © Facebook, Inc. | yes | Only in the readme | line 10 |
+
+These three are not clear:
+
+| Part | What it says | What is not clear | Terms | Notice in the package | Page |
+|---|---|---|---|---|---|
+| `inline-style-parser` 0.2.9, `esm/index.mjs` line 2: a pattern for comments | A link to a comment in a pull request of `visionmedia/css-parse` | Whether the pattern was taken from there. The comment was not opened | Not read, so not held against the list | None for this link | line 10 |
+| `react-markdown` 10.1.0, `lib/index.js` lines 422 to 424: `defaultUrlTransform` | "Same as:" a line of `micromark-util-sanitize-uri`, without one part | Whether it is a copy, or only does the same | MIT, in the list. That package is in the page itself | None in this file | line 23 |
+| `vfile` 6.0.3, `lib/minurl.browser.js` line 5: `urlToPath` and one more function | "See:" Node.js `lib/internal/url.js` | It does not speak of a copy. Inference: the names and the error codes are those of Node.js | MIT, in the list [5, 7] | None in this file | line 23 |
+
+`unified` says in its readme, line 1639, that it is inspired by `ware`. That is no
+statement of a copy.
+
+### What CC-BY-SA 4.0 asks
+
+In plain words, from the summary page of the license [10]; the legal text was not
+read. Anyone may copy and change the work, also for money. Whoever gives it on
+names the author, links the license and says whether something was changed. A
+changed version is given on under the same license. No terms or technical locks
+may be added that stop others from what the license allows.
+
+The file `LICENSE` of the specification puts its text under CC-BY-SA 4.0 and names
+no other terms for the lists [1]. Whether such a list of names is a thing that
+copyright covers was not judged.
+
+### The origin of the function for `modulepreload`
+
+This function is code of the build tools and not of the 57 packages. Nothing in
+the installed files names its origin. An older source does:
+
+- Vite 5.4.0 says above this function that it is adapted from `es-module-shims`,
+  with the whole MIT text, © 2018-2021 Guy Bedford [11]. The license of
+  `es-module-shims` is that text [12].
+- The function there has the same inner names and the same logic as the one in the
+  page, compared by eye.
+- The same file at Vite 8.3.8 holds no such function and no such comment [13]. The
+  file of Rolldown 1.2.19 that the page gets it from has two comments, and none on
+  the origin or the license [14].
+- The installed Vite names Guy Bedford only for `es-module-lexer`, another package
+  (`LICENSE.md`, lines 607 and 613). The license files of Rolldown and the built
+  script do not name him or `es-module-shims`.
+
+### What was read, and what was not
+
+- `researcher` read every hit with the lines around it. It read whole:
+  `minproc.browser.js`, `minurl.browser.js` and `minurl.shared.js` of `vfile`, the
+  `index.js` of `micromark-util-html-tag-name`, `micromark-util-character`,
+  `micromark-util-classify-character` and `is-absolute-url`,
+  `hast-util-whitespace/lib/index.js` and the license file of
+  `inline-style-parser`; and lines 1 to 80 of `minpath.browser.js`. The built
+  script by searches only.
+- `implementer` opened the places of the first table in the installed files, but
+  for the lines of React, which it had read before. In the built script it found
+  all 62 names of the longer list of `micromark-util-html-tag-name`, in the same
+  order, and the four names of the shorter one, in line 11; and `cwd()` and
+  `isUrl()` in line 23. It did not open the web pages.
+- Not read: the 152 source files one by one; the repositories of the 57 packages,
+  where a statement of origin may stand that the installed files leave out, as it
+  was with Vite; the comment in the pull request of `css-parse`; the project
+  `ware`; the second half of the page of the specification; the license of the
+  specification 0.31, from which the word `search` in the list may come; versions
+  of Vite before 5.4.0.
+- `researcher` saw no copy that hides its origin, and did not compare code with
+  other works to look for one. It noticed the lists of elements and attributes in
+  `rehype-harden` and `property-information`, which name no origin, and did not
+  check them.
+
+Web pages, all accessed 2026-12-30 by `researcher`, through a tool that sums a
+page up and quotes short parts:
+
+1. <https://github.com/commonmark/commonmark-spec/blob/master/LICENSE>
+2. <https://spec.commonmark.org/0.30/>
+3. <https://raw.githubusercontent.com/wooorm/markdown-rs/1506572f/license>
+4. <https://raw.githubusercontent.com/browserify/path-browserify/master/LICENSE>
+5. <https://raw.githubusercontent.com/nodejs/node/main/LICENSE>, the first 100,000
+   characters
+6. <https://raw.githubusercontent.com/defunctzombie/node-process/master/LICENSE>
+7. <https://raw.githubusercontent.com/nodejs/node/6a3403c/lib/internal/url.js>, which
+   has no notice near the functions that `vfile` names
+8. <https://raw.githubusercontent.com/reworkcss/css/v3.0.0/LICENSE>
+9. <https://raw.githubusercontent.com/jquery/jquery/main/LICENSE.txt>
+10. <https://creativecommons.org/licenses/by-sa/4.0/deed.en>
+11. <https://raw.githubusercontent.com/vitejs/vite/v5.4.0/packages/vite/src/node/plugins/modulePreloadPolyfill.ts>
+12. <https://raw.githubusercontent.com/guybedford/es-module-shims/main/LICENSE>
+13. <https://raw.githubusercontent.com/vitejs/vite/v8.3.8/packages/vite/src/node/plugins/modulePreloadPolyfill.ts>
+14. <https://raw.githubusercontent.com/rolldown/rolldown/v1.2.19/crates/rolldown_plugin_vite_module_preload_polyfill/src/module-preload-polyfill.js>
+
 ## For the list of step 5
 
-No part under terms outside the list of `AGENTS.md` was found in the page. These
-points are facts for that list, with no judgment:
+One part under terms outside the list of `AGENTS.md` was found in the page. It is
+the first point. The search for such parts went by words, so there may be more.
+All points are facts for that list, with no judgment:
 
+- **CC-BY-SA 4.0, in `micromark-util-html-tag-name` 2.0.1.** Two lists of names of
+  HTML tags say that they are copied from the CommonMark specification. They are
+  in the built script. The license asks that whoever gives the work on names the
+  author, links the license and says what was changed, and that a changed version
+  stays under the same license. The package and the page do none of this for the
+  lists: the package only links the section of the specification.
+- **Parts from other works under MIT, whose notice is not in the page.** From
+  `markdown-rs`, `path-browserify`, Node.js, `node-process`, `reworkcss/css`,
+  jQuery and React, in the packages of the table above. For `node-process`,
+  jQuery, and the function `isUrl()` from Node.js, no notice was found in the place
+  in the package where the part stands or in its license file.
 - **The built files hold no license notice**, neither for the 57 packages nor
   for the build tools. The licenses ask for it:
   - MIT, in `react/LICENSE`, lines 12 and 13: the copyright notice and the
@@ -337,11 +495,16 @@ points are facts for that list, with no judgment:
   Inc. The license file of the package does not name Facebook or Meta.
 - **esbuild, an inference.** If the helpers of Rolldown are derived from esbuild,
   the MIT notice of Evan Wallace belongs to them too.
+- **`es-module-shims`, for the function for `modulepreload`.** Vite 5.4.0 says that
+  the function is adapted from it, under MIT, © 2018-2021 Guy Bedford. The
+  installed Vite and Rolldown do not say so, and the page does not carry the
+  notice.
 
 ## What `researcher` read itself
 
-Date: 2026-12-30. The agent ran on the model Claude Sonnet 5.6. It ran and
-installed nothing. `M` stands for `frontend/node_modules`. "Inference" marks a
+This is its first read. The second one is in "Parts that say that they come from
+another source". Date: 2026-12-30. The agent ran on the model `sonnet`, as its
+definition `.claude/agents/researcher.md` names it. It ran and installed nothing. `M` stands for `frontend/node_modules`. "Inference" marks a
 conclusion of the agent that no file states. `implementer` opened the lines of
 the installed files that are named here, and found one statement to correct; it
 is marked below.
@@ -357,13 +520,20 @@ the style sheet or in `index.html`.
 | Code | Tool | Installed file with the text | Terms |
 |---|---|---|---|
 | Characters 0 to 696: the ten helpers whose names are listed above | Rolldown 1.2.19, its runtime | The compiled file of Rolldown, lines 1733537 to 1733606 | MIT, © VoidZero Inc. and contributors (`M/rolldown/LICENSE`) |
-| Characters 697 to 1,366: the function for `modulepreload` | Vite 8.3.8 asks for it, and Rolldown holds the text | The compiled file of Rolldown, lines 1726951 to 1726995. The request: `M/vite/dist/node/chunks/node.js`, lines 31609 to 31632 and 31986 | MIT for both, VoidZero Inc. (`M/rolldown/LICENSE`; `M/vite/LICENSE.md`, lines 1 to 24) |
+| Characters 697 to 1,366: the function for `modulepreload` | Vite 8.3.8 asks for it, and Rolldown holds the text | The compiled file of Rolldown, lines 1726951 to 1726995. The request: `M/vite/dist/node/chunks/node.js`, lines 31609 to 31632 and 31986 | MIT for both, VoidZero Inc. (`M/rolldown/LICENSE`; `M/vite/LICENSE.md`, lines 1 to 24). For its origin see below |
 | From character 1,367 on, and the 31 short pieces | Rolldown: calls of its helpers around the modules of packages | None. Inference: the bundler writes them from the modules | MIT for Rolldown. The names inside the two lists of exports are names of the packages |
 
 - The compiled file is
   `M/@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node`. It holds
-  these texts as readable source. The line numbers are those of `ripgrep`, which
-  counts a zero byte as the end of a line too. `grep` gives other numbers.
+  these texts as readable source. The line numbers count a zero byte as the end
+  of a line too. They are those of the search tool of the agent, which is built on
+  `ripgrep`; its version was not recorded. They can be found again without it:
+  `LC_ALL=C tr '\0' '\n' < <the compiled file> | LC_ALL=C grep -a -n 'function polyfill'`
+  gives 1726951. `grep` or `rg -a` on the file itself give other numbers.
+- **The origin of the function for `modulepreload`.** Its terms are not only those
+  of VoidZero. Vite 5.4.0 says that it is adapted from `es-module-shims`, MIT,
+  © 2018-2021 Guy Bedford. The first read missed this, and the second one found
+  it: see "The origin of the function for `modulepreload`" above.
 - The page and the source texts were compared by eye. The logic is the same, in
   a shorter form. This is no comparison byte for byte.
 - **Corrected by `implementer`.** `researcher` wrote that the JavaScript files of
@@ -463,7 +633,7 @@ not in the built page.
   `lightningcss`. No code of these was seen in the page.
 - The other parts that the compiled file of Rolldown holds.
 - The sources of the `modulepreload` function in the repositories of Vite and
-  Rolldown, which may name an older origin.
+  Rolldown. The second read looked at them.
 - The page of the image. That is step 4.
 
 ## Who read what
@@ -476,13 +646,161 @@ not in the built page.
   readme of `property-information`. Later, to check the read of `researcher`: the
   lines of the compiled file of Rolldown and of Vite that it names, the license
   files that it names, and `lib/hast-to-react.js`. It also repeated the searches
-  for notices and for the names of helpers. It did not open the web pages.
-- **Read by `researcher` itself.** The list is in its section above.
+  for notices and for the names of helpers. It did not open the web pages. What it
+  opened of the parts from other works is in that section.
+- **Searched by words.** The main agent and `implementer` ran the search for words
+  of origin over the 152 source files.
+- **Read by `researcher` itself.** The list of the first read is in its section
+  above. The list of the second read is in "Parts that say that they come from
+  another source".
 - **Not read.** No agent has read the rest of the script, or the license files of
-  all 57 packages one by one. The 715 files with no finding were not opened, so a
-  copied part with no notice of its own would not show. The scan covers whole
+  all 57 packages one by one. Most of the 715 files with
+  no finding were not opened. The search by words found some copied parts there, and
+  a copied part that says nothing of its origin would still not show. The scan covers whole
   packages, and the page holds only a part of their files. The page that the
   image holds was not read; that is step 4.
+
+## The small files of this read
+
+A restart clears the scratch folder, so the text of the small files stands here.
+The whole paths are shortened to `F`, `S` and `T`.
+
+### The keys, from the library of ScanCode Toolkit
+
+`S/config/keys_by_spdx_name.py`:
+
+```python
+"""Prints the keys that ScanCode Toolkit has for each SPDX name of the list of AGENTS.md."""
+
+from licensedcode.cache import get_licenses_db
+
+SPDX_NAMES = [
+    "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BlueOak-1.0.0", "Unlicense", "MIT-0",
+    "0BSD", "MPL-2.0", "CC-BY-4.0", "ISC", "PSF-2.0", "Zlib", "CC0-1.0", "CNRI-Python",
+    "GPL-3.0-or-later", "GCC-exception-3.1", "Unicode-3.0", "Unicode-DFS-2016", "LLVM-exception",
+]
+licenses = get_licenses_db().values()
+for name in SPDX_NAMES:
+    keys = [one.key for one in licenses if one.spdx_license_key == name]
+    other_keys = [one.key for one in licenses if name in (one.other_spdx_license_keys or [])]
+    print(name, keys, "older SPDX name of:", other_keys, sep="\t")
+```
+
+The call, from the folder `T`:
+
+```sh
+env -i HOME=T/home PATH=/usr/bin:/bin TMPDIR=T/tmp SCANCODE_CACHE=T/cache \
+  SCANCODE_TEMP=T/tmp SCANCODE_TMP=T/tmp LANG=en_US.UTF-8 PYTHONDONTWRITEBYTECODE=1 \
+  sandbox-exec -f T/scripts/no_network.sb T/env/bin/python S/config/keys_by_spdx_name.py
+```
+
+The keys then went by hand into `T/lists/keys_of_the_list_of_AGENTS.json`:
+
+```json
+{
+  "allowed": ["mit", "apache-2.0", "bsd-simplified", "bsd-new", "blueoak-1.0.0", "unlicense", "mit-0", "bsd-zero", "mpl-2.0", "cc-by-4.0", "isc", "psf-2.0", "zlib", "cc0-1.0", "cnri-python-1.6"],
+  "allowed only for a part inside a package": ["gpl-3.0-plus", "gcc-exception-3.1", "unicode-v3", "unicode-dfs-2016", "llvm-exception"]
+}
+```
+
+### The findings outside the list
+
+`S/config/findings_outside_the_list.jq`:
+
+```jq
+# For each file: the keys that the scan found, less the keys of the list of AGENTS.md.
+def keys_of: [scan("[A-Za-z0-9.+_-]+")] | map(select(ascii_downcase | IN("and", "or", "with") | not));
+$list[0] as $list
+| .files[] | select(.type == "file")
+| .path as $path
+| ([.detected_license_expression // empty] + [.license_clues[]?.license_expression // empty]
+   | map(keys_of) | add // [] | unique) as $found
+| ($found - $list.allowed) as $outside
+| select($outside != [])
+| {path: $path,
+   outside: ($outside - $list["allowed only for a part inside a package"]),
+   only_for_a_part: ($outside - ($outside - $list["allowed only for a part inside a package"])),
+   lines: [(.license_detections[].matches[], .license_clues[]?) | "\(.license_expression) \(.start_line)-\(.end_line) score \(.score)"]}
+```
+
+```sh
+jq --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json -f S/config/findings_outside_the_list.jq T/results/packages_of_the_built_page.json
+```
+
+### The one list of packages
+
+`S/lists/map_folders.txt` has the folder of each package. The fields came first,
+and then the filter `S/config/one_list.jq`:
+
+```sh
+while read -r d; do jq -c '{name,version,license,licenses}' $d/package.json; done < S/lists/map_folders.txt > S/lists/package_fields.jsonl
+jq -r --slurpfile packages S/lists/package_fields.jsonl -f S/config/one_list.jq T/results/packages_of_the_built_page.json | sort
+```
+
+```jq
+# One line for each package: name, version, field, licenses of its license files, of its other files, agreement.
+def is_license_file: .name | test("^(licen[sc]e|copying|notice)"; "i");
+def licenses: map(.detected_license_expression_spdx // empty) | unique | join("; ");
+.files as $files
+| $packages[] as $p
+| ("packages_of_the_built_page/" + $p.name + "/") as $start
+| [$files[] | select(.type == "file" and (.path | startswith($start)))] as $own
+| [$own[] | select(is_license_file)] as $license_files
+| ($license_files | licenses) as $from_license_files
+| [$p.name, $p.version, $p.license,
+   ($license_files | map(.path | ltrimstr($start)) | join(", ")),
+   $from_license_files,
+   ($own - $license_files | licenses),
+   (if $license_files == [] then "no license file" elif $from_license_files == $p.license then "yes" else "NO" end)]
+| "| " + (map(. // "none named") | join(" | ")) + " |"
+```
+
+### The pieces of the script with no source
+
+`S/config/show_code_with_no_source.mjs`, run with `node`:
+
+```js
+// Shows the parts of the built JavaScript that the source map gives no source for,
+// and the names of helpers that the map holds. It decides nothing.
+import { readFileSync, readdirSync } from 'node:fs'
+import { decode } from 'F/node_modules/@jridgewell/sourcemap-codec/dist/sourcemap-codec.mjs'
+
+const folder = 'S/builds/with_source_maps/assets/'
+const builtFile = readdirSync(folder).find((name) => name.endsWith('.js'))
+const lines = readFileSync(folder + builtFile, 'utf8').split('\n')
+const map = JSON.parse(readFileSync(folder + builtFile + '.map', 'utf8'))
+const usedNames = new Set()
+decode(map.mappings).forEach((segments, line) => {
+  if (segments.length === 0 && lines[line]) console.log(`line ${line + 1}: no segment, ${lines[line].length} characters: ${lines[line].slice(0, 100)}`)
+  if (segments.length > 0 && segments[0][0] > 0) console.log(`line ${line + 1}: first segment at ${segments[0][0]}`)
+  segments.forEach((segment, index) => {
+    if (segment.length === 5) usedNames.add(map.names[segment[4]])
+    if (segment.length !== 1) return
+    const end = segments[index + 1]?.[0] ?? lines[line].length
+    console.log(`line ${line + 1}, columns ${segment[0]} to ${end}: ${lines[line].slice(segment[0], end)}\n`)
+  })
+})
+console.log('names that start with two underscores:')
+for (const name of map.names.filter((n) => n.startsWith('__'))) console.log(name, usedNames.has(name) ? 'used by a segment' : 'used by no segment')
+```
+
+### The project's own style sheet through `lightningcss`
+
+`S/config/minify_own_style_sheet.mjs`, run with `node`:
+
+```js
+// Passes the project's own style sheet through lightningcss alone, with nothing of Vite.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { transform } from 'F/node_modules/lightningcss/node/index.mjs'
+
+const code = readFileSync('F/src/styles.css')
+const result = transform({ filename: 'styles.css', code, minify: true })
+writeFileSync('S/lists/own_style_sheet_minified.css', result.code)
+```
+
+```sh
+cmp S/lists/own_style_sheet_minified.css S/builds/plain/assets/index-DaJv5Vau.css
+```
 
 ## New files in the folder of the trial
 
