@@ -32,6 +32,8 @@ It gives back JSON with one field, `results`: a list, the best match first. Each
 
 When nothing is found, `results` is an empty list.
 
+For a `query` that is longer than the product allows, and when not one result fits into the longest result that the product allows, it gives back JSON with one field, `error`: a short text that says what to do.
+
 `read_document` takes two arguments:
 
 - `id`, a text: the id of a document, from a result of `search`;
@@ -43,12 +45,12 @@ It gives back JSON with these fields:
 - `text`: the text of the document from `start_index` on, as much as one result can hold;
 - `next_start_index`: where the next part begins, or empty when the text ended.
 
-For an id that no document has, and for a start behind the end of the text, it gives back JSON with one field, `error`: a short text that says what to do.
+For an id that no document has, for a start at or behind the end of the text, and when no part of the text fits into one result, it gives back JSON with one field, `error`: a short text that says what to do.
 
 What this decision does not fix, and what can change with no new decision:
 
 - the search library behind `search`, which is the full-text search FTS5 of SQLite by the owner's second choice of the same day;
-- the number of results, the length of an excerpt and the length of a part, which are settings;
+- the number of results, the length of an excerpt, the length of a part and the longest `query`, which are settings;
 - one more field in a result, such as the status and the date that task 7 adds. A reader of a result must pass over a field that it does not know.
 
 What needs a new decision: a tool, an argument or a field that is renamed or taken away, a field whose meaning changes, and a third tool for knowledge.
