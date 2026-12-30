@@ -10,7 +10,7 @@
 # does not call the agent is a plain "def", which FastAPI runs in a worker
 # thread.
 import logging
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from typing import Annotated, Any, Literal, assert_never
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,7 +18,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
-from app.agent import AgentError, Answer, ModelProviderError, TooManyTurnsError
+from app.agent import (
+    AgentError,
+    Answer,
+    ModelProviderError,
+    ReportedToolCall,
+    TooManyTurnsError,
+)
 from app.agent_errors import ANSWER_FAILED_TEXT, TOO_MANY_TURNS_TEXT
 from app.conversations import (
     Conversation,
@@ -37,6 +43,7 @@ from app.dependencies import (
     SettingsDependency,
     get_current_user,
 )
+from app.knowledge_tools import MEDIA_TYPE_OF_A_DOCUMENT, documents_of
 from app.users import User
 
 logger = logging.getLogger(__name__)
@@ -59,6 +66,43 @@ class ConversationList(BaseModel):
     conversations: list[Conversation]
 
 
+class SourceDocument(BaseModel):
+    """A document that the agent read for an answer. This does not say that the
+    answer rests on it. The names of the fields and their spelling are those of
+    the part "source-document" of the UI message stream of the AI SDK."""
+
+    sourceId: str = Field(
+        description=(
+            "The id of the document. In one answer each id comes one time only."
+        )
+    )
+    mediaType: str = Field(
+        description=(
+            'The IANA media type of the document. Always "text/plain" today, '
+            "because every document is a plain text file."
+        )
+    )
+    title: str = Field(
+        description=(
+            "The title of the document. It is text from the document, so a "
+            "frontend must show it as plain text, and never as HTML or Markdown."
+        )
+    )
+
+
+def source_documents_read(calls: Sequence[ReportedToolCall]) -> list[SourceDocument]:
+    # The stream and the history both take the documents from here, so that they
+    # name the same ones in the same way.
+    return [
+        SourceDocument(
+            sourceId=document.id,
+            mediaType=MEDIA_TYPE_OF_A_DOCUMENT,
+            title=document.title,
+        )
+        for document in documents_of(calls).read
+    ]
+
+
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     text: str
@@ -67,6 +111,23 @@ class Message(BaseModel):
             "The stored summary of the model's reasoning for an answer, as one "
             "text, or null when the answer has none. Always null for a "
             "message of the user. Many answers have no reasoning."
+        )
+    )
+    source_documents: list[SourceDocument] = Field(
+        description=(
+            "The documents that the agent read for an answer, each one time, in "
+            "the order in which they were first read. This does not say that the "
+            "answer rests on them. An empty list means none, and a message of "
+            "the user always has an empty list. The history can hold several "
+            "messages of the assistant for one message of the user. The last of "
+            "them carries the documents of the whole answer, and the others have "
+            "an empty list. When no text of an answer was stored, its documents "
+            "are not in the history. When a text was stored, these are the "
+            'documents that the stream gave, for an answer that ended with "end". '
+            "An answer that failed or was stopped has them here too, though its "
+            "stream gave none. The three fields of an item keep the "
+            'spelling of the part "source-document" of the UI message stream of '
+            "the AI SDK, so they are not written as the other fields of this API."
         )
     )
 
@@ -186,7 +247,12 @@ async def read_messages(
     history = await agent.read_history(conversation_id)
     return MessageList(
         messages=[
-            Message(role=message.role, text=message.text, reasoning=message.reasoning)
+            Message(
+                role=message.role,
+                text=message.text,
+                reasoning=message.reasoning,
+                source_documents=source_documents_read(message.tool_calls),
+            )
             for message in history
         ]
     )
@@ -265,6 +331,18 @@ class StreamResetStep(BaseModel):
     type: Literal["reset-step"] = Field(description='Always "reset-step".')
 
 
+class StreamSourceDocument(SourceDocument):
+    """The agent read this document for this answer. This does not say that the
+    answer rests on it. One message comes for each document that was read, each
+    document one time, in the order in which they were first read. They come
+    after the last piece of the answer and right before the "end" message. A
+    document that was only found by a search has none, and an answer that ends
+    with an "error" message has none. A reader that does not know this kind
+    skips it."""
+
+    type: Literal["source-document"] = Field(description='Always "source-document".')
+
+
 class StreamEnd(BaseModel):
     """The answer is complete. It is the last message of the stream."""
 
@@ -290,6 +368,7 @@ StreamMessage = Annotated[
     | StreamText
     | StreamStartStep
     | StreamResetStep
+    | StreamSourceDocument
     | StreamEnd
     | StreamError,
     Field(discriminator="type"),
@@ -316,8 +395,9 @@ its status code, and never a stream:
 
 The stream. Each message is one line that begins with "data:" and holds one
 JSON object, followed by an empty line. The field "type" of the object gives
-the kind of message: "reasoning", "text", "start-step", "reset-step", "end" or
-"error". The "event:" line of Server-Sent Events is not used.
+the kind of message: "reasoning", "text", "start-step", "reset-step",
+"source-document", "end" or "error". The "event:" line of Server-Sent Events is
+not used.
 
 A "reasoning" message holds a piece of the summary of the model's reasoning.
 Many answers have none. With the models seen so far the reasoning comes
@@ -342,10 +422,25 @@ answer has shown. The pieces that follow give the new attempt from its
 beginning, with no "start-step" message of its own. A reader that does not know
 this kind skips it, and then shows the attempts one behind the other.
 
-The names of these two kinds and the rule for a reader follow the parts
-"start-step" and "reset-step" of the UI message stream of the AI SDK
+The names of the kinds "start-step" and "reset-step" and the rule for a reader
+follow the parts "start-step" and "reset-step" of the UI message stream of the AI SDK
 (https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol). There every step has a
 "start-step", the first one too.
+
+A "source-document" message names a document that the agent read for this
+answer, with its id in "sourceId", its media type in "mediaType" and its title
+in "title". It does not say that the answer rests on the document. One comes for
+each document that was read, each document one time, in the order in which they
+were first read. They come after the last piece of the answer and right before
+the "end" message, so no "reset-step" follows one. A document that was only
+found by a search has none. An answer that read no document has none, and so has
+an answer that ends with an "error" message. The history of the conversation
+gives the same documents in the field "source_documents", when a text of the
+answer was stored. A reader that does not know this kind skips it, and still gets
+the whole answer.
+
+The name of this kind and its fields follow the part "source-document" of the
+same stream of the AI SDK.
 
 A stream ends with exactly one "end" message or one "error" message, and no
 message follows it. No "end" follows an "error". A stream that closes with
@@ -445,7 +540,7 @@ async def begin_sending(
     description=SEND_MESSAGE_DESCRIPTION,
     response_class=EventSourceResponse,
     response_description=(
-        "The stream of the answer. Each message is one of six kinds, told "
+        "The stream of the answer. Each message is one of seven kinds, told "
         'apart by the field "type".'
     ),
     responses={
@@ -534,4 +629,6 @@ async def send_message(
             ),
         )
         return
+    for document in source_documents_read(answer.report.tool_calls):
+        yield StreamSourceDocument(type="source-document", **document.model_dump())
     yield StreamEnd(type="end")

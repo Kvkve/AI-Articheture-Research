@@ -14,7 +14,7 @@ import re
 import secrets
 import time
 from collections.abc import AsyncGenerator, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal, cast, get_args
 
 from copilot import (
@@ -254,6 +254,11 @@ class HistoryMessage:
     # The stored summary of the model's reasoning for an answer. None for an
     # answer that had none, and always None for a message of the user.
     reasoning: str | None = None
+    # The tool calls of the whole answer to one message of the user, in the
+    # order in which they started. When the history holds several texts of that
+    # answer, the last one has them, and the others have an empty list. So the
+    # calls of an answer with no stored text are not in the history.
+    tool_calls: list[ReportedToolCall] = field(default_factory=list)
 
 
 @dataclass
@@ -889,12 +894,27 @@ def _reported_call(
     )
 
 
-def _report_from(events: list[SessionEvent]) -> AnswerReport:
-    requests: list[TokenCounts] = []
-    failed_requests = 0
+def _tool_calls_from(events: list[SessionEvent]) -> list[ReportedToolCall]:
+    # The report of an answer and the history both read the calls here, so that
+    # the two cannot differ.
     started_calls: list[ToolExecutionStartData] = []
     # The event that ended a call, by the id of the call.
     ended_calls: dict[str, ToolExecutionCompleteData] = {}
+    for event in events:
+        if event.type is SessionEventType.TOOL_EXECUTION_START:
+            started_calls.append(cast(ToolExecutionStartData, event.data))
+        elif event.type is SessionEventType.TOOL_EXECUTION_COMPLETE:
+            ended_call = cast(ToolExecutionCompleteData, event.data)
+            ended_calls[ended_call.tool_call_id] = ended_call
+    return [
+        _reported_call(call, ended_calls.get(call.tool_call_id))
+        for call in started_calls
+    ]
+
+
+def _report_from(events: list[SessionEvent]) -> AnswerReport:
+    requests: list[TokenCounts] = []
+    failed_requests = 0
     for event in events:
         if event.type is SessionEventType.ASSISTANT_USAGE:
             requests.append(_tokens_of(cast(AssistantUsageData, event.data)))
@@ -902,16 +922,8 @@ def _report_from(events: list[SessionEvent]) -> AnswerReport:
             # A request that fails, or whose stream breaks off, sends this
             # event in the place of its usage.
             failed_requests += 1
-        elif event.type is SessionEventType.TOOL_EXECUTION_START:
-            started_calls.append(cast(ToolExecutionStartData, event.data))
-        elif event.type is SessionEventType.TOOL_EXECUTION_COMPLETE:
-            ended_call = cast(ToolExecutionCompleteData, event.data)
-            ended_calls[ended_call.tool_call_id] = ended_call
     return AnswerReport(
-        tool_calls=[
-            _reported_call(call, ended_calls.get(call.tool_call_id))
-            for call in started_calls
-        ],
+        tool_calls=_tool_calls_from(events),
         tokens=TokenCounts(
             input=sum(request.input for request in requests),
             read_from_cache=sum(request.read_from_cache for request in requests),
@@ -926,17 +938,38 @@ def _report_from(events: list[SessionEvent]) -> AnswerReport:
 
 def _history_from(events: list[SessionEvent]) -> list[HistoryMessage]:
     history: list[HistoryMessage] = []
+    for part in _parts_by_user_message(events):
+        messages = _messages_from(part)
+        if messages and messages[-1].role == "assistant":
+            messages[-1] = replace(messages[-1], tool_calls=_tool_calls_from(part))
+        history.extend(messages)
+    return history
+
+
+def _parts_by_user_message(events: list[SessionEvent]) -> list[list[SessionEvent]]:
+    # Each part begins with a message of the user and holds the whole answer to
+    # it. The first part holds what came before the first message.
+    parts: list[list[SessionEvent]] = [[]]
+    for event in events:
+        if event.type is SessionEventType.USER_MESSAGE:
+            parts.append([])
+        parts[-1].append(event)
+    return parts
+
+
+def _messages_from(events: list[SessionEvent]) -> list[HistoryMessage]:
+    messages: list[HistoryMessage] = []
     for event in events:
         if event.type is SessionEventType.USER_MESSAGE:
             # "content" is the text as the user sent it. The runtime keeps
             # the text with its date line in another field.
             user_text = cast(UserMessageData, event.data).content
-            history.append(HistoryMessage(role="user", text=user_text, reasoning=None))
+            messages.append(HistoryMessage(role="user", text=user_text, reasoning=None))
         elif event.type is SessionEventType.ASSISTANT_MESSAGE:
             answer = cast(AssistantMessageData, event.data)
             # An answer that was only a request for a tool has no text.
             if answer.content:
-                history.append(
+                messages.append(
                     HistoryMessage(
                         role="assistant",
                         text=answer.content,
@@ -945,4 +978,4 @@ def _history_from(events: list[SessionEvent]) -> list[HistoryMessage]:
                         reasoning=answer.reasoning_text or None,
                     )
                 )
-    return history
+    return messages

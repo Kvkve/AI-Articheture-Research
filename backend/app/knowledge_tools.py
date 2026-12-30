@@ -29,6 +29,10 @@ from app.document_index import (
 SEARCH = "search"
 READ_DOCUMENT = "read_document"
 
+# The kind of file that every document is, as an IANA media type. The build of
+# the index takes only files whose names end in ".txt".
+MEDIA_TYPE_OF_A_DOCUMENT = "text/plain"
+
 SEARCH_DESCRIPTION = (
     "Searches the documents of the organization and gives back those that fit "
     "the query best. Use it when a document of the organization may hold the "

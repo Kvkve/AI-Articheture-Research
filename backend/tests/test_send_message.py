@@ -303,8 +303,18 @@ def test_after_a_complete_answer_the_history_holds_the_message_and_the_answer(
     # The text reaches the agent as the user wrote it, not trimmed.
     assert response.json() == {
         "messages": [
-            {"role": "user", "text": user_text, "reasoning": None},
-            {"role": "assistant", "text": "Blue and white.", "reasoning": None},
+            {
+                "role": "user",
+                "text": user_text,
+                "reasoning": None,
+                "source_documents": [],
+            },
+            {
+                "role": "assistant",
+                "text": "Blue and white.",
+                "reasoning": None,
+                "source_documents": [],
+            },
         ]
     }
 
@@ -886,6 +896,7 @@ def test_the_api_documentation_describes_the_endpoint_and_the_format(
         "text",
         "start-step",
         "reset-step",
+        "source-document",
         "end",
         "error",
     }

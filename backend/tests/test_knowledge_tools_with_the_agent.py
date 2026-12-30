@@ -105,6 +105,12 @@ def test_the_model_searches_and_reads_through_the_whole_api(
         {"type": "start-step"},
         text("Until "),
         text("May."),
+        {
+            "type": "source-document",
+            "sourceId": "d1",
+            "mediaType": "text/plain",
+            "title": "The bridge",
+        },
         END,
     ]
     # The two tools are offered, and the prompt speaks of them.

@@ -209,6 +209,31 @@ Words used by products and libraries:
 
 None of these separates "read" from "cited" by name. This product cannot know which document an answer rests on. So a plain heading such as "Documents read" says only what is true (INFERENCE). "Citations" or "References" would claim more.
 
+Added on 2026-12-29, for the build of step 3 of task 6.
+
+The fields of `source-document`, above, were read on the `main` branch and through a tool that sums a page up. On 2026-12-29 the main agent read them word for word in `packages/ai/src/ui-message-stream/ui-message-chunks.ts` of https://github.com/vercel/ai at the tag `ai@7.1.20`, the version that `docs/sources.md` names. They are the same. `reuse-checker` read the same at the tag `ai@7.1.22` and on `main`.
+
+The ground for `text/plain`, which is only an inference above. In the types of the AI SDK, the comment at the field `mediaType` of a document source says that it is the IANA media type of the document, with `application/pdf` as its example (https://raw.githubusercontent.com/vercel/ai/main/packages/provider/src/language-model/v3/language-model-v3-source.ts, read by `reuse-checker` on 2026-12-29, through a tool that sums a page up). `text/plain` is such a type and fits a plain text file. The example on the page of the stream protocol holds `"mediaType":"file"`, which is no such type, so it was not followed.
+
+### The name of the field for the documents of a stored message
+
+`reuse-checker` looked at the file of each project whose address is in the table. It did so on 2026-12-29, on the default branch, through a tool that sums a page up, and each name was there. Two more files come from its report before the build, which does not say how they were read: `process-ui-message-stream.ts` of the AI SDK and `conversational_retrieval/base.py` of LangChain. The main agent opened none of these files.
+
+| Project | Name and place | License | Latest release | Read in |
+|---|---|---|---|---|
+| AI SDK (`ai`) | No field of its own. A stored message is a `UIMessage`, and a part `source-document`, with its `type`, is in its `parts`. | Apache-2.0 | 7.1.23, 2026-12-29 | https://raw.githubusercontent.com/vercel/ai/main/packages/ai/src/ui/ui-messages.ts |
+| `assistant-ui` | No field of its own. A part `source` with `sourceType: "document"`. | MIT, by this note | a package release of 2026-12-29 | https://raw.githubusercontent.com/assistant-ui/assistant-ui/main/packages/core/src/types/message.ts |
+| LangChain, the classic chains | `source_documents`, the key of the retrieved documents next to an answer. It is the output of a chain, and not a stored message. | MIT | `langchain-classic` 1.1.0, 2026-11-23, by PyPI | https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/langchain/langchain_classic/chains/retrieval_qa/base.py |
+| Onyx | `context_docs`, with `citations` apart, on `ChatMessageDetail` | MIT outside its `ee` folders | v6.0.4, 2026-12-29 | https://raw.githubusercontent.com/onyx-dot-app/onyx/main/backend/onyx/server/query_and_chat/models.py |
+| Open WebUI | `sources`, a column of the stored message | A license of its own with a rule on branding, which the list of `AGENTS.md` does not have. Only the name of the field was looked at, and nothing of it is used. | v0.14.3, 2026-12-18 | https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/models/chat_messages.py |
+| LlamaIndex | `source_nodes` on an answer of a chat | MIT, by this note | v0.14.26, 2026-11-13 | https://raw.githubusercontent.com/run-llama/llama_index/main/llama-index-core/llama_index/core/chat_engine/types.py |
+
+A criticism of LangChain, read by `reuse-checker` on 2026-12-29 through a tool that sums a page up, as was the date of its release (https://pypi.org/project/langchain-classic/): `RetrievalQA`, the class where the name was read, is marked as deprecated since 0.1.17, with its removal in 2.0.0. The choice holds all the same, because only the name is followed.
+
+Searched and not found: a common standard for the name of such a field, in one web search and in these six projects; and a separate field for sources on a stored message of the AI SDK or of `assistant-ui`. Not checked: who maintains the projects and how widely they are used, beyond what this note already has.
+
+The name of the project is `source_documents`. LangChain has the same name, and it matches the kind `source-document` of the stream. The way of the AI SDK needs messages that are made of `parts`, which would change the whole form of the history for one list. `sources` and `citations` say less exactly what the list is. The items keep the spelling of the AI SDK, `sourceId` and `mediaType`, so that the stream and the history have the same three fields. The contract says so.
+
 ---
 
 ## E. Words of the system prompt
