@@ -1124,6 +1124,26 @@ describe('App', () => {
       expect(titlesIn(lists[0])).toEqual(['The river'])
     })
 
+    // The backend sends this order when the runtime tries a call of the model
+    // again: the documents come at the end, after the text of the new attempt.
+    it('shows the list of an answer whose call of the model was tried again before the documents came', async () => {
+      const answer = await sendHiWithControlledAnswer(() => [])
+      answer.send({ type: 'start-step' })
+      answer.send({ type: 'text', text: 'Old' })
+      answer.send({ type: 'reset-step' })
+      answer.send({ type: 'text', text: 'New' })
+      sendDocuments(answer, [BRIDGE])
+      await endAnswer(answer)
+
+      const lists = await findDocumentLists()
+
+      expect(lists).toHaveLength(1)
+      expect(titlesIn(lists[0])).toEqual(['The bridge'])
+      const shownAnswer = screen.getByRole('article', { name: 'Answer' })
+      expect(shownAnswer.textContent).toBe('New')
+      expectRightBelow(shownAnswer, lists[0])
+    })
+
     it('shows a title that holds HTML or Markdown as exactly these characters', async () => {
       const titles = [
         '<img src="missing.png" onerror="document.title = \'changed\'">',

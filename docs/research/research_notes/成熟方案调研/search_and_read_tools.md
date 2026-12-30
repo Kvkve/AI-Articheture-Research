@@ -592,6 +592,12 @@ All cells are READ unless marked.
 `reuse-checker` found this one on 2026-12-29, when it checked the change of the page (step 3 of task 6, second pull request). `researcher` did not compare it. `reuse-checker` read its pages through a tool that sums a page up. An `implementer` wrote this part from its report and opened no page. Nothing was installed or run.
 
 - `Sources` of Ant Design X: https://x.ant.design/components/sources
+- The page of the component does not show most of the facts below. `reuse-checker` read these pages for them, each through the same tool, on 2026-12-29:
+  - the `a` element: https://raw.githubusercontent.com/ant-design/x/main/packages/x/components/sources/Sources.tsx (the branch `main`, not the tag of 2.10.0)
+  - the license, `antd` 6, `mermaid` and the code highlighter: https://registry.npmjs.org/@ant-design/x/latest
+  - the date of the release: https://api.github.com/repos/ant-design/x/releases/latest
+  - the stars: https://github.com/ant-design/x
+  - the downloads: https://api.npmjs.org/downloads/point/last-week/@ant-design/x
 - License: MIT. Latest release: 2.10.0 of 2026-10-29.
 - Use: 4.9k stars on GitHub, and 173,210 downloads from npm from 2026-12-22 to 2026-12-28, for the whole package.
 - An item needs a `title`, and its `url` is optional. Each item is drawn as an `a` element, also with no address.
