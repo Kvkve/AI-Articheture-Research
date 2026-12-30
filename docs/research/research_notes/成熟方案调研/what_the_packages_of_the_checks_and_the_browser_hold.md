@@ -50,7 +50,8 @@ also builds the page.
   found. `libvpx` comes with a patent grant of Google. **For the owner.**
 - npm itself holds 215 packages. 69 of its files have a finding outside the list or a
   reference that the tool could not follow. `researcher` read them. 40 are under
-  BSD-3-Clause, by two that it opened and a search. Of the other 29, 18 are false alarms, 3
+  BSD-3-Clause, by two that it opened and a search; `reviewer` then found the line in
+  all 40. Of the other 29, 18 are false alarms, 3
   are references, and 8 are real terms or statements. Not all of npm was read: see "The parts
   inside npm".
 - `researcher` found terms that npm names for its registry and its website: terms of a
@@ -1313,6 +1314,11 @@ Source: the pieces `part_NNN` of `LICENSE.headless_shell` of `chrome-headless-sh
 | 262 | WebP | BSD 3 plus the Google patent grant | **3** |
 
 **Counts (38):** case 1: **6** (111, 112, 123, 164, 172, 247). Case 2: **24**, of them 4 with no rating found (066, 077, 166, 209). Case 3: **6** (008, 086, 127, 162, 261, 262). Case 4: **2** (001, 238).
+
+Added by `implementer` and the main agent after the review: `reviewer` found that part 087,
+`icu`, also holds a text for which no rating is shown, the M.I.T. text of `install-sh`. So
+"Result in short" and "For the owner" count five parts of the browser with such a text, and
+six texts in all. The counts above stay as `researcher` gave them.
 
 The case 3 of the patent parts is my reading of "an agreement of a company or person". In each, the copyright license itself is BSD (in the list); the patent text **adds** rights and has conditions.
 
