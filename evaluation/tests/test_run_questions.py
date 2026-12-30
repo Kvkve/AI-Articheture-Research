@@ -149,6 +149,11 @@ def test_the_log_says_what_was_measured(
         "answer_wait_seconds": settings.answer_wait_seconds,
         "most_tool_calls_per_answer": settings.most_tool_calls_per_answer,
         "longest_tool_result_characters": settings.longest_tool_result_characters,
+        "document_index_file": None,
+        "most_search_results": settings.most_search_results,
+        "search_excerpt_words": settings.search_excerpt_words,
+        "most_search_words": settings.most_search_words,
+        "longest_search_query_characters": settings.longest_search_query_characters,
     }
 
 

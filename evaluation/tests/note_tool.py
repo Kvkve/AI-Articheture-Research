@@ -1,4 +1,4 @@
-# A tool for the tests. The product has none that a run could use yet.
+# A tool for the tests. It needs no index of documents, as those of the product do.
 from pydantic import BaseModel
 
 from app.agent_tool import AgentTool

@@ -792,3 +792,135 @@ The same check found `fts5_query` (MIT, 1.1.0). It can join the words of a query
 | Links | https://pypi.org/project/apsw/ and https://rogerbinns.github.io/apsw/textsearch.html | https://pypi.org/project/litesearch/ |
 
 So the choice of section B stays: the module `sqlite3` with the SQL as the documentation of FTS5 shows it. What changes is the reason. It is not that nothing joins with `OR`, but that a new package would save a few lines, and that APSW would leave the quoting to the project. How `litesearch` quotes was not read.
+
+## Added on 2026-12-29 with the build of step 2 of task 6
+
+`implementer` wrote this part, with the build of `backend/app/knowledge_tools.py`. The part on the limit is what `reuse-checker` read in its check of the brief of the build.
+
+### The measurement of the two tools
+
+The script uses the functions of the tools and the defaults of the settings. It ran on the owner's computer, from a scratch folder outside the repository:
+
+```
+uv run --no-sync --project <worktree>/backend python -I measure.py <worktree>/backend <index file of the set first> <file of the chosen questions>
+```
+
+It read the documents as data, called no model and printed no text of a document. The query is the text of the question itself. The output:
+
+```
+documents: 5189
+longest result allowed: 20000
+longest document, characters: 24827
+its parts: 2 longest result: 20000
+the parts together are the stored text: True
+questions of the set first: 23
+result of a search: shortest 5825 longest 6599
+slowest call of search: 56.5 ms
+```
+
+It is one run on one computer, and nothing was tuned on a number. The time of a search holds the thread, the opening of the file and the writing of the JSON.
+
+The script:
+
+```python
+"""Measures the two tools of step 2 with the functions of the product.
+
+Arguments: <folder backend> <index file> <file of the chosen questions>.
+Reads the documents as data, calls no model and prints no text of a document.
+"""
+
+import asyncio
+import json
+import sys
+import time
+from contextlib import closing
+from pathlib import Path
+
+backend, index_file, questions_file = (Path(text).resolve() for text in sys.argv[1:4])
+# The option -I leaves the folder of the backend out of the import path.
+sys.path.insert(0, str(backend))
+
+from app.config import Settings  # noqa: E402
+from app.document_index import count_documents, open_index  # noqa: E402
+from app.knowledge_tools import product_tools  # noqa: E402
+
+settings = Settings(document_index_file=index_file)
+search, read_document = product_tools(settings)
+print("documents:", count_documents(index_file))
+print("longest result allowed:", settings.longest_tool_result_characters)
+
+with closing(open_index(index_file)) as connection:
+    longest_id, stored_text = connection.execute(
+        "SELECT id, text FROM documents ORDER BY length(text) DESC, id LIMIT 1"
+    ).fetchone()
+
+
+async def read_in_parts() -> tuple[list[str], list[int]]:
+    parts, lengths = [], []
+    start_index = 0
+    while start_index is not None:
+        written = await read_document.function(
+            read_document.arguments(id=longest_id, start_index=start_index)
+        )
+        part = json.loads(written)
+        parts.append(part["text"])
+        lengths.append(len(written))
+        start_index = part["next_start_index"]
+    return parts, lengths
+
+
+async def search_all(questions: list[str]) -> tuple[list[int], list[float]]:
+    lengths, times = [], []
+    for question in questions:
+        started = time.perf_counter()
+        written = await search.function(search.arguments(query=question))
+        times.append(time.perf_counter() - started)
+        assert json.loads(written)["results"]
+        lengths.append(len(written))
+    return lengths, times
+
+
+parts, lengths = asyncio.run(read_in_parts())
+print("longest document, characters:", len(stored_text))
+print("its parts:", len(parts), "longest result:", max(lengths))
+print("the parts together are the stored text:", "".join(parts) == stored_text)
+
+questions = [
+    question["question"]
+    for question in map(json.loads, questions_file.read_text(encoding="utf-8").splitlines())
+    if question["project"]["set"] == "first"
+]
+lengths, times = asyncio.run(search_all(questions))
+print("questions of the set first:", len(questions))
+print("result of a search: shortest", min(lengths), "longest", max(lengths))
+print("slowest call of search:", round(max(times) * 1000, 1), "ms")
+```
+
+### Keeping a result within a limit
+
+Chosen: `bisect` and the JSON writer of `pydantic`, which the project already has. The brief of the build named `json` of the standard library as the writer. `pydantic` took its place, because the same small classes then write a result and read it back. `reuse-checker` read the candidates on 2026-12-29, through a tool that sums a page up, and took the licenses from the package pages and not from license files. Nothing was installed.
+
+| Candidate | License | Latest release | Why not taken |
+|---|---|---|---|
+| `ToolOutputLimits` of pydantic-ai-harness (https://pydantic.dev/docs/ai/harness/tool-output-limits/) | MIT | 1.1.0, 2026-12-28 by PyPI | It attaches to an agent of Pydantic AI. Its page says that JSON that it cuts is no longer valid |
+| `langchain-text-splitters` (https://pypi.org/project/langchain-text-splitters/) | MIT | 1.2.0, 2026-11-23 | It splits a text, and needs `langchain-core` |
+| `semantic-text-splitter` (https://pypi.org/project/semantic-text-splitter/) | MIT | 0.33.6, 2026-11-22 | It takes a function for the length, but it splits a text, and would be a new package |
+| `truncate-json` (https://github.com/ehmicky/truncate-json) | MIT | 3.0.1, 2025-03-29 | JavaScript only. It leaves out items over a limit, which is the idea that `search` follows |
+
+- No limit on the length of an output was found in Pydantic, in `json` or in `ToolResult` of the SDK. `skip_large_output_processing` only stops the SDK from writing a long result to a file.
+- That `bisect` takes a `range` was not read in its page. The tests show it: they compare each part with one that is a character longer, which does not fit.
+
+### What the event that ends a tool call holds
+
+Seen on 2026-12-29 with SDK 2.0.16 against the stand-in, with small tools of a test.
+
+| The call | What the model got | `success` | Where the event holds that text |
+|---|---|---|---|
+| Worked | the text of the function | true | `result.content` |
+| The function raised an error | the fixed text of the agent module | false | `error.message`; there is no `result` |
+| Refused by the hook | the reason, after "Denied by preToolUse hook: " | false | `error.message`; there is no `result` |
+| An argument that breaks a rule of its class | "Invalid tool arguments:", then the name of the argument and the rule | false | `result.content`; `error.message` has the longer text of `pydantic`, with the value |
+| An argument is missing | a text of the runtime with the schema of the tool | false | `result.content`; `error.message` is shorter |
+| No tool has the name | a text of the runtime with the names of the tools | false | `result.content`; `error.message` is shorter |
+
+A call whose argument held half of a surrogate pair is not in the report, and no result was sent. `reviewer` tried it on the same day for both tools against the stand-in. The runtime gave up the attempt and sent the same request to the model again. The model got no result of the tool, the answer ended normally, and the next message worked. So the call is missing because its attempt was void. Not tried: a model that sends such a call again in every attempt.

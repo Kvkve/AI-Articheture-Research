@@ -29,10 +29,12 @@ from inspect_ai.model import Model
 from app.agent import Agent
 from app.agent_tool import AgentTool
 from app.config import Settings, get_settings
+from app.document_index import DocumentIndexError, check_index, count_documents
+from app.knowledge_tools import product_tools
 from runner.agent_solver import ask_the_agent
 from runner.config import EvaluationSettings
 from runner.judge import NoJudgeKeyError, make_judge, print_judge
-from runner.product_agent import PRODUCT_TOOLS, make_agent
+from runner.product_agent import make_agent
 from runner.scorers import (
     completeness,
     correctness,
@@ -56,6 +58,11 @@ LOGGED_SETTINGS = {
     "answer_wait_seconds",
     "most_tool_calls_per_answer",
     "longest_tool_result_characters",
+    "document_index_file",
+    "most_search_results",
+    "search_excerpt_words",
+    "most_search_words",
+    "longest_search_query_characters",
 }
 
 # The same for the settings of the judge. Its key is not among them.
@@ -72,6 +79,9 @@ LOGGED_JUDGE_SETTINGS = {
 # product. See scripts/compare_lock_files.py.
 LOGGED_PACKAGES = ("microsoft-copilot-sdk", "python-dateutil", "anthropic")
 
+
+# The name of the set in a run with no knowledge.
+NO_DOCUMENT_SET = "none"
 
 # What a shell gives for a program that was stopped with Ctrl-C.
 STOPPED_EXIT_CODE = 130
@@ -197,6 +207,8 @@ async def run_questions(
         number_of_repeats,
     )
     number_of_questions = count_chosen(questions.dataset, choice)
+    index_file = settings.document_index_file
+    number_of_documents = None if index_file is None else count_documents(index_file)
     await agent.start()
     try:
         runtime_version = await ask_runtime_version(
@@ -224,6 +236,7 @@ async def run_questions(
             log_format="eval",
             metadata={
                 "document_set": document_set,
+                "documents_in_the_index": number_of_documents,
                 "runtime_version": runtime_version,
                 "package_versions": {name: version(name) for name in LOGGED_PACKAGES},
                 "settings": settings.model_dump(mode="json", include=LOGGED_SETTINGS),
@@ -283,6 +296,23 @@ def keep_local_variables_out_of_the_log() -> None:
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
 
+def why_set_and_index_do_not_fit(document_set: str, index_file: Path | None) -> str:
+    # The settings come from the shell, so an index that is still named there
+    # would give the agent documents in a run that is meant to have none. Gives
+    # an empty text when the two fit.
+    if document_set == NO_DOCUMENT_SET and index_file is not None:
+        return (
+            "A run with no knowledge must have no index: --document-set is "
+            f"{NO_DOCUMENT_SET}, but POC_DOCUMENT_INDEX_FILE names {index_file}."
+        )
+    if document_set != NO_DOCUMENT_SET and index_file is None:
+        return (
+            f"A run with --document-set {document_set} needs the index of that set "
+            "in POC_DOCUMENT_INDEX_FILE, which is not set."
+        )
+    return ""
+
+
 def read_arguments(arguments: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="runner.run_questions",
@@ -298,9 +328,10 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--document-set",
-        default="none",
+        default=NO_DOCUMENT_SET,
         help="the name of the set of documents, for the log; "
-        "'none' is a run with no knowledge",
+        f"'{NO_DOCUMENT_SET}' is a run with no knowledge, and any other name needs "
+        "the index of the set in POC_DOCUMENT_INDEX_FILE",
     )
     parser.add_argument(
         "--repeats",
@@ -329,6 +360,20 @@ def main(arguments: list[str]) -> int:
         # Every question would fail with the same error.
         print("No model key is set. Set POC_MODEL_API_KEY.", file=sys.stderr)
         return 1
+    wrong_index = why_set_and_index_do_not_fit(
+        values.document_set, settings.document_index_file
+    )
+    if wrong_index:
+        print(wrong_index, file=sys.stderr)
+        return 1
+    try:
+        # As at the start of the backend.
+        if settings.document_index_file is not None:
+            check_index(settings.document_index_file)
+        tools = product_tools(settings)
+    except DocumentIndexError as error:
+        print(error, file=sys.stderr)
+        return 1
     keep_local_variables_out_of_the_log()
     evaluation_settings = EvaluationSettings()
     choice = Choice(values.number, values.ids, values.question_types)
@@ -340,7 +385,7 @@ def main(arguments: list[str]) -> int:
                 evaluation_settings,
                 choice,
                 values.document_set,
-                PRODUCT_TOOLS,
+                tools,
                 judge,
                 values.repeats,
             )

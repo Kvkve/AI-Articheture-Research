@@ -9,15 +9,18 @@ from app.agent_errors import add_agent_error_handlers
 from app.config import get_settings
 from app.database import open_connection, prepare_tables
 from app.document_index import check_index
+from app.knowledge_tools import product_tools
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Runs once when the application starts. The index of the documents is
-    # checked first, so that a start that must fail has changed nothing.
+    # checked first, and the tools are made, so that a start that must fail has
+    # changed nothing.
     settings = get_settings()
     if settings.document_index_file is not None:
         check_index(settings.document_index_file)
+    tools = product_tools(settings)
     # With the SQLite file, CREATE TABLE IF NOT EXISTS makes the tables on the
     # first start and leaves the data alone on later starts. With SQL Server,
     # the application only checks that the tables are there, and stops with a
@@ -29,8 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         connection.close()
     # One agent object serves the whole process. Starting it starts the SDK's
     # runtime inside this process. Endpoints reach it through get_agent in
-    # backend/app/dependencies.py. The product gives the agent no tool yet.
-    agent = Agent(settings, tools=[])
+    # backend/app/dependencies.py.
+    agent = Agent(settings, tools)
     await agent.start()
     app.state.agent = agent
     try:

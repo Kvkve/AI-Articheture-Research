@@ -32,6 +32,8 @@ It gives back JSON with one field, `results`: a list, the best match first. Each
 
 When nothing is found, `results` is an empty list.
 
+For a `query` that is longer than the product allows, and when not one result fits into the longest result that the product allows, it gives back JSON with one field, `error`: a short text that says what to do.
+
 `read_document` takes two arguments:
 
 - `id`, a text: the id of a document, from a result of `search`;
@@ -43,12 +45,12 @@ It gives back JSON with these fields:
 - `text`: the text of the document from `start_index` on, as much as one result can hold;
 - `next_start_index`: where the next part begins, or empty when the text ended.
 
-For an id that no document has, and for a start behind the end of the text, it gives back JSON with one field, `error`: a short text that says what to do.
+For an id that no document has, for a start at or behind the end of the text, and when no part of the text fits into one result, it gives back JSON with one field, `error`: a short text that says what to do.
 
 What this decision does not fix, and what can change with no new decision:
 
 - the search library behind `search`, which is the full-text search FTS5 of SQLite by the owner's second choice of the same day;
-- the number of results, the length of an excerpt and the length of a part, which are settings;
+- the number of results, the length of an excerpt, the length of a part and the longest `query`, which are settings;
 - one more field in a result, such as the status and the date that task 7 adds. A reader of a result must pass over a field that it does not know.
 
 What needs a new decision: a tool, an argument or a field that is renamed or taken away, a field whose meaning changes, and a third tool for knowledge.
@@ -71,6 +73,7 @@ Read by `researcher` on 2026-12-29, through a tool that sums a page up: section 
 - None of the eleven shapes that were read lets the model choose the number of results, and they do not agree on a number: 2, 4, 5 and 10 were seen. So it is a setting.
 - The content block `search_result` of the provider, which lets the model cite a result, is not used: the result that a tool of the application can send in SDK 2.0.16 has no field for such blocks or for sources that can be cited. The SDK has an experimental setting `enable_citations`, which was not tried.
 - An id that no document has gives a normal result with the field `error`. The provider's documentation advises to mark such a result as failed. When the function of a tool fails here, the agent module gives the model only a fixed text that does not say what to do, so a normal result is used.
+- The text of `error` says what to do next, such as "Search again with fewer words". So it is a short instruction inside a result. The guidance above says not to put instructions of your own into the result of a tool: the model treats the content of a result as data that it does not trust, so it might ignore such an instruction or flag it as a possible injection. Another page of the provider advises error messages that say what went wrong and what the model should try next (https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls). By the reading of `reuse-checker`, the example there is a result that is marked as failed, which these results are not. So the two pages do not settle the question for a normal result that holds `error`. The text is kept for now: each such text is fixed, is written by the project and holds no text of a document or of the model. Step 4 of task 6 looks at what the real model does with such a result. A result that is marked as failed and carries a text of the tool is an option to weigh after that; today the agent module gives the model only a fixed text when the function of a tool fails. The first page was read whole by the main agent on 2026-12-29. The second was read by `reuse-checker` on the same day, through a tool that sums a page up.
 
 ## Costs and safeguards
 
