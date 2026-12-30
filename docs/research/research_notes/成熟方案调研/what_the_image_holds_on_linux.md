@@ -3,8 +3,10 @@
 Step 4 of task 9, part A. Date: 2026-12-30. The plan is in `docs/tasks.md`.
 
 `implementer` did this work with tools: a build, an unpacking, lists, a scan and searches.
-A tool can only mark a place. What it marked is not judged here. `researcher` reads the
-marked places next.
+A tool can only mark a place. Four agents of the kind `researcher` then read places that the tools
+marked. What they found is under "What `researcher` read itself". They recorded, and did not judge
+what follows from a license. A second pass by `implementer` brought their reads in, and put ready
+libraries in the place of three small parsers.
 
 ## Result in short
 
@@ -32,7 +34,22 @@ marked places next.
   the same packages as the old one for x86-64.
 - **The folder of the runtime of the SDK holds more than one binary**: 82 files, with
   other programs, scripts and a license file of Unicode. None of it was read but
-  `LICENSE.md`. This is a gap.
+  `LICENSE.md`. This is a gap. `researcher` found no list of its parts that GitHub publishes.
+- **`researcher` read 313 places of 17 keys** (192, 75 and 46), but for 17 in compiled files. Of the 313, 155 are under a license of
+  the list or are false alarms, 65 are under a free license that the list does not have, 74 are case 3, and 19 are case 4: no license named, or
+  not clear. The places of the other 113 keys were not read as a group.
+- **Case 3, terms that limit the use, or an agreement:** the terms of Microsoft for the ODBC driver and for Visual Studio 2017 Tools,
+  both in `mssql-python-odbc`; the license of the runtime of the SDK; OCB license 1 in `libgcrypt20`; the notices of
+  OpenVision and of the University of Southern California in the four packages of Kerberos; the terms of Paul Hsieh in
+  `perl-base`; and the notice that the texts of the GPL may not be changed, in `liblzma5` and `perl-base`. **For the owner.**
+- **Case 3 only because no rating was found**, or no word on change: Latex2e in the five packages of e2fsprogs and in `bash`; `man2html` in
+  `bash`; the wording `FSFULLRWD` in `gpgv`, `libp11-kit0` and Kerberos; the notices of the University of Michigan and of SWIG in Kerberos;
+  of Digital Equipment Corporation and for `tst-printf.c` in `libc6` and `libc-bin`; and of eGenix in `platform.py` of Python. **For the owner.**
+- **42 parts in packages of Python, in `pip` and in Python** name a source and no terms. They come from the read of the 1,262
+  lines with words of origin. **For the owner.**
+- Six parts for which the image names no terms or has no license file have a license of the list at their source: `mssqlodbc.so`,
+  `microsoft-copilot-sdk`, OpenSSL, `libffi`, `expat` and `libmpdec`. For `libodbcinst.so.2` it is still not clear.
+- The reads differ in some places. "Where the reads differ" has both readings.
 
 ## The programs
 
@@ -43,6 +60,8 @@ marked places next.
 | ScanCode Toolkit (`scancode-toolkit-mini`) | 33.0.0 |
 | uv | 0.13.10 |
 | `packaging`, from the environment of the backend | 26.4 |
+| `importlib.metadata`, a part of Python itself, in the same environment | Python 3.13.2 |
+| `debian-inspector`, which came with ScanCode Toolkit. Apache-2.0, BSD-3-Clause and MIT, by `scancode_trial.md` | 31.1.1 |
 | Vite, and Node.js on macOS | 8.3.8, and 23.9.0 |
 | `jq` | 1.7.1, as macOS has it |
 | `hdiutil`, `tar`, `file`, `strings`, `shasum`, `comm`, `diff`, `join` | as macOS 15.7.8 has them |
@@ -52,14 +71,15 @@ Docker keeps its images in the image store of containerd: `docker info` shows th
 driver `overlayfs` with the driver type `io.containerd.snapshotter.v1`.
 
 In this note `W` is the folder of the repository, `S` the scratch folder of this step, `T` the
-folder of the trial of ScanCode Toolkit, and `I` the unpacked new image. The commands were
-run with the whole paths.
+folder of the trial of ScanCode Toolkit, `I` the unpacked new image, and `O` the folder of the four
+reads of `researcher`. The commands were run with the whole paths.
 
 - `S`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4`
 - `T`: `/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial`
 - `I`: `S/volume/amd64-task9-f4e2631`
+- `O`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_read`
 
-A restart of the computer clears `S` and `T`.
+A restart of the computer clears `S`, `T` and `O`.
 
 ## The build
 
@@ -377,7 +397,8 @@ session of the night. One line differs, so that it prints every wheel:
 uv run --no-sync --project W/backend python S/scripts/every_wheel_with_pylock.py W/backend linux-x86-64-glibc-2.36 no-dev list
 ```
 
-It gave 41 wheels. The tags in their names were held against the lines `Tag:` in the file
+It gave 41 wheels. `parse_wheel_filename` of the library `packaging` read the tags in their names. They
+were held against the lines `Tag:` in the file
 `WHEEL` of each package: 47 lines on both sides, and `diff` shows none. So each installed
 package comes from the wheel that the lock file gives for this platform.
 
@@ -583,8 +604,14 @@ in the lists of `dpkg`. Two reasons:
   settings.
 
 So the records were taken: the files `var/lib/dpkg/info/*.list`, brought to the form with `/usr`, and the
-files `RECORD` of the 42 packages of Python. `comm` held them against the list of all 8,398 files. **2,934
-files are in no record.** The groups:
+files `RECORD` of the 42 packages of Python, which `importlib.metadata` of Python reads. `comm` held them against the list of all 8,398 files. **2,934
+files are in no record.**
+
+The first pass read the files `RECORD` with `sed`. The list of the 2,934 files is the same, byte for byte. One thing
+differs: `sed` gave all 2,915 names that the records hold, and `importlib.metadata` gives only the 2,507 whose file is
+there. The 408 others are all of `pip`: 406 files `.pyc` and the two test files of `certifi`.
+
+The groups:
 
 | Group | Files | What it is |
 |---|---|---|
@@ -673,7 +700,8 @@ is not shown.
 
 ## The lists for `researcher`
 
-Nothing here is judged. Each line of the first list has the file, the lines, the score and the
+Nothing here is judged. These are the lists as the tools gave them. What `researcher` read of them, and how the
+places were chosen, is under "What `researcher` read itself". Each line of the first list has the file, the lines, the score and the
 beginning of the text.
 
 | List | Count | File |
@@ -706,7 +734,10 @@ The keys, each with its number of files and of packages. The files of no package
 
 `gpl-3.0-plus` 171/38, `gpl-2.0-plus` 96/71, `unknown-license-reference` 91/70, `python` 65/6, `gpl-1.0-plus` 62/38, `public-domain` 61/44, `selinux-nsa-declaration-1.0` 61/15, `gpl-2.0` 55/54, `lgpl-2.1-plus` 40/35, `lgpl-2.0-plus` 38/35, `warranty-disclaimer` 33/5, `gpl-3.0` 29/27, `lgpl-3.0-plus` 20/20, `cmu-uc` 18/5, `other-permissive` 18/16, `artistic-perl-1.0` 16/6, `lgpl-2.0` 16/16, `bsd-original-uc` 16/16, `bsd-original` 15/15, `x11-xconsortium` 13/13, `gfdl-1.3-plus` 13/13, `other-copyleft` 12/12, `lgpl-2.1` 12/10, `cc-by-sa-2.5` 12/1, `mit-with-modification-obligations` 9/9, `bsla` 9/9, `bison-exception-2.2` 9/9, `gfdl-1.3` 9/7, `tex-exception` 8/8, `gfdl-1.1-plus` 8/8, `fsf-unlimited-no-warranty` 8/8, `proprietary-license` 8/7, `lgpl-3.0` 8/6, `latex2e` 7/7, `historical` 7/4, `autoconf-simple-exception-2.0` 6/6, `gpl-1.0` 6/4, `fsfap-no-warranty-disclaimer` 6/3, `secret-labs-2011` 6/1, `kazlib` 5/5, `fsf-unlimited` 5/5, `fsf-ap` 5/5, `bsd-3-clause-tso` 5/5, `beerware` 5/5, `openssl-ssleay` 5/2, `rsa-md5` 4/4, `rsa-md4` 4/4, `rsa-1990` 4/4, `public-domain-disclaimer` 4/4, `openvision` 4/4, `openldap-2.8` 4/4, `nrl-permission` 4/4, `mit-old-style` 4/4, `mit-no-advert-export-control` 4/4, `michigan-disclaimer` 4/4, `hpnd-export-us-acknowledgement` 4/4, `generic-export-compliance` 4/4, `generic-cla` 4/4, `cc-by-sa-3.0` 4/4, `bsd-2-clause-first-lines` 4/4, `brian-gladman` 4/4, `autoconf-exception-3.0` 4/4, `mpl-1.1` 4/2, `gfdl-1.2` 4/2, `artistic-1.0` 4/2, `ms-edge-devtools-2022` 4/1, `ms-azure-spatialanchors-2.9.0` 4/1, `x11-fsf` 3/3, `unicode` 3/3, `sunpro` 3/3, `pcre` 3/3, `llvm-exception` 3/3, `ietf` 3/3, `hs-regexp` 3/3, `tcl` 3/2, `wtfpl-2.0` 2/2, `unknown` 2/2, `punycode` 2/2, `newlib-historical` 2/2, `markus-kuhn-license` 2/2, `linux-syscall-exception-gpl` 2/2, `inner-net-2.0` 2/2, `gfdl-1.2-plus` 2/2, `free-unknown` 2/2, `carnegie-mellon-contributors` 2/2, `bzip2-libbzip-2010` 2/2, `boost-1.0` 2/2, `autoconf-simple-exception` 2/2, `x11-lucent` 1/1, `x11-keith-packard` 1/1, `x11-hanson` 1/1, `vim` 1/1, `uoi-ncsa` 1/1, `unicode-dfs-2016` 1/1, `ttwl` 1/1, `smail-gpl` 1/1, `sleepycat` 1/1, `regexp` 1/1, `pcre2-exception` 1/1, `paul-hsieh-derivative` 1/1, `ocb-open-source-2013` 1/1, `nilsson-historical` 1/1, `ms-visual-studio-2017-tools` 1/1, `ms-pl` 1/1, `mit-old-style-no-advert` 1/1, `metamail` 1/1, `libtool-exception-2.0` 1/1, `intel-osl-1993` 1/1, `ibm-dhcp` 1/1, `hpnd-smc` 1/1, `hp-1986` 1/1, `gnu-emacs-gpl-1988` 1/1, `generic-exception` 1/1, `gcc-exception-3.1` 1/1, `g10-permissive` 1/1, `flex-2.5` 1/1, `d-zlib` 1/1, `cygwin-exception-lgpl-3.0-plus` 1/1, `cc-pd` 1/1, `cc-by-3.0` 1/1, `bsla-no-advert` 1/1, `bsd-x11` 1/1, `bsd-unmodified` 1/1, `bsd-source-code` 1/1, `barr-tex` 1/1, `autoconf-macro-exception` 1/1, `autoconf-exception-2.0` 1/1, `artistic-dist-1.0` 1/1, `artistic-2.0` 1/1, `amd-historical` 1/1
 
-Lines that `implementer` saw and that need a read first:
+The option `--license-policy` of the tool was not used to find what is outside the list. The reason is in the note of step 1,
+`what_the_built_page_holds.md`, under "Findings outside the list".
+
+Lines that `implementer` saw and that needed a read first. `researcher` has read them since:
 
 - `usr/share/doc/perl-base/copyright` 1576, 1608 and 1662: "There is no license information included",
   and "It is assumed" that the terms of Perl hold. For `ext/Amiga-ARexx`, `ext/DynaLoader` and
@@ -720,64 +751,585 @@ Lines that `implementer` saw and that need a read first:
 
 ## For the owner
 
-These are findings of tools. `researcher` has not read them yet.
+The tools found these items, but for those marked "New", which an agent, `researcher`, found. It has read since
+every item that has the words "The read". What it found is under "What `researcher` read itself", with the files and the lines. It
+recorded and did not judge. "No earlier answer" means that the reads name no answer of the owner on that item.
 
-**Terms that limit the use, or an agreement of a company**
+**Terms that limit the use, or an agreement of a company or a person**
 
-- The ODBC driver of Microsoft in `mssql-python-odbc`. The owner agreed on 2026-12-06.
+- The ODBC driver of Microsoft in `mssql-python-odbc`. The read: an agreement, for use "to develop and
+  test your applications". **The owner agreed on 2026-12-06.**
 - The terms of Microsoft Visual Studio 2017 Tools in the same package. No file for them was found in the
-  wheel for Linux.
-- The license of the runtime of the SDK, `LICENSE.md`, of GitHub.
+  wheel for Linux. The read: they are there for `msvcp140.dll`, by inference. No earlier answer.
+- The license of the runtime of the SDK, `LICENSE.md`, of GitHub. The read: only unchanged copies, and not alone. The
+  reads name no earlier answer. The tool work says that the owner has seen the terms, and `docs/sources.md` records them.
+- **New: OCB license 1** in `libgcrypt20`, a patent license for open-source software only. Its author wrote in 2021 that he gave up
+  the patents. No earlier answer.
+- **New: the notice of OpenVision** in the four packages of Kerberos, a company's terms with acceptance. No earlier answer.
+- **New: the notice of the University of Southern California** in the same four packages, tied to the rules on export. No earlier answer.
+- **New: the "derivative license" of Paul Hsieh** in `perl-base`. Which code it covers is not clear. No earlier answer.
+- **New: the notice of the texts of the GPL and the LGPL** in `liblzma5` and `perl-base`: the license document may not be
+  changed. By inference it is not on code. No earlier answer.
+- **New: in the list for `newlib`** in `gcc-12-base`, notices of AMD, SuperH and Intel, and twelve entries with short
+  notices of their own. By inference `newlib` is not in the image. No earlier answer.
+
+**New: short texts that allow use in their own words, and for which no rating was found.** They are case 3 only for
+that reason, but where a line says more. "That I found no rating is not proof that they are not free." No earlier answer for any of them.
+
+- Latex2e, for texts of manuals: the five packages of e2fsprogs, and `bash`.
+- `man2html`: `bash`.
+- `FSFULLRWD`, or the same words of g10 Code: `gpgv`, `libp11-kit0`, and the four packages of Kerberos.
+- The University of Michigan: the four packages of Kerberos.
+- Digital Equipment Corporation: `libc6` and `libc-bin`.
+- eGenix: `platform.py` of Python. The nearest name is HPND.
+- A part of `tst-printf.c` in `libc6` and `libc-bin`: no word on change.
+- `profile_tcl.c` in the four packages of Kerberos: no word on change or use.
 
 **No license is named, or it is not clear which terms hold**
 
-- `libodbcinst.so.2`, three copies.
-- `mssqlodbc.so`: its package names MIT and brings no license file.
-- `microsoft-copilot-sdk`: MIT by its metadata, with no license file.
-- OpenSSL 4.0.3 inside `cryptography`, and `libffi` inside `cffi`.
-- `expat` and `libmpdec` inside Python.
-- The programs, scripts and texts in the folder of the runtime, which nobody read.
-- "Used with permission": three places in `requests`, the same three in `pip`, and three in Python.
-- Parts of the source of Perl, where Debian assumes the terms, and two groups of files in `liblzma5`.
+- `libodbcinst.so.2`, three copies. The read: still no terms in the image. If it is unixODBC, which is an inference, it is under the LGPL.
+- `mssqlodbc.so`: its package names MIT and brings no license file. The read: MIT at the source.
+- `microsoft-copilot-sdk`: MIT by its metadata, with no license file. The read: MIT at the source.
+- OpenSSL 4.0.3 inside `cryptography`, and `libffi` inside `cffi`. The read: Apache-2.0 and MIT at the sources.
+- `expat` and `libmpdec` inside Python. The read: MIT, and a text like BSD, at the source. Which other such software is in this build is not known.
+- For the last four points the image still holds no text of the license for the part.
+- The programs, scripts and texts in the folder of the runtime. **They are not read.** The read of public pages: GitHub publishes no list
+  of these parts that `researcher` could find.
+- "Used with permission": three places in `requests`, the same three in `pip`, and three in Python. The read: no terms are written in
+  `_pydatetime.py` and `hp_roman8.py`. `unittest` names the terms of Python. For `requests` and `pip` two reads differ.
+- Parts of the source of Perl, where Debian assumes the terms, and two groups of files in `liblzma5`. The read: case 4, with
+  differences that "Where the reads differ" names.
+- **New: 42 parts in packages of Python, in `pip` and in Python** whose file names a source and no terms. For most the source
+  names MIT, BSD or Apache-2.0 today. One is from Stack Overflow, by a search result under CC-BY-SA 2.5. For twelve the terms were not looked up or not
+  verified: numbers 4, 5, 8, 18, 20, 28, 29, 32, 37, 39, 40 and 41.
+- **New:** the test files of `libcrypt1`, the folder `extra` of `liblzma5`, `tests/cavs_driver.pl` of `libgcrypt20`, and the part of
+  `newlib` for Cygwin in `gcc-12-base`. By the file or by inference none of them is in the image.
 
-**Free or open-source terms, by their names, that the list does not have.** How each is rated was
-not looked up. They are for the list of step 5.
+**Free or open-source terms, by their names, that the list does not have.** `researcher` looked up ratings for the places that it
+read. **For the other 113 keys nobody looked up how each is rated.** They are for the list of step 5.
 
-- 101 packages of Debian, 94 with a key of the GPL, the LGPL or the GFDL. The table has them.
-- CC-BY-SA 2.5 in `secure`.
+- 101 packages of Debian, 94 with a key of the GPL, the LGPL or the GFDL. The table has them. The read adds the
+  licenses of case 2, in the tables of each read.
+- CC-BY-SA 2.5 in `secure`. The read: 12 files of code with texts from the MDN Web Docs, case 2.
 - The older agreements in the license files of Python and `typing_extensions`, and the notices with texts of
-  their own in Python.
-- The choice in `urllib/robotparser.py`, which also offers the license of the PSF.
+  their own in Python. The read: the stack is rated as Python-2.0. Secret Labs and Vinay Sajip: case 2 by inference. The others were read only in part.
+- The choice in `urllib/robotparser.py`, which also offers the license of the PSF. No read covers it.
+- **New: CC-BY-SA 3.0** for the documents of Kerberos. They may not be in the image.
+- **New, and not clear if it is free:** the "SMAIL GENERAL PUBLIC LICENSE" in `debianutils`.
+
+**Points on the rule itself, which the reads raise**
+
+- `AGENTS.md` says "BSD" with no number. **Assumption** of one read: the forms with two, three and no clause are of the
+  list, and the form with four clauses is not.
+- Does "A file with no notice of its own counts as under the license of its package" hold for the parts of Perl whose
+  terms Debian only assumes?
+- Does the rating "Lead" of the Blue Oak Council count as a rating?
+- Is a statement of public domain by the authors of the list, or a free license next to it?
 
 ## For the list of step 5
 
-Everything under "For the owner" goes into it. All of it is in the image. None of it goes
+Everything under "For the owner" goes into it, with the licenses of case 2 of each read. By the reads, `mssqlodbc.so`, `microsoft-copilot-sdk`,
+OpenSSL, `libffi`, `expat` and `libmpdec` have a license of the list at their source. What stays open for them is that
+the image holds no text of it.
+
+The licenses of case 2, brought together from the four reads. The tables in the next section name the packages:
+
+- The GPL, the LGPL and the GNU Library GPL in many versions, some with an exception (Autoconf, Automake), and Artistic.
+- FSFAP, FSFULLR, NCSA, OLDAP-2.8, BSD-4-Clause-UC, the PCRE2 exception, and a text like that of Tcl.
+- By inference or by eye: HPND, HPND-export-US, SunPro and Spencer-94.
+- The Python-2.0 stack, CC-BY-SA 2.5 and 3.0, and one statement of public domain.
+
+**This is not every license of the image.** The reads cover the places of 17 keys and the lines with words. The table of
+Debian names the other keys.
+
+All of it is in the image. None of it goes
 to a browser: the page is the one of step 1, and its parts are in the note of step 1.
 
 ## What `researcher` read itself
 
-This read comes next. Nothing of it is here yet.
+Four agents of the kind `researcher` read the marked places on 2026-12-30. Each wrote a note of
+its own. The four notes were outside the repository, in the folder `O`, which a restart of the
+computer clears. **This section is what is kept of them.** It holds the counts, every place of
+case 3 and case 4, the licenses of case 2, and the limits of each read. The findings are those
+of `researcher`. `implementer` brought them here. It counted the rows of the tables again, and
+the sums are right. It opened only the few texts that "Where the reads differ" names.
+
+Each place got one of four cases:
+
+1. A license of the list of `AGENTS.md`, or no statement of terms at all.
+2. A free or open-source license that the list does not have.
+3. Terms that limit who may use it or for what, an agreement of a company or a person, or terms
+   that are no free or open-source license.
+4. No license named, or not clear which terms hold.
+
+Short paths in this section: `DOC/<package>` is `usr/share/doc/<package>/copyright`. `SP` is
+`product/backend/.venv/lib/python3.13/site-packages`. `PY` is `usr/local/lib/python3.13`, `PIP` is
+`PY/site-packages/pip`, and `INC` is `usr/local/include/python3.13`. "The four packages of
+Kerberos" are `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3` and `libkrb5support0`. "The five
+packages of e2fsprogs" are `e2fsprogs`, `libcom-err2`, `libext2fs2`, `libss2` and `logsave`.
+
+| Read | Places or lines | Case 1 | Case 2 | Case 3 | Case 4 |
+|---|---|---|---|---|---|
+| The unknown references | 192 | 112 | 38 | 28 | 14 |
+| The other keys that are not plain | 75 | 36 | 15 | 22 | 2 |
+| The collective keys | 46 | 7 | 12 | 24 | 3 |
+| The words, counted in parts and not in lines | 1,262 and 103 lines | the other parts | 2 notices | 1 package | 42 parts |
+
+One text can be in more than one read, such as the terms of the ODBC driver. So the columns
+give no count of different texts.
+
+### How the places were chosen
+
+The scan gave 130 keys outside the group `allowed`. The scanner's own data gives each license a
+category. The main agent used it to choose what an agent reads:
+
+| Category of the scanner | Keys |
+|---|---|
+| Permissive | 70 |
+| Copyleft Limited | 29 |
+| Copyleft | 11 |
+| Unstated License | 7 |
+| Public Domain | 5 |
+| Proprietary Free | 3 |
+| Free Restricted | 2 |
+| Commercial | 2 |
+| CLA (an agreement for people who send changes) | 1 |
+| Sum | 130 |
+
+**The category is the judgment of the makers of the scanner.** It chose only what an agent reads
+first. It does not say that terms are accepted: `AGENTS.md` has its own list, and names the ratings of the
+Open Source Initiative, the Free Software Foundation and the Blue Oak Council.
+
+The 15 keys that are not plain, in "Unstated License" and the last four categories, with their places:
+
+| Key | Category | Places |
+|---|---|---|
+| `unknown-license-reference` | Unstated License | 192 |
+| `warranty-disclaimer` | Unstated License | 33 |
+| `generic-export-compliance` | Unstated License | 4 |
+| `unknown` | Unstated License | 3 |
+| `free-unknown` | Unstated License | 2 |
+| `generic-exception` | Unstated License | 1 |
+| `pcre2-exception` | Unstated License | 1 |
+| `proprietary-license` | Commercial | 9 |
+| `ms-visual-studio-2017-tools` | Commercial | 1 |
+| `ms-azure-spatialanchors-2.9.0` | Proprietary Free | 4 |
+| `ms-edge-devtools-2022` | Proprietary Free | 4 |
+| `ocb-open-source-2013` | Proprietary Free | 4 |
+| `hpnd-export-us-acknowledgement` | Free Restricted | 4 |
+| `paul-hsieh-derivative` | Free Restricted | 1 |
+| `generic-cla` | CLA | 4 |
+| Sum | | 267 |
+
+The first key had a read of its own, and the 75 places of the other 14 another. Two more keys
+are collective: the scanner puts many different texts under one name. They are `other-permissive` with
+28 places, `other-copyleft` with 15, and both together with 3, so 46. **The places of the other
+113 keys were not read by an agent as a group.** For them there is only the name that the scanner gives.
+
+ScanCode Toolkit has an option that adds this data to a saved result: `--license-references`. It
+was tried after the check for hand-made parts, and it works with no new scan, in 6 seconds. It
+gives 144 licenses: the 130, and 14 keys of the group `allowed`. For the 130, `diff` shows no line between the
+key, the SPDX name and the category of the option and those of the script that the main agent had
+used, `O/scripts/keys_with_category.py`. The call and the filter are in "The small files of this read".
+
+### The 192 unknown references
+
+**What was read.** 192 places in 91 files. `researcher` read 191 in their files with the lines
+around them. The last one is in a compiled file and was not read:
+`SP/requests/__pycache__/__init__.cpython-313.pyc`, line 25.
+
+| Kind | Places |
+|---|---|
+| A reference to a license that is named or written out near it | 131 |
+| Terms of their own | 33 |
+| No statement of terms | 16 |
+| Not clear: "used with permission" 8, terms that Debian assumes 4 | 12 |
+
+The line between the first two kinds is `researcher`'s own. Two places point to a mix of terms:
+`DOC/libcrypt1` 18 to 20 and `DOC/gcc-12-base` 672 to 687. Each has the case that needs the most attention.
+
+**Case 3, 28 places.** `researcher` keeps two things apart:
+
+- "8 places: an agreement, or a company's terms with acceptance": the ODBC driver and OpenVision.
+- "20 places: short texts that permit use in their own words, for which I established no rating."
+  And: "That I found no rating is not proof that they are not free." They are marked "no rating" here.
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| the four packages of Kerberos | `DOC/<package>` 74 (the notice: 74 to 111) | The notice of OpenVision Technologies. It permits to use and distribute source and object code, changed or not | A company's terms: retrieving the source "indicates your acceptance". No rating found |
+| the same four | 428 | A notice of the University of Michigan. It permits to use, copy, change and pass on for any purpose, with limits on the use of the university's name | No rating |
+| the same four | 458 | `pkcs11.h`, of g10 Code and A. Jellinghaus: "unlimited permission to copy and/or distribute it, with or without modifications", if the notice stays | No rating under these names. If it counts as `FSFULLR`, case 2 |
+| the five packages of e2fsprogs | `DOC/<package>` 292 and 302 | The license Latex2e, for `doc/libext2fs.texinfo` | No rating |
+| `libc6`, `libc-bin` | `DOC/<package>` 83 to 84 | A notice of Digital Equipment Corporation: use, copy, change and distribute for any purpose, with a clause on the name | No rating. It is not the text of the SPDX name `HPND-DEC` |
+| `mssql-python-odbc` | the four copies of `MICROSOFT_ODBC_DRIVER_FOR_SQL_SERVER_LICENSE.txt`, line 50 | The terms of the ODBC Driver 18, an agreement "between you and Microsoft" | It limits use and distribution. The owner agreed on 2026-12-06 |
+
+**Case 4, 14 places:**
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| `gcc-12-base`, `libgcc-s1`, `libstdc++6` | `DOC/gcc-12-base` 672 to 687 | The head of a list of 28 entries for `newlib` | Entry 2, lines 865 to 871, sends to a file `CYGWIN_LICENSE` that is not there. That `newlib` is not in the image is an inference |
+| `libcrypt1` | `DOC/libcrypt1` 18 to 20 | The head of an inventory | Lines 141 to 150: "Copyright holders unknown, no statement of license", for test files that are not in the installed library |
+| `perl-base` | `DOC/perl-base` 282 | A long list of modules, with `Socket`, `POSIX` and `Fcntl` | No license information. "It is assumed" that the terms of Perl hold |
+| `perl-base` | 534 | `cpan/ExtUtils-Constant` | No notices. "It is assumed" |
+| `perl-base` | 1604 | `ext/DynaLoader` | No license information for the whole. "It is assumed" |
+| `perl-base` | 1658 | `ext/Hash-Util` | No license information. "It is assumed" |
+| Python | `PY/_pydatetime.py` 1206 | A method for the ISO calendar, taken from a web page | "used with permission", with no terms |
+| Python | `PY/encodings/hp_roman8.py` 8 | Data from a manual of Hewlett-Packard | "Used with permission", with no terms |
+| `requests`, and its copy in `pip` | `SP/requests/utils.py` and `PIP/_vendor/requests/utils.py`, each 407, 439 and 474 | "From mitsuhiko/werkzeug (used with permission)" | No terms named. Werkzeug is [three-clause BSD today](https://raw.githubusercontent.com/pallets/werkzeug/main/LICENSE.txt). The version of the code is not checked |
+
+`Socket.pm`, `DynaLoader.pm` and `Hash/Util.pm` are in the image, seen by the names of the files.
+
+**The entries of the list for `newlib`** (`DOC/gcc-12-base` 697 to 1439) are not counted as
+places. `researcher` read them all and says how each would fall. "No identifier" means that it did
+not compare each text with those of SPDX or ScanCode; some may match a rated license.
+
+| Case | Entries |
+|---|---|
+| 3, a company's terms | 4 of AMD, 12 of SuperH, 23 of Intel for the i960 |
+| 3, no identifier matched | 1a, 1b and 1f, older notices of Berkeley; 3 of AT&T and D. Gay; 5, 6 and 20 of Sandmann, Backus and Delorie, which do not name changes; 8 and 24 of Hewlett-Packard; 9 of Nilsson; 10 of Carrez; 17 of Moshier |
+| 4 | 2 of Cygwin |
+
+**Case 2, the licenses:**
+
+| License | Packages |
+|---|---|
+| LGPL with no version | `bsdutils`, `libblkid1`, `libmount1`, `libsmartcols1`, `libuuid1`, `mount`, `util-linux`, `util-linux-extra` |
+| LGPL 2.1 or later | `findutils`; `libcrypt1`; `gcc-12-base` (newlib) |
+| LGPL 3 or later, or GPL 2 or later | `diffutils` |
+| GNU Library GPL 2 or later; GPL with no version | `gcc-12-base` (newlib) |
+| GPL 2 or later | `dpkg`, `libdebconfclient0` |
+| GPL 3 or later | `findutils` |
+| GPL with an exception for Autoconf | `libcrypt1` |
+| GPL 1 or later, or Artistic; Artistic alone | `perl-base` |
+| FSFAP | `findutils`, `libcrypt1` |
+| FSFULLR | `findutils` |
+| NCSA; BSD-4-Clause-UC | `gcc-12-base` |
+| SunPro and Spencer-94, both by inference | `gcc-12-base` (newlib) |
+| HPND-export-US, by inference, for code of Apple | the four packages of Kerberos |
+| OLDAP-2.8 | the four packages of Kerberos |
+| Python-2.0, the whole stack of the terms of Python | `typing_extensions`; `distlib` in `pip` |
+
+The rows of `gcc-12-base` hold for `libgcc-s1` and `libstdc++6` too.
+
+**Limits of this read.**
+
+- Each web page came through a tool that gives an extract or a summary. An extract is weak proof that
+  a name is absent. The pages showed no date.
+- The page of the Free Software Foundation could not be read ("429 Too Many Requests"). Its marks come from
+  the list of SPDX only.
+- A match of a text to a name was made by eye. Where the file does not name the license, it is an inference.
+- The license files that the 41 lines `License-File:` name were read by search: titles and key
+  phrases, not whole texts. That `mssql-python` is case 1 rests on a search that found no DLL and no folder `libs` in it.
+- Not read: the other files of `usr/share/common-licenses/`, and the license files of the packages
+  in `pip` to which no marked place points. `Artistic` there was read by search.
+- Not found: ratings for the five texts of case 3 that are not of Microsoft, and for several entries of `newlib`; the terms of the
+  permissions; the terms of Cygwin; and which parts of GCC, Kerberos and Perl are in the compiled files.
+- `AGENTS.md` says "BSD" with no number. `researcher` counted the forms with two, three and no clause as of
+  the list, and the form with four clauses as not of the list. "This reading is mine."
+
+**Links that decide a point**, all read on 2026-12-30: the
+[list of the Blue Oak Council](https://blueoakcouncil.org/list), the
+[list of SPDX](https://spdx.org/licenses/), the
+[list of the Open Source Initiative](https://opensource.org/licenses), and the pages of SPDX for
+[OpenVision](https://spdx.org/licenses/OpenVision.html),
+[HPND-export-US](https://spdx.org/licenses/HPND-export-US.html),
+[HPND-DEC](https://spdx.org/licenses/HPND-DEC.html),
+[Latex2e](https://spdx.org/licenses/Latex2e.html) and
+[FSFULLR](https://spdx.org/licenses/FSFULLR.html).
+
+### The 75 other places, and the parts with no license named
+
+**What was read.** The 75 places of 14 keys. 15 of them are in compiled files and were not opened:
+for these `researcher` used the text in the list of the scan. 34 places are false alarms, 24 a real part or
+statement with terms of its own, and 17 a reference to terms elsewhere.
+
+Most false alarms are the line "NO WARRANTY" of CNRI in `encodings/`, the agreement for people who
+send changes in three packages, and the notes on export law and on trade marks in Kerberos. MIT forbids
+commercial use of the names "Kerberos", "Athena" and others. That says nothing on the software.
+
+**Case 3, 22 places.** 13 are terms of Microsoft, or point to them:
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| `mssql-python-odbc` | the four copies of `MICROSOFT_ODBC_DRIVER_FOR_SQL_SERVER_LICENSE.txt`, 1 to 38 and 38 to 100 | The terms of the ODBC Driver 18. The two keys of the scanner are the wrong names | An agreement of Microsoft. Use "to develop and test your applications". The owner agreed on 2026-12-06 |
+| the same | `MICROSOFT_VISUAL_STUDIO_LICENSE.txt` in `.dist-info`, 1 to 54 | The terms of Visual Studio 2017 Tools, Add-ons and Extensions. The key is right | An agreement of Microsoft. By inference it is there for `msvcp140.dll`, a file for Windows, and no file of this image falls under it |
+| the same | `METADATA` 8 and 9 | "Other/Proprietary License" | It points to the two files above |
+| the same | `SP/mssql_python_odbc/libs/LICENSING` 5 | A heading in a list of files for Windows | It points to the terms of the driver. No DLL is in this wheel |
+| `mssql-python` | its `LICENSE` 33 | The same heading, inside a file that says MIT for all files "except" those in `libs\win` | What it points to. No folder `libs` was found |
+| the four packages of Kerberos | `DOC/<package>` 816 to 835 | University of Southern California, 1994, for the program `ksu`: copy, change and distribute, "WITHIN THAT CONSTRAINT" of the rules on export, and name the university | `HPND-export-US-acknowledgement`: [not approved by the Open Source Initiative](https://spdx.org/licenses/HPND-export-US-acknowledgement.json), and not in the list of the Blue Oak Council. The Free Software Foundation: not verified. "So I could not show that it is free by the rule of `AGENTS.md`." |
+| `libgcrypt20` | `DOC/libgcrypt20` 535, 541 to 545, 547 to 554, and 558 to 628 | "OCB license 1", a patent license for `cipher/cipher-ocb.c` | For open-source software only, and it ends if the user sues over OCB patents. See below |
+| `perl-base` | `DOC/perl-base` 2540 to 2555 | "HSIEH-DERIVATIVE", terms of Paul Hsieh | "Use and redistribution is limited to" three conditions. Which code it covers is not clear: no stanza `Files:` was found that uses it, and it names another license that the file does not print. [His page](http://www.azillionmonkeys.com/qed/weblicense.html) sums it up. Not in the list of the Blue Oak Council; the other two are not verified |
+
+On OCB: Phillip Rogaway, who gave the license, wrote on 2021-02-26: "I have abandoned all OCB
+patents and placed into the public domain all OCB-related IP of mine"
+([his mail](https://mailarchive.ietf.org/arch/msg/cfrg/qLTveWOdTJcLn4HP3ev-vrj05Vg/)). This is the statement of one
+person. The file in the image does not say so. Two reads found this mail. Nobody checked a register of patents.
+
+One more thing of case 3 is outside the 75 places: `LICENSE.md` of the runtime, an agreement of GitHub. `researcher`
+read it whole. It allows only unchanged copies, and none that stand alone.
+
+**Case 4, two of the 75 places, and five parts outside them:**
+
+| Package | File and lines, or part | The fact that decides it |
+|---|---|---|
+| `libcrypt1` | `DOC/libcrypt1` 141 to 143 | "no statement of license", for test files. By the file they are not in the installed library |
+| `liblzma5` | `DOC/liblzma5` 184 | "License: none. No copyright to license", for `.gitignore`, `po/LINGUAS` and `po/POTFILES.in`. That they are no part of the library is an inference |
+| `mssql-python-odbc` | `libodbcinst.so.2`, three copies | No terms in the image. At its source, unixODBC, [the libraries are under the LGPL 2.1](https://raw.githubusercontent.com/lurcher/unixODBC/master/README). **That the three files are unixODBC is an inference.** No statement of Microsoft was found, and the source of version 2.3.11 was not read. If it is unixODBC: case 2 |
+| the runtime of the SDK | The parts inside `myna`, `computer-use-mcp`, `copilot-computer-use`, `copilot`, `copilot-launcher`, `copilot-runtime`, `runtime.node`, the scripts and the texts | No public statement of terms for them was found. The whole is given out under `LICENSE.md` |
+| Python | `PY/_pydatetime.py` 1204 to 1206 | "used with permission", with no terms and no giver. The [page](https://webspace.science.uu.nl/~gent0113/calendar/isocalendar.htm) names R.H. van Gent. Its inner pages were not read |
+| Python | `PY/encodings/hp_roman8.py` 3 to 8 | "(Used with permission)", with no terms and no giver |
+| `perl-base` | `DOC/perl-base` 1569 to 1577 (`ext/Amiga-ARexx`, `ext/Amiga-Exec`), 1603 to 1619 (`ext/DynaLoader`), 1657 to 1682 (`ext/Hash-Util`) | Debian "assumed" the terms of Perl. The modules for Amiga were not found in the image |
+
+**Parts for which the tool work found no terms, and whose source names a license of the list.** All
+are case 1 by this read. The image itself still holds no text of the license for them:
+
+| Part | What the source says |
+|---|---|
+| `mssqlodbc.so` in `mssql-python-rs` | MIT, by the metadata and the [license of `mssql-rs`](https://raw.githubusercontent.com/microsoft/mssql-rs/main/LICENSE). That the file is built from that repository is an inference |
+| `microsoft-copilot-sdk` | MIT, by the metadata and the [license of the repository](https://raw.githubusercontent.com/github/copilot-sdk/main/LICENSE) |
+| OpenSSL 4.0.3 in `cryptography` | [Apache-2.0](https://raw.githubusercontent.com/openssl/openssl/openssl-4.0.3/LICENSE.txt) |
+| `libffi` in `cffi` | [MIT, for version 3.4.6](https://raw.githubusercontent.com/libffi/libffi/v3.4.6/LICENSE), which the [build of `cffi` 2.1.1](https://raw.githubusercontent.com/python-cffi/cffi/v2.1.1/.github/workflows/ci.yaml) takes. That this wheel comes from that build is an inference. A user asked for the notices in [issue 305](https://github.com/python-cffi/cffi/issues/305), with no answer to the question |
+| `expat` and `libmpdec` in Python | [MIT](https://raw.githubusercontent.com/python/cpython/v3.13.18/Modules/expat/COPYING), and [a text like BSD](https://raw.githubusercontent.com/python/cpython/v3.13.18/Modules/_decimal/libmpdec/mpdecimal.c). The [license page of Python](https://docs.python.org/3.13/license.html) lists more such software. Nobody checked which of it is in this build |
+| `PY/unittest/__init__.py`, "used with permission" | Lines 29 to 33 state "the same terms as Python itself" |
+| `rg` and `tgrep` in the folder of the runtime | [The Unlicense or MIT](https://raw.githubusercontent.com/BurntSushi/ripgrep/master/COPYING), and [MIT](https://github.com/microsoft/tgrep). That the two programs are these is not shown. No notice was seen next to them |
+
+**What GitHub publishes on the parts of the runtime.** `researcher` found no list of them and no file of
+notices: not in the [repository](https://api.github.com/repos/github/copilot-cli/contents), not in the
+[release 1.0.129](https://github.com/github/copilot-cli/releases/tag/v1.0.129), and not in the two packages of npm. A user
+asked for one on 2026-12-10, in [issue 5733](https://github.com/github/copilot-cli/issues/5733), with no visible answer.
+The release package itself was not opened. `Unicode.LICENSE.txt` is Unicode-3.0
+in [the copy of npm](https://unpkg.com/@github/copilot-linux-x64@1.0.129/Unicode.LICENSE.txt); the file in the image was not read.
+
+**CC-BY-SA 2.5 in `secure`.** Line 5 of 12 files in `SP/secure/headers/` says that a text "by Mozilla
+Contributors" is under it. They are files of code. That the borrowed part is the short texts of
+explanation in them is an inference: only a few lines were compared. [The license](https://creativecommons.org/licenses/by-sa/2.5/deed.en) allows commercial use
+and changed copies, under the same license and with the name. Case 2.
+
+**Case 2, the licenses:**
+
+| License | Packages |
+|---|---|
+| GPL with an exception for Automake | `findutils` |
+| The PCRE2 exception to BSD-3-Clause | `libpcre2-8-0` |
+| The terms of the GNU C library: LGPL 2.1 and GPL 2 | `libc-bin`, `libc6` |
+| LGPL 2.1 or later | `libgpg-error0` |
+| A license like that of Tcl, for `lang/sql/odbc` | `libdb5.3` |
+| CC-BY-SA 2.5 | `secure` (outside the 75 places) |
+| CC-BY-SA 3.0, for the documents, lines 54 to 56 | the four packages of Kerberos (outside the 75 places) |
+
+**Limits of this read.** Web pages came as extracts. The page of the Free Software Foundation could not be read, so every
+statement on how it rates a license is unverified. Lines 46 to 75 and 79 to 100 of the terms of the driver were not read.
+The copyright files of Kerberos, `libgcrypt20`, `perl-base` and `libdb5.3` were read in parts,
+and those of `libc6`, `libc-bin` and `libgpg-error0` by search. The sources of `myna`, `computer-use-mcp` and `copilot-computer-use`
+were not looked for one by one. The pages of unixODBC are those of the main branch.
+
+### The 46 places with a collective key
+
+**What was read.** All 46 places but one: the compiled `platform.cpython-313.pyc` was not read. 6 of the 7
+places of case 1 are footnotes in the license file of Python that say which releases go together with the GPL.
+
+**Case 3, 24 places.** `researcher` calls this case here "Limiting terms, or terms that no rating
+was found for". Most are case 3 only for the second reason: "Allows copy, change and
+distribution", and no rating. They are marked "no rating". One place "holds a real limit of use": OCB.
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| `libgcrypt20` | `DOC/libgcrypt20` 346 to 347 | The head of a list of notices. In the list: OCB license 1 for `cipher/cipher-ocb.c` | The permission is for open-source implementations only. No rating was found |
+| the five packages of e2fsprogs | `DOC/<package>` 297 to 300 | The wording of Latex2e, for `doc/libext2fs.texinfo` | It allows changed versions under the same notice. No rating |
+| `bash` | `DOC/bash` 157 to 159 | Latex2e, for the texts of `readline` | No rating |
+| `bash` | `DOC/bash` 228, and 232 to 235 | The license `man2html`, for `support/man2html.c`: use, change and pass on, if the comment stays | It has an SPDX name. No rating |
+| `liblzma5`, `perl-base` | `DOC/liblzma5` 289 to 290; `DOC/perl-base` 1882 to 1883 and 2487 to 2488 | The notice of the texts of the GPL and the LGPL: copy the license document word for word | "changing it is not allowed". That it is on the text of the license, and not on code, is an inference |
+| Python | `PY/platform.py` 97 to 110, and its compiled copy, 20 to 32, by inference | The terms of eGenix: use, copy, change and distribute for any purpose | No exact name. The nearest is HPND, which is rated. No rating for this text |
+| `gpgv` | `DOC/gpgv` 22, 29 and 113 | The wording of `FSFULLRWD`: copy and distribute, with or without changes, if the notice stays | It has an SPDX name. No rating. The close `FSFULLR` is rated "Lead" |
+| `libp11-kit0` | `DOC/libp11-kit0` 16, for `common/pkcs11.h` | The same wording | The same: no rating |
+| `libc6`, `libc-bin` | `DOC/<package>` 488 to 491, for a part of `tst-printf.c` | "copy, use and distribute", if you do not claim that you wrote it | No word on change. No name and no rating found |
+| the four packages of Kerberos | `DOC/<package>` 1028 to 1029, for `profile_tcl.c`, which SWIG made | "freely redistributed without license or fee" | No word on change or use. No name and no rating found |
+
+**Case 4, three places:**
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| `gcc-12-base` | `DOC/gcc-12-base` 869 to 871 | The part of `newlib` for Cygwin | It names the "Cygwin license" and a file that is not in the image. [Cygwin today](https://cygwin.com/licensing.html) names LGPL 3 or later for its library, which does not say what the older notice means. That it is built into nothing for Linux is an inference |
+| `liblzma5` | `DOC/liblzma5` 47 to 48 | The folder `extra` of the source | "various free software licenses", not named. That its files are not in the package is an inference |
+| `libgcrypt20` | `DOC/libgcrypt20` 265 | `tests/cavs_driver.pl` "has a permissive license" | The terms are not named, and the file is not in the image. A copy of an older source shows a notice like MIT: unverified for version 1.10.1 |
+
+**Case 2, the licenses:**
+
+| License | Packages |
+|---|---|
+| GPL 2 | `libsepol2`, for `debian/*` |
+| GPL 2 or later, or LGPL 3 or later | `libhogweed6`, `libnettle8` |
+| HPND, by eye | Python, `_pyrepl/__init__.py`; `libc6` and `libc-bin`, `posix/runtests.c` |
+| FSFULLR; FSFAP | `liblzma5` |
+| A statement of public domain by the authors | `dpkg`, `utils/start-stop-daemon.c`. The file names more holders with no such statement; that the GPL 2 or later of the package holds for them is an inference |
+
+**The ratings** of this read, read on 2026-12-30: HPND is approved by the
+[Open Source Initiative](https://opensource.org/licenses), free by the
+[Free Software Foundation](https://www.gnu.org/licenses/license-list.en.html), and "Lead" by the
+[Blue Oak Council](https://blueoakcouncil.org/list). FSFAP is free by the second, and "Lead". FSFULLR is "Lead". For
+FSFULLRWD, Latex2e and man2html no rating was found. The Council says that a "Lead" license lacks "one or more essential
+elements". `researcher` writes: "It is still a rating."
+
+**Limits of this read.** Ratings came as summaries or extracts of a tool. Texts were matched by eye. Two calls are named as
+judgments that another reader could make in another way: `platform.py`, and the notice of the texts of the GPL. Of the long copyright
+files only the parts around the places were read, and those of `e2fsprogs`, `liblzma5`, `libsepol2` and `libp11-kit0` whole. The files of
+source that they name were not read, but for two files of Python. Whether `cipher-ocb.c`, `pkcs11.h` and
+the headers of `gpgv` are in the compiled programs was not looked at. No rating by another body was looked for.
+
+### The words
+
+**What was read.** All 1,262 lines with words of origin and all 103 lines with words on limits. For the lines that name
+a source, `researcher` read the file around the line. It judged the 1,128 plain lines from the list alone, and did not open their files.
+
+| Group | Lines | Name a source | A method, a standard or a value | Plain |
+|---|---|---|---|---|
+| Packages of the backend | 457 | 68 | 8 | 381 |
+| `pip` and the packages in it | 215 | 24 | 2 | 189 |
+| Python itself | 590 | 28 | 4 | 558 |
+| Sum | 1,262 | 120 | 14 | 1,128 |
+
+The sorting is an inference of `researcher`. Of the 103 lines on limits, 4 are terms that limit the use, all of one package. 9 say
+"used with permission" and were left to the other reads. In the other 90 it found no other limit on who may use. 6 of
+these say that there is no license.
+
+**Case 3, one package:**
+
+| Package | File and lines | What the text is | The fact that decides it |
+|---|---|---|---|
+| `mssql-python-odbc` | `METADATA` 8, 9 and 59, and `SP/mssql_python_odbc/__init__.py` 34 | "Other/Proprietary License"; the package "redistributes proprietary Microsoft binaries" | Terms of Microsoft. The five license files were not read whole here |
+
+**Case 4, 42 parts.** The deciding fact is the same for every row: "a line of the file names a source, and neither the file nor a
+license file of the package names terms for that part." The last column says what the source says on the web or in the
+image. It does not change the case, and it is on the version of today or of the image, not on the version that was copied.
+
+| No | Package | File and line | What was taken, from where | What the source says |
+|---|---|---|---|---|
+| 1 | `azure-core` | `SP/azure/core/rest/_helpers.py` 166 | A check of the encoding, from `httpx`; a few lines | BSD-3-Clause, in the image |
+| 2 | `azure-core` | `SP/azure/core/serialization.py` 204 | A function for times, from Tin Can Python | [Apache-2.0](https://raw.githubusercontent.com/RusticiSoftware/TinCanPython/master/LICENSE) |
+| 3 | `azure-identity` | `SP/azure/identity/_internal/interactive.py` 36 | A function from `msal` | MIT, in the image. The same maker |
+| 4 | `azure-identity` | `SP/azure/identity/_internal/shared_token_cache.py` 36 | Names of hosts, from MSAL.NET | Not looked up. The same maker |
+| 5 | `click` | `SP/click/_winconsole.py` 1 to 3 | A module based on work of Adam Bartos | Not looked up |
+| 6 | `click` | `SP/click/utils.py` 569 | From Werkzeug | [BSD-3-Clause](https://raw.githubusercontent.com/pallets/werkzeug/main/LICENSE.txt). The same maker |
+| 7 | `cryptography` | `SP/cryptography/hazmat/primitives/asymmetric/rsa.py` 253 | A function from PyCrypto | [Public domain](https://raw.githubusercontent.com/pycrypto/pycrypto/master/COPYRIGHT) |
+| 8 | `python-dateutil` | `SP/dateutil/easter.py` 17 | A method for Easter, from GM Arts | Unverified: the page was not reachable |
+| 9 | `python-dateutil` | `SP/dateutil/tz/_common.py` 12 | A small class, from `abalkin/tz` | [MIT](https://github.com/abalkin/tz) |
+| 10 | `fastapi` | `SP/fastapi/_compat/shared.py` 46 | A function from Pydantic | MIT, in the image |
+| 11 | `fastapi` | `SP/fastapi/encoders.py` 52 and 57 | Code from Pydantic version 1 | MIT, in the image |
+| 12 | `fastapi` | `SP/fastapi/openapi/docs.py` 307 | A page of swagger-ui 4.14.0 | [Apache-2.0](https://raw.githubusercontent.com/swagger-api/swagger-ui/v4.14.0/LICENSE) |
+| 13 | `fastapi` | `SP/fastapi/routing.py` 136, 180 and 271 | Two functions and a class from Starlette | BSD-3-Clause, in the image |
+| 14 | `httpcore` | `SP/httpcore/_async/http2.py` 203 and `_sync/http2.py` 203 | Two values from `h2` | [MIT](https://raw.githubusercontent.com/python-hyper/h2/master/LICENSE) |
+| 15 | `PyJWT` | `SP/jwt/help.py` 18 | Based on `requests` | Apache-2.0, in the image |
+| 16 | `PyJWT` | `SP/jwt/utils.py` 96 | Based on `hynek/pem` | [MIT](https://raw.githubusercontent.com/hynek/pem/main/LICENSE) |
+| 17 | `PyJWT` | `SP/jwt/utils.py` 134 | Based on `cryptography` | Apache-2.0 or BSD-3-Clause, in the image |
+| 18 | `msal` | `SP/msal/authority.py` 9 | Names of hosts, from a page of Microsoft | Not looked up |
+| 19 | `msal` | `SP/msal/managed_identity.py` 460 and 569 | Code from Azure Identity 1.15.0 | MIT, in the image. The same maker |
+| 20 | `msal-extensions` | `SP/msal_extensions/libsecret.py` 10 | Commands in a comment, from an issue of GNOME | Not looked up |
+| 21 | `msal-extensions` | `SP/msal_extensions/persistence.py` 43 | Code based on question 600268 of Stack Overflow | [CC-BY-SA 2.5](https://stackoverflowteams.com/help/licensing), seen in a search result only. Not in the list |
+| 22 | `pydantic` | `SP/pydantic/mypy.py` 319 to 484 | Classes based on `mypy` | [MIT, some parts PSF](https://raw.githubusercontent.com/python/mypy/master/LICENSE) |
+| 23 | `starlette` | `SP/starlette/requests.py` 55 | A reader for cookies, from Django 3.1.0 | [BSD-3-Clause](https://raw.githubusercontent.com/django/django/3.1/LICENSE) |
+| 24 | `urllib3` | `SP/urllib3/util/url.py` 15 | Patterns from `rfc3986` | [Apache-2.0](https://raw.githubusercontent.com/python-hyper/rfc3986/main/LICENSE) |
+| 25 | `urllib3` in `pip` | `PIP/_vendor/urllib3/util/url.py` 13 | The same | The same |
+| 26 | `pip` | `PIP/_internal/exceptions.py` 79 | The look of errors, from `sphinx-theme-builder` | [MIT](https://raw.githubusercontent.com/pradyunsg/sphinx-theme-builder/main/LICENSE) |
+| 27 | `pip` | `PIP/_internal/network/session.py` 72 | A list from Chrome | [BSD-3-Clause](https://raw.githubusercontent.com/chromium/chromium/main/LICENSE) |
+| 28 | `distlib` in `pip` | `PIP/_vendor/distlib/compat.py` 628 to 629 | A class from recipe 576693 of ActiveState | Unverified: MIT in search results only |
+| 29 | `rich` in `pip` | `PIP/_vendor/rich/_palettes.py` 4 | A table of colors from Wikipedia | Not looked up |
+| 30 | `rich` in `pip` | `PIP/_vendor/rich/filesize.py` 1 | From `pyfilesystem2` | [MIT](https://raw.githubusercontent.com/PyFilesystem/pyfilesystem2/master/LICENSE) |
+| 31 | `rich` in `pip` | `PIP/_vendor/rich/progress.py` 808 | About 8 lines, from `tqdm` | [MPL-2.0 and MIT](https://raw.githubusercontent.com/tqdm/tqdm/master/LICENCE) |
+| 32 | `pygments` in `pip` | `PIP/_vendor/pygments/modeline.py` 5 | Based on `pymodeline` | Not looked up |
+| 33 | `truststore` in `pip` | `PIP/_vendor/truststore/_openssl.py` 7 | A list of paths, from `certifi-system-store` | [MPL-2.0](https://github.com/tiran/certifi-system-store) |
+| 34 | Python | `INC/internal/pycore_lock.h` 3 | Based on a lock of WebKit | [A notice like BSD](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/wtf/Lock.h); the [site](https://webkit.org/licensing-webkit/) names LGPL and BSD |
+| 35 | Python | `PY/importlib/metadata/_itertools.py` 22 | A function from `more_itertools` 8.8 | [MIT](https://raw.githubusercontent.com/more-itertools/more-itertools/v8.8.0/LICENSE) |
+| 36 | Python | `PY/json/__init__.py` 6 to 7 | The package `json`, from `simplejson` | [MIT or AFL 2.1](https://raw.githubusercontent.com/simplejson/simplejson/master/LICENSE.txt) |
+| 37 | Python | `PY/logging/handlers.py` 761 | Based on the module `syslog` of Sam Rushing | A notice of 1997, seen in a search result only |
+| 38 | Python | `PY/turtledemo/bytedesign.py` 6 to 8 and `fractalcurves.py` 10 to 16 | Examples of PythonCard | [A text like BSD-3-Clause](https://sources.debian.org/data/main/p/pythoncard/0.8.2-1/LICENSE.txt) |
+| 39 | Python | `PY/turtledemo/bytedesign.py` 9 to 12 | Based on an article in BYTE, 1982 | Not looked up |
+| 40 | Python | `PY/turtledemo/fractalcurves.py` 18 to 21 | From the book "Turtle Geometry" | Not looked up |
+| 41 | Python | `PY/turtledemo/lindenmayer.py` 19 | From a book of Marcia Ascher | Not looked up |
+| 42 | Python | `PY/unittest/mock.py` 2516 | Based on `asynctest` | [Apache-2.0](https://raw.githubusercontent.com/Martiusweb/asynctest/master/LICENSE) |
+
+`researcher` names ten of these as those with the most code. That is its judgment from the lines around each place, and no
+count: 36, 22, 13, 11, 12, 23, 7, 2, 37 and 28.
+
+**Case 4 from the lines on limits**, not counted in the 42:
+
+| Package | File and lines | The fact that decides it |
+|---|---|---|
+| `liblzma5` | `DOC/liblzma5` 179 and 184 | "License: none", for tables that a program made and for short lists |
+| `perl-base` | `DOC/perl-base` 1576, 1608 and 1662 | "There is no license information". Lines 282 to 287 and 534 to 540 say similar things |
+| `libcrypt1` | `DOC/libcrypt1` 141 | "no statement of license", for test files |
+
+**Case 2, two notices** in Python itself. That both are of the family of HPND is an inference: the texts were not compared word for word.
+
+| License | Where |
+|---|---|
+| The notice of Secret Labs, with a copyright of CNRI | `INC/unicodeobject.h` 4 to 54, and the same kind in `PY/xmlrpc/client.py` 54 to 86. The tool work counts six files with such a notice. `researcher` did not read the other four |
+| The notice of Vinay Sajip | the head of `PY/logging/handlers.py` |
+
+The other parts that name a source are case 1. Most are code of Python in packages of Python. The license files of `anyio`, `cffi`,
+`charset-normalizer`, `python-dateutil`, `pydantic` and `urllib3` hold no text of the PSF for it. The image holds one, in `PY/LICENSE.txt`.
+**That file names none of the parts of Python in the table above.**
+
+**No case given: the "SMAIL GENERAL PUBLIC LICENSE"** in `DOC/debianutils`, for `savelog`. SPDX says that it is
+[not approved by the Open Source Initiative](https://raw.githubusercontent.com/spdx/license-list-data/main/json/details/SMAIL-GPL.json), and the
+page of the Free Software Foundation does not name it. Whether it is free is unverified.
+
+**No case given: the notices of Unicode** in `gcc-12-base` (line 1464), `libidn2-0` (80 to 97) and `perl-base` (154, 1236, and 2369 to 2385). No limit
+on the use was seen. The copy in `perl-base` is worded as an agreement: "AGREE TO BE BOUND". It was not compared with the text of Unicode-DFS-2016.
+
+**Limits of this read.** Web pages came as summaries or extracts. A search by words does not find a copied part with none of these
+words. Most license files were read by search or at the needed places. The compiled files were not read: whether a part is compiled in
+is an inference. The lists of parts were read only at the matched places.
+
+### Where the reads differ
+
+Both readings stand here. Nobody has decided between them. Some rows are on the same place, and others on the same kind of
+text in two places. `implementer` made this comparison from the four notes. It may have missed some.
+
+| What | One read | Another read |
+|---|---|---|
+| Parts of Perl whose terms Debian assumes | Case 4 in the reads of the references and of the words | Case 4 too in the read of the other keys. It adds that by the sentence of `AGENTS.md`, "A file with no notice of its own counts as under the license of its package", they would be case 2 |
+| Notices of Kerberos with the constraint on export | Code of Apple, line 475: `HPND-export-US`, by inference, case 2 | The notice for `ksu`, line 816: `HPND-export-US-acknowledgement`, case 3, because no rating was found |
+| "used with permission" in `requests` and `pip` | The references: case 4, no terms named | The other keys: case 1, because the file is of `requests`, under Apache-2.0, and Werkzeug is BSD-3-Clause today |
+| `DOC/liblzma5` 179, tables that a program made, "License: none" | The other keys: case 1, because line 23 says "liblzma is in the public domain" | The words: case 4 |
+| The license file of `mssql-python`, which excepts files for Windows | The references: case 1, because those files were not found in the image | The other keys: case 3, for what the line points to |
+| A pointer to the whole stack of the terms of Python | The references, for `typing_extensions` and `distlib`: case 2, as Python-2.0 | The other keys, for the manual page of Python: case 1, with the older agreements left to step 5. The words: case 1 for code of Python in `typing_extensions` |
+| `pkcs11.h` of g10 Code | The references, for Kerberos: the words follow `FSFULLR`, and case 2 if it counts as that. Case 3 as it stands | The collective keys, for `libp11-kit0`: the words are `FSFULLRWD`, which has no rating. Case 3. `implementer` read both notices: the two paragraphs are the same, also the one on no warranty |
+| A rating of "Lead" by the Blue Oak Council | The references, the collective keys and the words take it for a rating | The other keys names it as a reason for doubt: the Council says that such a license lacks "one or more essential elements" |
+| A statement of public domain by the authors | The collective keys, for `dpkg`: case 2 | The other keys, for `doctest.py` and `liblzma5`, and the words, for `tzdata`: case 1 |
+| Short permission notices that are near to HPND and have other words | The words, for Secret Labs and Vinay Sajip: case 2, by inference | The collective keys, for `platform.py` of eGenix: case 3, because the text is not the same and no rating was found |
+| Terms that say that who takes the software accepts them | The references, for OpenVision: case 3, "a company's terms with acceptance; no rating found" | The words, for Secret Labs: case 2, by inference. That notice says "By obtaining, using, and/or copying this software", which `implementer` read |
+
+The page of the Free Software Foundation opened for the reads of the collective keys and of the words, and not for the other two. So
+these two rest on the marks of SPDX, or call such a rating unverified. The read of the collective keys found no entry for
+Latex2e on that page: "It is not a proof."
 
 ## What part C adds
 
-Syft is not downloaded and has not run, so the second list of the packages of Debian is still missing.
+Syft has not run, so the second list of the packages of Debian is still missing. The main agent fetched Syft 1.58.0
+on 2026-12-30, with the owner's yes, and has not run it.
 
 ## Who read what
 
 - **Read by a tool.** ScanCode Toolkit read 8,315 files of the new image and `LICENSE.md` of
   the runtime. `jq` read the four lists of parts. `grep` searched 3,430 text files for words of origin,
   and these with the copyright files for words on limits. `file` named the kind of each file but those of the runtime.
-  `strings` looked at the compiled files of the wheels and at three modules of Python.
+  `strings` looked at the compiled files of the wheels and at three modules of Python. In the second pass `packaging`, `importlib.metadata` and
+  `debian-inspector` read the names of the wheels, the files `RECORD` and the files `status`.
 - **Read by `implementer` itself.** `LICENSE.md` of the runtime. The copyright file of `libxcrypt`. The terms of
   the ODBC driver in part. `libs/LICENSING`. The license file of `mssql-python`. A few lines of other files, where this note
-  names them. `implementer` is an agent.
-- **Read by `researcher`.** Nothing yet.
-- **Not read by anyone.** The folder of the runtime but for `LICENSE.md`. The inside of the 826 compiled files. Most of the
-  texts that the scan marked. The files of the old images, of which only lists and hashes were compared.
+  names them, also in the second pass, for "Where the reads differ". `implementer` is an agent.
+- **Read by `researcher`.** Four agents, which wrote four notes. The first read 191 of the 192 places with an unknown reference. The second read 60 of
+  the 75 places of 14 other keys, `LICENSE.md` of the runtime, and public pages on the parts with no license named. The third read 45 of the
+  46 places with a collective key. The fourth read the 1,262 lines with words of origin and the 103 lines on limits, and the
+  files around the lines that name a source. Each read many of the license files only in part.
+- **Not read by anyone.** The folder of the runtime but for `LICENSE.md`. The inside of the 826 compiled files. The 17 marked places in compiled files, of which only
+  the text in the list was seen. The places of the other 113 keys, as a group. The files of the 1,128
+  lines that were judged plain from the list. The search for words of origin did not look at the files of the packages of Debian. The files of the old images, of which only
+  lists and hashes were compared.
 
 ## The small files of this read
 
-The whole paths are shortened to `W`, `S`, `T` and `I`.
+The whole paths are shortened to `W`, `S`, `T`, `I` and `O`.
 
 ### The scan of the image
 
@@ -892,12 +1444,28 @@ jq -c -L S/config --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json -f S/
 jq -r '.components[]?|[.name,.version,([.licenses[]?|(.expression//.license.id//.license.name)]|join(" ; "))]|@tsv' <list of parts>
 ```
 
-The wheel names were brought to tags with the shell, in `S/lists/wheel_tags_selected.txt`: one line for
-each name, version and tag. The lines `Tag:` went into `S/lists/wheel_tags_installed.txt` in the same form.
+`packaging` brings the names of the wheels to tags: one line for each name, version and tag. The lines `Tag:` are in
+`S/lists/wheel_tags_installed.txt` in the same form. The first pass split the names with a loop of the shell. The lists are the same.
 
-```zsh
-awk '/\.whl/{print $2}' S/lists/wheels_selected.txt | sed 's/\.whl$//' | while read w; do base=${w%-*-*-*}; rest=${w#$base-}; py=${rest%%-*}; r2=${rest#*-}; abi=${r2%%-*}; pl=${r2#*-}; for p in ${(s:.:)py}; do for q in ${(s:.:)pl}; do echo "$(echo ${base%-*}|tr 'A-Z_' 'a-z-')	${base##*-}	$p-$abi-$q"; done; done; done | LC_ALL=C sort > S/lists/wheel_tags_selected.txt
-diff S/lists/wheel_tags_selected.txt S/lists/wheel_tags_installed.txt
+```sh
+uv run --no-sync --project W/backend python S/scripts/wheel_tags.py S/lists/wheels_selected.txt | LC_ALL=C sort > S/lists/wheel_tags_by_packaging.txt
+diff S/lists/wheel_tags_by_packaging.txt S/lists/wheel_tags_installed.txt
+```
+
+`S/scripts/wheel_tags.py`:
+
+```python
+"""wheel_tags.py <list of wheels>: one line for each tag of each wheel, as `packaging` reads the name of the file."""
+import sys
+from pathlib import Path
+
+from packaging.utils import parse_wheel_filename
+
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    if line.endswith(".whl"):
+        name, version, _build, tags = parse_wheel_filename(line.split()[-1])
+        for tag in tags:
+            print(name, version, tag, sep="\t")
 ```
 
 `S/config/python_packages.jq`:
@@ -938,20 +1506,41 @@ $list[0] as $list
 ```zsh
 jq -r -L S/config 'include "image"; .files[]|select(.type=="file" and ((.for_packages//[])|length==0))|.path|path_in_image' T/results/image_amd64.json | LC_ALL=C sort > S/lists/no_package_by_scancode.txt
 cat I/var/lib/dpkg/info/*.list | sed -E 's#^/##; s#^(lib|lib64|bin|sbin)/#usr/\1/#' | LC_ALL=C sort -u > S/lists/named_by_dpkg.txt
-for sp in product/backend/.venv/lib/python3.13/site-packages usr/local/lib/python3.13/site-packages; do for r in I/$sp/*.dist-info/RECORD; do sed -E 's/,[^,]*,[^,]*$//; s/^"(.*)"$/\1/' $r | tr -d '\r' | sed "s#^#$sp/#"; done; done | sed -E -e ':a' -e 's#/[^/.][^/]*/\.\./#/#; ta' | LC_ALL=C sort -u > S/lists/named_by_record.txt
-LC_ALL=C sort -u S/lists/named_by_dpkg.txt S/lists/named_by_record.txt > S/lists/named_by_records.txt
-LC_ALL=C comm -23 S/lists/all_files.txt S/lists/named_by_records.txt > S/lists/no_package_by_records.txt
+uv run --no-sync --project W/backend python S/scripts/files_of_records.py I product/backend/.venv/lib/python3.13/site-packages usr/local/lib/python3.13/site-packages | LC_ALL=C sort -u > S/lists/named_by_record_metadata.txt
+LC_ALL=C sort -u S/lists/named_by_dpkg.txt S/lists/named_by_record_metadata.txt | LC_ALL=C comm -23 S/lists/all_files.txt - > S/lists/no_package_by_metadata.txt
+# no_package_by_records.txt is the list of the first pass, which the lines below read. cmp shows no difference
+cmp S/lists/no_package_by_metadata.txt S/lists/no_package_by_records.txt
 LC_ALL=C comm -23 S/lists/no_package_by_scancode.txt S/lists/no_package_by_records.txt > S/lists/only_records_name.txt
 for f in I/var/lib/dpkg/info/*.list; do n=$(basename $f .list); n=${n%%:*}; sed -E 's#^/##; s#^(lib|lib64|bin|sbin)/#usr/\1/#' $f | grep -v '^\.*$' | awk -v n=$n '{print $0"\t"n}'; done > S/lists/owner_by_dpkg.tsv
 (cd I; find . -path ./product/copilot-runtime -prune -o -type f -print0 | xargs -0 file --separator '|' -N) > S/lists/file_types.txt
 grep -E '\| *(ELF|PE32|Mach)' S/lists/file_types.txt | cut -d'|' -f1 | sed 's#^\./##' | LC_ALL=C sort > S/lists/compiled_files.txt
 ```
 
+`S/scripts/files_of_records.py`:
+
+```python
+"""files_of_records.py <image> <folder of packages> ...: every file that a RECORD names and that is there, as its path inside the image."""
+import os
+import sys
+from importlib.metadata import distributions
+
+image = os.path.realpath(sys.argv[1])
+for folder in sys.argv[2:]:
+    for package in distributions(path=[os.path.join(image, folder)]):
+        for file in package.files or []:
+            print(os.path.relpath(os.path.normpath(package.locate_file(file)), image))
+```
+
 ### The comparisons of the images
+
+`debian-inspector` reads the file `status`, in the sandbox of the scanner. It gave 103 packages for each of the three
+images. The first pass read the file with `awk`, into `S/lists/debian_status_<tag>.tsv`. `diff` shows no line between the two, for any
+of the three images. The line with `cut` ran on the older list.
 
 ```zsh
 # for each image <tag>
-awk -F': ' '/^Package:/{p=$2}/^Status:/{s=$2}/^Architecture:/{a=$2}/^Version:/{v=$2}/^$/{if(p)print p"\t"v"\t"a"\t"s;p=""}END{if(p)print p"\t"v"\t"a"\t"s}' S/volume/<tag>/var/lib/dpkg/status | sort > S/lists/debian_status_<tag>.tsv
+env -i HOME=T/home PATH=/usr/bin:/bin TMPDIR=T/tmp LANG=en_US.UTF-8 sandbox-exec -f T/scripts/no_network.sb T/env/bin/python -I -B T/scripts/debian_status.py S/volume/<tag>/var/lib/dpkg/status | sort > S/lists/debian_status_by_inspector_<tag>.tsv
+diff S/lists/debian_status_by_inspector_<tag>.tsv S/lists/debian_status_<tag>.tsv
 cut -f1-2 S/lists/debian_status_<tag>.tsv > S/lists/debian_<tag>.txt
 (cd S/volume/<tag>; find . -path ./product/copilot-runtime/prebuilds -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256 | awk '{h=$1;sub(/^[0-9a-f]+  \.\//,"");print $0"\t"h}' | LC_ALL=C sort) > S/lists/hashes_<tag>.tsv
 grep -i -E '(^|/)(usr/share/doc|usr/share/common-licenses)/|(licen[sc]|copying|notice|authors|copyright|third.?party)[^/	]*	' S/lists/hashes_<tag>.tsv > S/lists/license_files_<tag>.tsv
@@ -963,6 +1552,41 @@ LC_ALL=C comm -3 S/lists/tar_<one>.txt S/lists/tar_<two>.txt > S/lists/paths_<on
 LC_ALL=C join -t'	' S/lists/hashes_<one>.tsv S/lists/hashes_<two>.tsv | awk -F'\t' '$2!=$3{print $1}' > S/lists/other_content_<one>_against_<two>.txt
 # the name of the CPU taken out of the paths, before the last comm
 sed 's/x86_64-linux-gnu/CPU-linux-gnu/g; s/aarch64-linux-gnu/CPU-linux-gnu/g; s/x86-64/CPU/g;s/x86_64/CPU/g; s/aarch64/CPU/g; s#/arm64/#/CPU/#g; s/:amd64\./:CPU./; s/:arm64\./:CPU./;s/linux-x64/linux-CPU/;s/linux-arm64/linux-CPU/'
+```
+
+`T/scripts/debian_status.py`:
+
+```python
+"""debian_status.py <status file>: name, version, architecture and status of each package that dpkg records."""
+import sys
+
+from debian_inspector.debcon import get_paragraphs_data_from_file
+
+for package in get_paragraphs_data_from_file(sys.argv[1]):
+    print(package["package"], package["version"], package["architecture"], package["status"], sep="\t")
+```
+
+### The category of each license key
+
+```sh
+zsh T/scripts/license_references.sh image_amd64 image_amd64_with_references
+jq -r --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json '.license_references[]|select(.key as $key|$list[0].allowed|index($key)|not)|[.key,.spdx_license_key,.category]|@tsv' T/results/image_amd64_with_references.json | LC_ALL=C sort > S/lists/keys_with_category_by_option.tsv
+cut -f1-3 O/keys_with_category.tsv | LC_ALL=C sort > S/lists/keys_with_category_by_script.tsv
+diff S/lists/keys_with_category_by_option.tsv S/lists/keys_with_category_by_script.tsv
+```
+
+`T/scripts/license_references.sh`:
+
+```zsh
+#!/bin/zsh
+# license_references.sh <saved result> <new result>: adds what the scanner's own data says of each license to a saved result. It reads no file of the image again.
+set -eu
+T=/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial
+env -i HOME=$T/home PATH=/usr/bin:/bin TMPDIR=$T/tmp SCANCODE_CACHE=$T/cache \
+  SCANCODE_TEMP=$T/tmp SCANCODE_TMP=$T/tmp LANG=en_US.UTF-8 PYTHONDONTWRITEBYTECODE=1 \
+  sandbox-exec -f $T/scripts/no_network.sb \
+  $T/env/bin/scancode --no-check-version --from-json $T/results/$1.json --license-references \
+  --json-pp $T/results/$2.json > $T/results/$2.log 2>&1
 ```
 
 ### The words of origin and the words of limits
@@ -993,10 +1617,10 @@ LC_ALL=C grep -a -H -n -i -E 'non-?commercial|personal use only|proprietary|used
 
 ## New files in the folder of the trial
 
-- `T/scripts/scan_image.sh`
+- `T/scripts/scan_image.sh`, and of the second pass `debian_status.py` and `license_references.sh`
 - `T/inputs/runtime_license/LICENSE.md`, a copy
 - `T/results/`: `image_small_trial`, `image_amd64` and `image_runtime_license`, each with `.json` and `.log`,
-  and three lines in `times.log`
+  and three lines in `times.log`. Of the second pass: `image_amd64_with_references`, with `.json` and `.log`
 - Changed by the tool itself: `packagedcode/data/cache/package_patterns_index/index_cache` in `T/env`, and
   a lock file in `T/cache`. A `.pyc` file of `packaging` in `T/env` is new.
 
