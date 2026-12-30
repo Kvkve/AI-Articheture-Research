@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 from anyio.from_thread import BlockingPortal
 from fastapi.testclient import TestClient
-from model_stand_in import ModelStandIn, running_stand_in
+from model_stand_in import ModelStandIn, Plan, running_stand_in
+from tenacity import Retrying, retry_if_result, stop_after_delay, wait_fixed
 
 from app.agent import Agent
 from app.config import get_settings
@@ -19,6 +20,10 @@ from app.users import create_user
 # How long a test waits for the stand-in or the agent to see something. Only
 # reached when a test fails, so it does not slow a good run.
 STAND_IN_WAIT_SECONDS = 10.0
+
+# How long a test waits between two looks at the counter of the stand-in.
+# Short, because a good run can lose up to this much time.
+COUNTER_LOOK_SECONDS = 0.01
 
 # Variables that send traffic through a proxy. The runtime honours them, so
 # they are removed: the tests must reach the stand-in directly, whatever the
@@ -187,6 +192,22 @@ def run_sql(database_file: Path, sql: str, parameters: tuple[Any, ...] = ()) -> 
     with connection:
         connection.execute(sql, parameters)
     connection.close()
+
+
+def pieces_sent_after_a_wait(
+    plan: Plan, at_least: int, longest_wait_seconds: float = STAND_IN_WAIT_SECONDS
+) -> int:
+    # The stand-in counts a piece only after it has sent it, on a thread of its
+    # own. So a test that has just read a piece can be ahead of the counter.
+    # When the wait runs out, this gives back the count that is there instead
+    # of raising, so that the test fails by its own assert and shows the count.
+    waiting = Retrying(
+        retry=retry_if_result(lambda sent: sent < at_least),
+        stop=stop_after_delay(longest_wait_seconds),
+        wait=wait_fixed(COUNTER_LOOK_SECONDS),
+        retry_error_callback=lambda _: plan.pieces_sent,
+    )
+    return waiting(lambda: plan.pieces_sent)
 
 
 def the_agent() -> Agent:

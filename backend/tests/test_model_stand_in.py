@@ -10,6 +10,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
@@ -19,8 +20,8 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
-from conftest import STAND_IN_WAIT_SECONDS
-from model_stand_in import ModelStandIn
+from conftest import STAND_IN_WAIT_SECONDS, pieces_sent_after_a_wait
+from model_stand_in import ModelStandIn, Plan
 
 # Far more than the buffers of a connection take, so the stand-in is still
 # writing when the client closes.
@@ -232,3 +233,34 @@ def test_a_stream_can_break_off_inside_the_reasoning(stand_in: ModelStandIn) -> 
 def test_a_break_must_leave_a_piece_unsent(stand_in: ModelStandIn) -> None:
     with pytest.raises(ValueError, match="at least one piece"):
         stand_in.answer_and_break_off("One ", "two.", break_after=2)
+
+
+def test_a_count_that_comes_late_is_waited_for() -> None:
+    plan = Plan()
+
+    def count_two_pieces() -> None:
+        plan.pieces_sent = 2
+
+    late_count = threading.Timer(0.1, count_two_pieces)
+    late_count.start()
+
+    assert pieces_sent_after_a_wait(plan, 2) == 2
+    late_count.join()
+
+
+def test_a_count_that_never_comes_is_given_back_as_it_is() -> None:
+    plan = Plan(pieces_sent=1)
+    start = time.monotonic()
+
+    assert pieces_sent_after_a_wait(plan, 2, longest_wait_seconds=0.1) == 1
+    # Far below the default, so this fails when the given wait is ignored.
+    assert 0.1 <= time.monotonic() - start < STAND_IN_WAIT_SECONDS / 2
+
+
+def test_a_count_over_the_number_is_given_back_at_once() -> None:
+    plan = Plan(pieces_sent=3)
+    start = time.monotonic()
+
+    assert pieces_sent_after_a_wait(plan, 2) == 3
+    # Far below the longest wait, and wide enough for a slow computer.
+    assert time.monotonic() - start < STAND_IN_WAIT_SECONDS / 2

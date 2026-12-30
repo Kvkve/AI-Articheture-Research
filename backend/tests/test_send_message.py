@@ -17,6 +17,7 @@ from conftest import (
     STAND_IN_WAIT_SECONDS,
     SavedUser,
     bearer,
+    pieces_sent_after_a_wait,
     portal_of,
     run_sql,
     start_conversation,
@@ -218,7 +219,7 @@ def test_the_pieces_are_delivered_while_the_answer_is_written(
         # come while the answer is still being written.
         assert [next(messages), next(messages)] == [text("one "), text("two ")]
         assert not held.finished.is_set()
-        assert held.pieces_sent == 2
+        assert pieces_sent_after_a_wait(held, 2) == 2
         held.let_go()
         assert list(messages) == [text("three"), END]
 
@@ -279,7 +280,7 @@ def test_the_reasoning_is_delivered_while_the_model_writes_it(
         # have come while the model is still writing it.
         assert next(messages) == reasoning("The user asks ")
         assert not held.finished.is_set()
-        assert held.pieces_sent == 1
+        assert pieces_sent_after_a_wait(held, 1) == 1
         held.let_go()
         assert list(messages) == [reasoning("about the sky."), text("Blue."), END]
 

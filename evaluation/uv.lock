@@ -447,6 +447,7 @@ dev = [
     { name = "pytest-httpserver", specifier = "==1.2.1" },
     { name = "pytest-xdist", specifier = "==3.9.0" },
     { name = "ruff", specifier = ">=0.17.6" },
+    { name = "tenacity", specifier = "==9.2.1" },
 ]
 
 [[package]]

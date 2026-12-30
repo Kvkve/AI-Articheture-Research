@@ -30,6 +30,9 @@ dev = [
     "pytest-httpserver==1.2.1",
     "pytest-xdist==3.9.0",
     "ruff>=0.17.6",
+    # Pinned to the version that Inspect brings into evaluation/uv.lock,
+    # because scripts/check.sh compares the versions of the two lock files.
+    "tenacity==9.2.1",
 ]
 
 # The tool settings below also cover the Python files in ../scripts.
