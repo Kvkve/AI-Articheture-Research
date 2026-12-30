@@ -213,11 +213,11 @@ Added on 2026-12-29, for the build of step 3 of task 6.
 
 The fields of `source-document`, above, were read on the `main` branch and through a tool that sums a page up. On 2026-12-29 the main agent read them word for word in `packages/ai/src/ui-message-stream/ui-message-chunks.ts` of https://github.com/vercel/ai at the tag `ai@7.1.20`, the version that `docs/sources.md` names. They are the same. `reuse-checker` read the same at the tag `ai@7.1.22` and on `main`.
 
-The ground for `text/plain`, which is only an inference above. In the types of the AI SDK, the comment at the field `mediaType` of a document source says that it is the IANA media type of the document, with `application/pdf` as its example (https://raw.githubusercontent.com/vercel/ai/main/packages/provider/src/language-model/v3/language-model-v3-source.ts, read by `reuse-checker` on 2026-12-29). `text/plain` is such a type and fits a plain text file. The example on the page of the stream protocol holds `"mediaType":"file"`, which is no such type, so it was not followed.
+The ground for `text/plain`, which is only an inference above. In the types of the AI SDK, the comment at the field `mediaType` of a document source says that it is the IANA media type of the document, with `application/pdf` as its example (https://raw.githubusercontent.com/vercel/ai/main/packages/provider/src/language-model/v3/language-model-v3-source.ts, read by `reuse-checker` on 2026-12-29, through a tool that sums a page up). `text/plain` is such a type and fits a plain text file. The example on the page of the stream protocol holds `"mediaType":"file"`, which is no such type, so it was not followed.
 
 ### The name of the field for the documents of a stored message
 
-`reuse-checker` looked at the file of each project whose address is in the table, and at no more of the project. It did so on 2026-12-29, on the default branch, through a tool that sums a page up, and each name was there. Two more files come from its report before the build, which does not say how they were read: `process-ui-message-stream.ts` of the AI SDK and `conversational_retrieval/base.py` of LangChain. The main agent opened none of these files.
+`reuse-checker` looked at the file of each project whose address is in the table. It did so on 2026-12-29, on the default branch, through a tool that sums a page up, and each name was there. Two more files come from its report before the build, which does not say how they were read: `process-ui-message-stream.ts` of the AI SDK and `conversational_retrieval/base.py` of LangChain. The main agent opened none of these files.
 
 | Project | Name and place | License | Latest release | Read in |
 |---|---|---|---|---|
@@ -228,7 +228,7 @@ The ground for `text/plain`, which is only an inference above. In the types of t
 | Open WebUI | `sources`, a column of the stored message | A license of its own with a rule on branding, which the list of `AGENTS.md` does not have. Only the name of the field was looked at, and nothing of it is used. | v0.14.3, 2026-12-18 | https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/models/chat_messages.py |
 | LlamaIndex | `source_nodes` on an answer of a chat | MIT, by this note | v0.14.26, 2026-11-13 | https://raw.githubusercontent.com/run-llama/llama_index/main/llama-index-core/llama_index/core/chat_engine/types.py |
 
-A criticism of LangChain, read by `reuse-checker` on 2026-12-29, as was the date of its release: `RetrievalQA`, the class where the name was read, is marked as deprecated since 0.1.17, with its removal in 2.0.0. The choice holds all the same, because only the name is followed.
+A criticism of LangChain, read by `reuse-checker` on 2026-12-29 through a tool that sums a page up, as was the date of its release (https://pypi.org/project/langchain-classic/): `RetrievalQA`, the class where the name was read, is marked as deprecated since 0.1.17, with its removal in 2.0.0. The choice holds all the same, because only the name is followed.
 
 Searched and not found: a common standard for the name of such a field, in one web search and in these six projects; and a separate field for sources on a stored message of the AI SDK or of `assistant-ui`. Not checked: who maintains the projects and how widely they are used, beyond what this note already has.
 
