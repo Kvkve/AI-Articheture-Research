@@ -3,8 +3,8 @@
 Step 4 of task 9, part B. Date: 2026-12-30. The plan is in `docs/tasks.md`.
 
 `implementer` did this work with tools: downloads, lists, scans and comparisons. A tool can
-only mark a place. What it marked is not judged here. `researcher` reads the marked places
-next. All of it is about tools of the checks. The product holds none of it, but for eight
+only mark a place. An agent, `researcher`, then read marked places and looked up terms, on the same day. What it found is under "What
+`researcher` read itself", and nobody has judged it. All of it is about tools of the checks. The product holds none of it, but for eight
 wheels that are also in the image, which part A read.
 
 ## Result in short
@@ -34,6 +34,14 @@ wheels that are also in the image, which part A read.
   for macOS does not show that. Its folder has no word on it. **For the owner.**
 - `pip` 25.0, with which the wheels were fetched, carries 18 packages of others. For eleven of them
   its files name no license. **For the owner.**
+- **`researcher` read 82 places in the wheels.** 76 are under a license of the list or are false alarms, and six are under a free
+  license that the list does not have. None limits the use, and none is without a license.
+- **It read the 15 new parts of the license file of the browser.** Ten are case 1, four are case 2 (`fontconfig`, `gtk`, `Speech Dispatcher` and
+  `plasma-wayland-protocols`), and one, the part on hyphenation, is case 4. Of its 52 files, 40 are case 1, eight case 2 and four case 4. For `fontconfig` no rating was found.
+- **The read found no part of case 3**, terms that limit the use or an agreement. But the read of step 2 put the same patent grant
+  of Google that is in `playwright` under case 3. "Where the reads differ" has ten such rows.
+- For most parts with no license named, the source names one: a license of the list for the eleven packages in `pip`, for those of Rust in `tiktoken` and for Zstandard,
+  and the LGPL for the GNU C library. The files on the computer still name none.
 - Syft has not read the compiled files. That is part C.
 
 ## The programs
@@ -45,19 +53,22 @@ wheels that are also in the image, which part A read.
 | `pip`, from `ensurepip` | 25.0 | MIT: see the next section |
 | npm | 10.9.2 | Artistic-2.0: `docs/sources.md` has a row with the owner's answer |
 | `curl`, of macOS | 8.7.1 | "curl", by the head of its manual page. The list of `AGENTS.md` does not have it. **For the owner** |
+| `importlib.metadata`, a part of Python itself, in the environment of the backend | Python 3.13.2 | PSF-2.0, the license of Python |
 | ScanCode Toolkit (`scancode-toolkit-mini`) | 33.0.0 | Apache-2.0, and CC-BY-4.0 for the data: `docs/sources.md` has a row |
 | `jq`, of macOS | 1.7.1 | No file on this computer was found that names one. **For the owner** |
 | `unzip`, `tar`, `file`, `shasum`, `openssl`, `strings`, `csplit`, `comm`, `diff`, `join` | as macOS 15.7.8 and the command line tools of Apple have them | part of macOS |
 
 In this note `W` is the folder of the repository, `S` the scratch folder of this part, `T` the
-folder of the trial of ScanCode Toolkit, `N` the folder of the session of the night, and `P` the
-folder `site-packages` in the unpacked image of part A.
+folder of the trial of ScanCode Toolkit, `N` the folder of the session of the night, `P` the
+folder `site-packages` in the unpacked image of part A, and `R` the folder of the note of `researcher`.
 
 - `S`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b`
 - `T`: `/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial`
 - `P`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4/volume/amd64-task9-f4e2631/product/backend/.venv/lib/python3.13/site-packages`
 
-A restart of the computer clears `S` and `T`.
+- `R`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b_read`
+
+A restart of the computer clears `S`, `T` and `R`.
 
 ## `pip`, read before its first use
 
@@ -97,7 +108,7 @@ The wheel is `ensurepip/_bundled/pip-25.0-py3-none-any.whl` in it, with the SHA-
 So eleven packages have no license named in this wheel: the ten with "none", and `distlib`. The read
 was a search with `grep` for words such as "license", "SPDX" and "public domain" in the files of
 Python and of text. The wheel of `pip` 26.2.2, which part A read, has a license file for each
-package. That the terms of these older versions are the same is unverified.
+package. The read of `researcher` looked up the terms of the older versions at their sources: see "The parts with no license named".
 
 After this read the environment was made. It downloaded nothing:
 
@@ -257,6 +268,8 @@ byte, in the install for macOS on the owner's computer.
 | `yarl` | Apache-2.0 | 2 | none | 1 | 14 of 17 |
 | `zstandard` | BSD-3-Clause | 1 | none | 2 | 7 of 11 |
 
+- The license, the count of compiled files and the count of the same files come from three lists, which were made again in the second pass. The
+  two counts came out the same. The list of licenses did too, but for its form, and no row of the table changes: see "The three lists of the table" below.
 - The table was made with a filter, and the 290 of `debugpy` by hand: the tool skips two files `.gitignore`.
 - In every wheel the scan found the text of a license.
 - 5,173 of the 5,612 files are the same as on macOS. The other 439: 378 compiled files, 51 files `RECORD` and `WHEEL`, nine other files of
@@ -287,6 +300,9 @@ byte, in the install for macOS on the owner's computer.
 file is another question.
 
 ### What is new against macOS
+
+**On the compiled files in this section.** The brief of part B asked only for `file` on a compiled file. `implementer` also read the output of `strings` or `grep`, for `numpy`, `pyarrow`,
+`tiktoken` and `zstandard`. That went beyond the brief. Nothing was started.
 
 - **`numpy`.** The notes for macOS said what its wheel for Linux holds by recipes only. Now it was seen. `numpy.libs` has
   one file, OpenBLAS. There is no `libgfortran` and no `libquadmath` as a file. In the file, the names
@@ -341,7 +357,8 @@ tar -xzf S/npm/rolldown/rolldown-binding-linux-x64-gnu-1.2.19.tgz -C S/npm/rolld
 tar -xzf S/npm/lightningcss/lightningcss-linux-x64-gnu-1.33.0.tgz -C S/npm/lightningcss_unpacked
 ```
 
-npm also asked its registry for a newer version of itself, and printed that there is one.
+npm also asked its registry for a newer version of itself, and printed that there is one. **For the next use:** a ready setting switches that off, the
+option `--no-update-notifier`, or `npm_config_update_notifier=false` in the environment. That is by the read of `reuse-checker` of the code of npm. `npm pack` was not run again to try it.
 
 | Package | Packed, bytes | `integrity`, the same text in `npm pack` and in `frontend/package-lock.json` |
 |---|---|---|
@@ -419,7 +436,8 @@ curl -L --fail -sS -w '%{url_effective} %{http_code} %{size_download}\n' -o S/ff
 - `LICENSE.headless_shell` names each of the 52 files `.hyb`. No name of another file of the folder is in it, but for the word "about". For the
   220 files in `locales/` no part of it could be named.
 - `strings` finds the notice of the color profile, "Created by Graeme W. Gill. Released into the public domain", in the main program, as on macOS. The
-  license file does not name it. The notice of the font `SpiderSymbol` was not found in this copy.
+  license file does not name it. The notice of the font `SpiderSymbol` was not found in this copy. The brief of part B asked only for `file` on a compiled file. `implementer` also read the output of `strings` or `grep`, for the program of the
+  browser. That went beyond the brief. Nothing was started.
 
 ### `LICENSE.headless_shell`
 
@@ -486,15 +504,15 @@ For 43: the 38 of the copy for macOS, less two (`boost-1.0` of DeckLink, `lgpl-2
 | `ffmpeg-linux` | 5,101,056 | ELF 64-bit executable, x86-64, **statically linked**, stripped | `460d44f3416005662f528d4b92e7b94ace924e8a0288106d3803b73c56eaadc8` |
 | `COPYING.LGPLv2.1` | 26,526 | text | `b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe`, the same file as on macOS |
 
-The brief asked only for `file` on a compiled file. `implementer` also read the output of `strings`, as step 2 did for macOS, because the terms hang on it.
-Nothing was started.
+The brief of part B asked only for `file` on a compiled file. `implementer` also read the output of `strings` or `grep`, as step 2 did for macOS, because the terms hang on it.
+That went beyond the brief. Nothing was started.
 
 - The same version, `n7.0.1-playwright-build-1011`, and the same settings. There is no `--enable-gpl`, no `--enable-nonfree` and no
   `--enable-version3`. The seven libraries say "LGPL version 2.1 or later".
 - The same two works inside: `libvpx` 1.14.1 and `zlib` 1.3.1, with no license text in the folder.
 - **New: it is linked with `-static`, on Ubuntu 20.04** ("GCC: (Ubuntu 9.4.0-1ubuntu1~20.04.2)"). It holds messages and names of
   the GNU C library, such as "Fatal glibc error" and `GLIBC_TUNABLES`. So parts of that library are built in, by inference. No
-  file of the folder names it. That it is under the LGPL is my own knowledge, unverified. **For the owner.**
+  file of the folder names it. That it is under the LGPL was `implementer`'s own knowledge. `researcher` then read it at a source: see "The parts with no license named". **For the owner.**
 
 ## The scans
 
@@ -524,7 +542,7 @@ zsh T/scripts/scan_with_times.sh ffmpeg_linux_text_files 3600 S/scan_ffmpeg
 
 ## The lists for `researcher`
 
-Nothing here is judged. `S/lists/findings_for_researcher.tsv` has one line for each finding, sorted by the key: the key, the scan, the
+Nothing here is judged. Which places `researcher` read is under "How the places were chosen". `S/lists/findings_for_researcher.tsv` has one line for each finding, sorted by the key: the key, the scan, the
 package or piece, the file in which the text truly stands, the lines, the score and the beginning of the text.
 
 | List | Count | Where |
@@ -574,43 +592,389 @@ The scan does not see all entries of a list of parts: it names no `unicode-v3` i
 
 ## For the owner
 
-These are findings of tools. `researcher` has not read them yet. The rule for a part inside a tool has the cases.
+The tools found these items, but for those marked "New", which `researcher` found. What it found for the others follows "The read". It
+recorded and did not judge. The files, lines and links are under "What `researcher` read itself". The rule for a part inside a tool has the cases.
 
 **The tool itself has a license that the list does not have, or none was found**
 
 - `curl` of macOS: its own license, "curl". The head of the manual page says "SPDX-License-Identifier: curl", and
   `/Library/Documentation/Acknowledgements.rtf` of Apple has a text for it. It is a part of the system of the owner's computer. This read used it for two downloads.
-- `jq` of macOS: no file on the computer was found that names a license. Steps 1 and 2 and part A used it too.
+  The read: it is a free license, approved by the Open Source Initiative and rated by the Blue Oak Council, that the list does not have. `curl` is a tool itself, and for a tool
+  the rule asks for a license of the list.
+- `jq` of macOS: no file on the computer was found that names a license. Steps 1 and 2 and part A used it too. The read: MIT at its source, for version 1.7.1, with
+  other notices for some parts of its code.
 
 **Terms that limit the use, or an agreement of a company**
 
-- Nothing new. The JSON license, which `pyarrow` names, has the owner's yes of 2026-12-27. `ABOUT` in the browser has the owner's
+- From the tool work, nothing new. The JSON license, which `pyarrow` names, has the owner's yes of 2026-12-27. `ABOUT` in the browser has the owner's
   answer of 2026-12-30. The terms of Microsoft in the two packages of the driver are in the note of part A.
+- The read: no part of case 3.
+- **New, and the reads differ: the patent grant of Google for WebM**, in `webp_codec.LICENSE` of `playwright`. This read: case 1, because it only adds a right. The read of step 2
+  put the same grant in the browser and in `libvpx` under case 3, "Asked first".
 
-**No license is named, or it is not clear which terms hold**
+**No license is named, or it is not clear which terms hold.** To tell, no question.
 
-- The GNU C library inside `ffmpeg` for Linux, next to `libvpx` and `zlib`, which step 2 named.
-- `hyph-nb.hyb` and `hyph-nn.hyb` in the browser, and the 220 files in `locales/`.
-- The eleven packages of Rust inside `tiktoken`, and the library Zstandard inside `zstandard`.
-- The libraries inside `pyarrow` that no file of the wheel names, as on macOS.
-- The font `codicon*.ttf` in `playwright`, as on macOS.
-- Eleven packages inside `pip` 25.0, the six programs for Windows of `distlib`, and three places in `requests` with "used with permission".
+- The GNU C library inside `ffmpeg` for Linux, next to `libvpx` and `zlib`, which step 2 named. The read: case 4 by the files. At a source, LGPL 2.1 or later for most of it,
+  with other notices. The LGPL allows a static link under conditions, which fall on who passes the program on.
+- `hyph-nb.hyb` and `hyph-nn.hyb` in the browser, and the 220 files in `locales/`. The read: case 4. The two point to a notice in `nohyphbx.tex`, which is not there. The source of
+  today looks permissive, and two older posts, seen only as search results, say other things. The license file says nothing of `locales/`.
+- **New: `hyph-en-us.hyb` and `hyph-und-ethi.hyb`.** Their terms are a sentence with "You may freely use", and no license is named. The first has a second part with a short permission of the Free Software Foundation. Case 4.
+- The eleven packages of Rust inside `tiktoken`, and the library Zstandard inside `zstandard`. The read: case 4 by the files. At their sources all are under a
+  license of the list, Zstandard by a choice. The versions inside the files were not checked.
+- The libraries inside `pyarrow` that no file of the wheel names, as on macOS. The read: case 4, not looked up.
+- The font `codicon*.ttf` in `playwright`, as on macOS. The read: case 4 by the files; CC-BY-4.0 at the source today.
+- Eleven packages inside `pip` 25.0, the six programs for Windows of `distlib`, and three places in `requests` with "used with permission". The read: case 4 by the files. At the
+  sources the eleven are under a license of the list; for `typing_extensions` and `distlib` a read of part A says case 2. For the six programs no terms were found at the source either. The three places name no license; Werkzeug, from which they come, is BSD-3-Clause today.
+- `cacert.pem` of `certifi` and `pygments`, inside `pip`, which the tool work names in the section on `pip` and not here before. The first names no terms. The second says "BSD, see LICENSE", and that file is not there;
+  at the source it is BSD-2-Clause, and case 1.
+- **New: `@rolldown/binding-linux-x64-gnu`.** Case 1, MIT by `package.json`. MIT asks that its notice goes with each copy, and the package has none. The source points to a file
+  `THIRD-PARTY-LICENSE`, which was not read.
+- **New: which terms hold is not said**, though each text is free. `NOTICE.txt` of `pyarrow` names NCSA for code of LLVM, and `LICENSE.txt` names Apache-2.0 with an exception. `hyph-nl.hyb` has a text
+  of BSD and one of CC-BY-3.0. `numpy/random` is "dual-licensed", with no word on a choice. All are counted as case 2.
+- **New: compiler-rt and the license of `musl` in `pandas`** speak of parts with terms of their own, in folders or files that are not there.
 
-**Free or open-source terms, by their names, that the list does not have.** How each is rated was not looked up here.
+**Free or open-source terms, by their names, that the list does not have**
 
 - In the browser for Linux and not for macOS: LGPL-2.0 for `gtk`, LGPL-2.1 for `Speech Dispatcher`, `plasma-wayland-protocols` and the Armenian and Russian
   files for hyphenation; a choice of MPL 1.1, GPL and LGPL for the Hungarian file; LGPL or GPL for the Latvian file; CC-BY-3.0 for the Dutch file; older terms of
-  Unicode; and texts of X11 kind in `fontconfig`.
-- In the wheels: the keys of the table above. Each stands in a file that is the same as on macOS, or in a list of parts with the same terms.
+  Unicode; and texts of X11 kind in `fontconfig`. The read: case 2 for all of these.
+- **New, a doubt: for the main text of `fontconfig` no rating was found.** `researcher` counted it as case 2, because it only adds the word "sell" to HPND, which is rated. By a strict reading it is case 4.
+- **New, and the reads differ:** the text of Khronos in EGL-Registry, MIT with "Materials" for "Software". This read: case 1 by its words. Step 2: no rating found, "Asked first".
+- In the wheels: the keys of the table above. Each stands in a file that is the same as on macOS, or in a list of parts with the same terms. The read, for its 82 places: NCSA in `numpy` and `pyarrow`,
+  and Unicode-3.0 in `playwright`. **For the places of the other 69 keys nobody looked up here how each is rated.**
+
+**The work went beyond its brief in two places**
+
+- `implementer` read the output of `strings` or `grep` on compiled files: those of `numpy`, `pyarrow`, `tiktoken`, `zstandard` and `pyyaml`, the program of the browser, and `ffmpeg`. One `grep` for names
+  of Rust ran over all 381 compiled files of the 26 wheels. The brief of part B asked only for `file` on a compiled file.
+- `researcher` ran one search for the words `SPDX-License-Identifier` on the compiled program of `ruff`. It showed only that string. Its brief said to read no compiled file.
+- Nothing was started in either case.
 
 ## For the list of step 5
 
-Everything under "For the owner" goes into it. All of it runs only in the checks, or on the owner's computer for this read. None of it is in the
+Everything under "For the owner" goes into it, with the parts of case 2 of the read:
+
+| Part | License |
+|---|---|
+| `numpy`, the code in `random` | NCSA and BSD-3-Clause; case 1 if "dual-licensed" is a choice |
+| `pyarrow`, `NOTICE.txt`, for code of LLVM | NCSA |
+| `playwright`, ICU inside Node.js | Unicode-3.0 |
+| The browser: `fontconfig` | A text like HPND with "sell", with the doubt above; MIT-Modern-Variant; data of Unicode |
+| The browser: `gtk` | LGPL-2.0 |
+| The browser: `plasma-wayland-protocols`, `Speech Dispatcher` | LGPL-2.1 |
+| The browser, hyphenation: `hy`, `ru` | LGPL-2.1 |
+| The browser, hyphenation: `lv` | LGPL-2.1, or GPL 2 or later |
+| The browser, hyphenation: `hu` | MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later |
+| The browser, hyphenation: `nl` | CC-BY-3.0, next to BSD-3-Clause |
+| The browser, hyphenation: `en-gb`, `hr`, `eu` | An older license of Unicode for data |
+| `curl` of macOS, a tool itself | curl |
+| `ffmpeg`, the GNU C library, by its source only | LGPL 2.1 or later, with other notices |
+
+**This is not every license of the checks.** The read covers the places of 12 keys and the new parts of the browser. The table of the 26 wheels names the other keys.
+
+All of it runs only in the checks, or on the owner's computer for this read. None of it is in the
 image, and none goes to a browser of a user. The eight wheels of part A are the exception: they are in the image, and the note of part A has them.
 
 ## What `researcher` read itself
 
-This read comes next. Nothing of it is here yet.
+One agent of the kind `researcher` read the marked places on 2026-12-30, and looked up the terms of the parts with no
+license named. Its note was outside the repository, in the folder `R`, which a restart of the computer clears. **This section is what is
+kept of it.** It holds the counts, every place of case 2 and case 4, and the limits of the read. The findings are those of
+`researcher`. `implementer` brought them here, counted the rows of the tables again, and opened only the few texts that this section says it read.
+
+Each place or part got one of four cases:
+
+1. A license of the list of `AGENTS.md`, or no statement of terms at all.
+2. A free or open-source license that the list does not have.
+3. Terms that limit who may use it or for what, an agreement of a company or a person, or terms that are no free or open-source license.
+4. No license named, or not clear which terms hold.
+
+| What was read | Case 1 | Case 2 | Case 3 | Case 4 |
+|---|---|---|---|---|
+| The 82 places in the 26 wheels | 76 | 6 | 0 | 0 |
+| The 15 parts of the license file of the browser that only the copy for Linux has | 10 | 4 | 0 | 1 |
+| The 52 files for hyphenation, which are inside one of the 15 parts | 40 | 8 | 0 | 4 |
+| The five parts of `ruff` | 5 | 0 | 0 | 0 |
+
+By the read of `researcher`, no words in these places and parts limit who may use a part. Earlier reads put some
+texts of the same kind under case 3: see "Where the reads differ".
+
+**How the web was read.** All pages were read on 2026-12-30. They came through a tool that gives an extract or a summary, not the
+page. So "read" never means "read in full" for a page. The pages showed no date, unless one is named here.
+
+### How the places were chosen
+
+The scans gave 859 places with 81 keys. Five of the 81 are of the group `allowed` and stand in one expression with another
+key. The scanner's own data gives each license a category. The main agent used it to choose what an agent reads:
+
+| Category of the scanner | Keys |
+|---|---|
+| Permissive | 47 |
+| Copyleft Limited | 14 |
+| Copyleft | 6 |
+| Unstated License | 5 |
+| Public Domain | 4 |
+| Patent License | 2 |
+| Proprietary Free, Non-Commercial, Commercial | 1 each |
+| Sum | 81 |
+
+**The category is the judgment of the makers of the scanner.** It chose only what an agent reads first. It does not say that
+terms are accepted.
+
+Twelve keys were chosen: the ten that are not in "Permissive", "Copyleft Limited", "Copyleft" or "Public Domain", and the two
+collective keys, under which the scanner puts many different texts.
+
+- The ten: `alliance-open-media-patent-1.0`, `free-unknown`, `google-patent-license-webm`, `ooura-2001`, `pi-lab-1.0`, `proprietary-license`,
+  `unknown`, `unknown-license-reference`, `unknown-spdx` and `warranty-disclaimer`.
+- The two: `other-permissive` and `other-copyleft`.
+
+They have 241 of the 859 places:
+
+| Scan | Places |
+|---|---|
+| The wheels | 82 |
+| The license file of the browser, as one file | 108 |
+| The license file of the browser, cut into its parts | 51 |
+
+`researcher` read the 82. It read the browser by its 15 new parts and not by the 159 places: the 280 parts that the copy for macOS has too
+belong to the read of step 2. **The other 618 places, of the other 69 keys, were not read as a group.** For them there is only the name that the scanner gives.
+
+**The same from an option of the tool.** The main agent had used a few lines of Python of its own. ScanCode Toolkit has the option
+`--license-references`, which adds this data to a saved result, with no new scan. It was run over the four saved results that have
+a place in the list, in 3 to 5 seconds each. With the filter of the note of part A it gives 76 keys. `diff` shows five lines, all
+only in the list of the main agent: `apache-2.0`, `bsd-new`, `bsd-simplified`, `mit` and `zlib`. The filter leaves out the
+group `allowed`, and these five are in it. Without that filter the option gives them too, with the same SPDX name and the
+same category. So the key, the SPDX name and the category are the same for all 81. **The twelve keys chosen by the option are the same twelve, so no other place would have been read.**
+The calls are in "The small files of this read".
+
+### The 82 places in the wheels
+
+**What was read.** Each of the 82 places in its file, with the lines around it: 67 with the key `unknown-license-reference`, and 15 with
+another. One is in the compiled program of `ruff`: `researcher` judged it from the text in the list of the scan. For the
+places in `METADATA` and `RECORD` it checked that the named license file is there, and read its head or the line with the
+license. It did not read those license files in full.
+
+**Case 1, 76 places.** Most are a line that points to a license file, and the file is there. The others that are more than that:
+
+- `pythoncapi_compat.h` in `mypy` and `pyarrow`: the key is `other-permissive`, and the file says 0BSD.
+- `debugpy/ThirdPartyNotices.txt` 475 to 497: "The scanner's key `pi-lab-1.0` is wrong". It is the text of BSD-3-Clause of `scandir`.
+- `PSF_LICENSE` of `pandas` 44, 47 and 50: footnotes on which releases of Python go with the GPL. No terms.
+- `MUSL_LICENSE` of `pandas` 111 to 143: `musl` is under MIT. Parts are under BSD-2-Clause, "extremely permissive terms", or public domain with a
+  fallback. The texts for each file are not in the wheel.
+- `webp_codec.LICENSE` of `playwright` 44 to 66: a patent grant of Google next to BSD-3-Clause. It is free of charge, and ends for whoever sues over
+  patents on these works. "It adds a grant and does not limit the copyright license." The Free Software Foundation [calls the
+  license of WebM free](https://www.gnu.org/licenses/license-list.en.html). See "Where the reads differ".
+- `webp_codec.LICENSE` 170: Emscripten speaks of a folder of its own repository. That nothing of it is in the wheel is an inference.
+- `driver/LICENSE` of `playwright` 2128 and 2147: words on npm and on a typeface used "with permission", in the license of Node.js. No folder `npm` is
+  in the wheel. That the program `node` holds neither is an inference.
+- `driver/package/ThirdPartyNotices.txt` of `playwright` 13: Microsoft "reserves all rights", but the file has 13 lines and lists nothing below. It
+  points to files `*.js.LICENSE` next to the bundles. `researcher` did not read those.
+- `LICENSE.txt` of `pyarrow` 1283, inside RapidJSON: BSD-3-Clause and MIT. The JSON license just above has the owner's yes of 2026-12-27.
+- `highway/LICENSE` and `libdivide.h` of `numpy`: a choice, with a license of the list in each.
+- `librt`, `mypy`, `greenlet` and `regex` name parts under the terms of Python: PSF-2.0, and CNRI-Python for `regex`.
+- `mmh3`: MurmurHash3 is said to be in the public domain, and the wheel is under MIT.
+
+**Case 2, six places:**
+
+| Package | File and lines | What the text is | License | The fact that decides it |
+|---|---|---|---|---|
+| `numpy` | `numpy/random/LICENSE.md` 1 and 4, and its copy in `.dist-info/licenses/`, 1 and 4: four places | "dual-licensed under" NCSA "and" BSD-3-Clause. Both texts follow | NCSA and BSD-3-Clause | No sentence says that one may choose |
+| `playwright` | `driver/LICENSE` 375 | The heading of the license of Unicode, version 3, for ICU inside Node.js | Unicode-3.0 | [Approved by the Open Source Initiative](https://spdx.org/licenses/). The list of `AGENTS.md` has it only for a part inside the installed files of a package that is used as it is |
+| `pyarrow` | `.dist-info/licenses/NOTICE.txt` 18 | Software of LLVM, "distributed under the University of Illinois Open Source" license | NCSA | `LICENSE.txt` 861 to 1069 names Apache-2.0 with the LLVM exception for LLVM. Which holds for which code is not said |
+
+**Two readings of the four places of `numpy`.** They are case 2 as counted. "Dual-licensed" often means a choice. That is an inference of
+`researcher`. With it the four are case 1, because BSD-3-Clause is in the list. No sentence in the file says which it is. The
+[source of the code](https://raw.githubusercontent.com/bashtage/randomgen/main/LICENSE.md) has the same first lines and says no more.
+
+NCSA is [approved by the Open Source Initiative](https://spdx.org/licenses/) and
+[free by the Free Software Foundation](https://www.gnu.org/licenses/license-list.en.html).
+
+**Case 3 and case 4:** no place.
+
+**Not read:** the large license files of `numpy`, `pandas` and `pyarrow` outside these places.
+
+### The 15 parts of the license file of the browser
+
+**What was read.** Each part by its lines in `LICENSE.headless_shell`. `gtk` and the two parts with the LGPL 2.1 were read in full. Of
+the part on hyphenation, lines 13153 to 13639 and 14340 to 14789 were not read line by line: they are inside the texts of the LGPL for `hy` and `ru`.
+
+**Case 1, ten parts:** Android Explicit Synchronization (Apache-2.0), compiler-rt, EGL-Registry, google-glog's symbolization library and
+minigbm (BSD-3-Clause), NVidia Control X Extension Library, wayland, wayland-protocols and xdg-user-dirs (MIT), and PDFium
+(BSD-3-Clause and Apache-2.0). Two of them need a word more:
+
+- compiler-rt is under Apache-2.0 with the LLVM exception. Its old code is under NCSA or MIT, and "you may choose". It also says
+  that other software in it has terms of its own, in its own folders.
+- EGL-Registry is under Apache-2.0. One text has the words of MIT with "Materials" for "Software", which the scanner calls `khronos`. That this is case 1 is an inference, by the words.
+
+**Case 2, four parts:**
+
+| Part | Lines | What the text is | License | The fact that decides it |
+|---|---|---|---|---|
+| fontconfig | 10372 to 10575 | Use, copy, change, distribute and sell with no fee; the names of the authors not in advertising. Next to it: data of Unicode, two headers of an old kind of MIT, one of MIT, and two places in the public domain | Like HPND, with the word "sell"; MIT-Modern-Variant; Unicode | A doubt: see below |
+| gtk | 11264 to 11748 | The whole text of the GNU Library General Public License, version 2. No notice of the project | LGPL-2.0 | Whether code or only headers are in the program is not said |
+| plasma-wayland-protocols | 24165 to 24678 | The whole text of the LGPL 2.1, with no other notice | LGPL-2.1 | The text |
+| Speech Dispatcher | 29615 to 30120 | The same | LGPL-2.1 | The text |
+
+**Case 4, one part:** hyphenation-patterns, 12454 to 15139. It has the case of the four of its files that need the most attention.
+
+**The doubt on fontconfig.**
+
+- The main text adds the word "sell" to HPND. SPDX lists a form `HPND-sell-variant`, with [no mark of the Open Source Initiative or of the Free
+  Software Foundation](https://spdx.org/licenses/), and it was not found in the [list of the Blue Oak Council](https://blueoakcouncil.org/list).
+- HPND itself is [approved by the first](https://opensource.org/license/historical-php) and [free by the second](https://www.gnu.org/licenses/license-list.en.html). Its
+  [text](https://spdx.org/licenses/HPND.html) has no "sell".
+- `researcher` put it under case 2, because the added word only gives more. That is its inference. **By a strict reading of `AGENTS.md` no rating of this
+  text was found, "and then it is case 4".**
+- `CaseFolding.txt` points to the terms of use of Unicode. [That page](https://www.unicode.org/terms_of_use.html) now says that files of data are under the
+  license of Unicode, version 3, unless a notice says something else. The Free Software Foundation calls the older terms of use a license that is not free. That
+  the license for the files of data holds here is an inference.
+
+**The 52 files for hyphenation.** The headings in the part are 52, and they agree with the names of the files.
+
+| Files | License | Case |
+|---|---|---|
+| 37 files: af, as, be, bg, bn, cs, cu, cy, da, de-1901, de-1996, de-ch-1901, el, es, et, fr, ga, gu, hi, it, ka, kn, la, lt, ml, mn-cyrl, mr, mul-ethi, or, pa, sk, sl, sq, ta, te, tk, uk | MIT | 1 |
+| pt; gl; sv | BSD-3-Clause; the Unlicense; MPL-2.0 | 1 |
+| nl, 13860 to 14211 | A text of BSD-3-Clause, and then the whole text of CC-BY-3.0. The file does not say if it is a choice or both. CC-BY-3.0 allows commercial use and changed copies; the list has only version 4.0 | 2 |
+| hu, 13101 to 13136 | A choice of MPL 1.1, GPL 2.0 or later, and LGPL 2.1 or later | 2 |
+| hy, 13140 to 13641; ru, 14311 to 14823 | LGPL-2.1 | 2 |
+| lv, 13770 to 13777 | LGPL-2.1, or GPL 2 or later | 2 |
+| en-gb, 12793 to 12826; hr, 13064 to 13097 | An older license of Unicode for data. The Blue Oak Council [rates Unicode-DFS-2015 "Bronze"](https://blueoakcouncil.org/list), and [SPDX shows no mark of the other two](https://spdx.org/licenses/Unicode-DFS-2015.html) | 2 |
+| eu, 12899 to 12928 | The same words without the name of Unicode. That it is the same kind is an inference: it is not the exact text of SPDX | 2 |
+| en-us, 12832 and 12836 to 12838 | "You may freely use, modify and/or distribute this file", of the TeX Users Group, with no name of a license. A second part has the short permission of the Free Software Foundation (FSFAP) | 4 |
+| und-ethi, 12933 | "You may freely use, copy, modify and / or redistribute this file." No name of a license | 4 |
+| nb, 13848 to 13858; nn, 14212 to 14222 | The same short permission, but the patterns come from `nohyphbx.tex`: "Please see that file for copyright information on those patterns". That file is not in the folder of the browser | 4 |
+
+**On `nl`.** The [file of the same name in the project tex-hyphen](https://raw.githubusercontent.com/hyphenation/tex-hyphen/master/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-nl.tex)
+names MIT, for patterns of another author. So it may not be the same data (an inference). A search result says that OpenTaal called its free files MIT or BSD: unverified.
+
+### The files of the browser that the copy for macOS does not have
+
+**What was read.** `deb.deps` and `rpm.deps`, the lists of the tool work on the files for hyphenation, and a search of the license file.
+
+- **`deb.deps` and `rpm.deps`** are lists of names of packages and libraries of the system that the browser needs. They state no terms. That
+  these packages are not inside the files is an inference.
+- **The 220 files in `locales/`: case 4.** A search of the license file for "locales", ".pak" and "hyphen-data" found nothing. It says nothing of them that could be found.
+- **`hyph-nb.hyb` and `hyph-nn.hyb`: case 4**, as above. What the sources say:
+  - The [file `hyph-nb.tex` of today](https://raw.githubusercontent.com/hyphenation/tex-hyphen/master/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-nb.tex) names Kleveland, Selberg and Hufthammer, has the short permission, and
+    points to no other file. [`hyph-no.tex`](https://raw.githubusercontent.com/hyphenation/tex-hyphen/master/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-no.tex) has the same kind of sentence. Only its first 100,000 characters were read.
+  - The archive CTAN [lists `nohyphbx` under the LaTeX Project Public License](https://ctan.org/pkg/nohyphbx), with a version of 2007-02-07.
+  - Two posts say other things: one of 2005, that an earlier head of the file named the GPL
+    ([post](https://www.tug.org/pipermail/tex-live/2005-June/008170.html)), and one of 2012, that one notice forbids changes and another names the GPL
+    ([post](https://tug.org/pipermail/tex-live/2012-January/030974.html)). **Both were seen only as a search result: the pages answered 403. Unverified.**
+  - "So the maker's terms today look permissive (inference). The terms of the older data in the browser stay not clear."
+- The files for macOS and for Linux that both have were not read here.
+
+### The parts with no license named
+
+"At its source" means what the maker of the part says on its own page. The files on the computer still name nothing.
+
+| Part | Case by the files | At its source |
+|---|---|---|
+| The GNU C library inside `ffmpeg` | 4 | LGPL 2.1 or later for most of it, and other notices: see below |
+| The eleven packages of Rust inside `tiktoken` | 4 | All under a license of the list, for the latest versions: see below |
+| Zstandard inside `zstandard` | 4 | ["dual-licensed under BSD OR GPLv2"](https://raw.githubusercontent.com/facebook/zstd/dev/README.md). The [text of BSD](https://raw.githubusercontent.com/facebook/zstd/dev/LICENSE) has three clauses. This is the branch `dev`, not the version in the wheel. The maker of the wheel says that the library ["is statically linked into the extension"](https://python-zstandard.readthedocs.io/en/latest/installing.html) |
+| Libraries inside `pyarrow` that no file names | 4 | Not looked up in this read |
+| The font `codicon*.ttf` in `playwright` | 4 | [CC-BY-4.0 for the content and MIT for the code](https://raw.githubusercontent.com/microsoft/vscode-codicons/main/README.md), today |
+| `@rolldown/binding-linux-x64-gnu` | 1: `package.json` names MIT. There is no license file | The repository has the [text of MIT](https://raw.githubusercontent.com/rolldown/rolldown/v1.2.19/LICENSE), and points to a file `THIRD-PARTY-LICENSE`, which was not read. [MIT asks](https://opensource.org/license/mit) that its notice goes with all copies. What the compiled file holds is not known |
+| Eleven packages inside `pip` 25.0 | 4 | All under a license of the list, by `researcher`: see below |
+| `requests` inside `pip`, `utils.py` 374, 406 and 441, "used with permission" | 4 | Werkzeug is [BSD-3-Clause today](https://raw.githubusercontent.com/pallets/werkzeug/main/LICENSE.txt). The file names no license for these lines |
+| Six programs for Windows of `distlib` | 4 | 4 too: [the page of their repository](https://github.com/vsajip/simple_launcher) shows no license file |
+| `pygments` 2.18.0 inside `pip` | 1: "BSD, see LICENSE". The file is not there | [BSD-2-Clause](https://raw.githubusercontent.com/pygments/pygments/2.18.0/LICENSE) |
+| `cacert.pem` of `certifi` inside `pip` | It names no terms. `researcher` gives it no case | The license of `certifi`, MPL-2.0. That it covers the list of certificates is an inference |
+| `curl` of macOS, a tool itself | 2: its license "curl" | [Approved by the Open Source Initiative](https://opensource.org/license/curl) on 2026-04-17, ["Bronze" by the Blue Oak Council](https://blueoakcouncil.org/list). SPDX shows no mark of the Free Software Foundation. The file of Apple with acknowledgements has its text |
+| `jq` of macOS, a tool itself | The copy names no license, and Apple's file has no entry for it that was found. `researcher` gives it no case | [MIT, for version 1.7.1](https://raw.githubusercontent.com/jqlang/jq/jq-1.7.1/COPYING); CC-BY-3.0 for its documents; other notices for some parts of the code (Lucent, ICU, BSD-2-Clause) |
+
+**The GNU C library.**
+
+- The version is 2.31, the one of Ubuntu 20.04, **by inference**. No line of the program says it outright.
+- Debian's [copyright file for glibc 2.31](https://sources.debian.org/data/main/g/glibc/2.31-13+deb11u11/debian/copyright) says that most of it is under LGPL 2.1 or later.
+- The [file `LICENSES`](https://sources.debian.org/data/main/g/glibc/2.31-13+deb11u11/LICENSES) of the same version lists files of other owners under texts like BSD and under terms of CMU, Intel, Inner Net and PCRE, among others. It asks that these
+  notices go with a compiled copy. `researcher` rated none of them.
+- **A static link is allowed under conditions**, by section 6 of the LGPL 2.1, read in `LICENSE.headless_shell` 9555 to 9606. The terms of the program must permit to change it for
+  one's own use and to take it apart for that. It needs a clear notice, a copy of the license, and one of several ways to get at the source of the library and to link again.
+  "These duties fall on who passes the program on."
+- A search result says that the start code of the library has one more exception for linking ([patch of 2022-08-25](https://patchwork.sourceware.org/project/glibc/patch/20220825122301.2415978-1-szabolcs.nagy@arm.com/)). It does not cover the whole library. Unverified.
+- So: case 4 by the files, and by the source a license of the kind of case 2, with other notices.
+
+**The packages of Rust inside `tiktoken`.** `researcher` read the page of the **latest** version of each. The versions that are in the compiled file were not checked.
+
+| Package and version looked at | License at its source |
+|---|---|
+| [`aho-corasick` 1.1.5](https://docs.rs/crate/aho-corasick/latest), [`memchr` 2.8.4](https://docs.rs/crate/memchr/latest) | MIT or the Unlicense |
+| [`bit-set` 0.11.1](https://docs.rs/crate/bit-set/latest), [`bit-vec` 0.10.2](https://docs.rs/crate/bit-vec/latest), [`bstr` 1.14.0](https://docs.rs/crate/bstr/latest), [`once_cell` 1.21.4](https://docs.rs/crate/once_cell/latest/source/Cargo.toml.orig), [`pyo3` 0.30.1](https://docs.rs/crate/pyo3/latest), [`pyo3-ffi` 0.30.1](https://docs.rs/crate/pyo3-ffi/latest/source/Cargo.toml), [`regex-automata` 0.4.19](https://docs.rs/crate/regex-automata/latest/source/Cargo.toml.orig) | MIT or Apache-2.0 |
+| [`fancy-regex` 0.22.0](https://docs.rs/crate/fancy-regex/latest/source/Cargo.toml.orig) | MIT |
+| [`regex-syntax` 0.8.12](https://docs.rs/crate/regex-syntax/latest/source/Cargo.toml.orig) | MIT or Apache-2.0. Its tables of Unicode are under [the license of Unicode for data](https://docs.rs/crate/regex-syntax/latest/source/src/unicode_tables/LICENSE-UNICODE) |
+
+**The packages inside `pip` 25.0.** For ten packages no file names a license, and `rich` is one of the ten. An eleventh, `distlib`, points to a file
+`LICENSE.txt` that is not there. Together that is eleven. Two sentences in the note of `researcher` word this badly. The count here is that of
+"`pip`, read before its first use" and of `S/lists/pip_parts.txt`, which agree. Each was looked up at the version that `pip` carries:
+
+| Package | License at its source |
+|---|---|
+| `certifi` 2024.8.30 | [MPL-2.0](https://raw.githubusercontent.com/certifi/python-certifi/2024.08.30/LICENSE) |
+| `idna` 3.10 | [BSD-3-Clause](https://raw.githubusercontent.com/kjd/idna/v3.10/LICENSE.md) |
+| `msgpack` 1.1.0 | [Apache-2.0](https://raw.githubusercontent.com/msgpack/msgpack-python/v1.1.0/COPYING) |
+| `platformdirs` 4.3.6 | [MIT](https://raw.githubusercontent.com/tox-dev/platformdirs/4.3.6/LICENSE) |
+| `pyproject-hooks` 1.2.0 | [MIT](https://raw.githubusercontent.com/pypa/pyproject-hooks/v1.2.0/LICENSE) |
+| `resolvelib` 1.0.1 | [ISC](https://raw.githubusercontent.com/sarugaku/resolvelib/1.0.1/LICENSE) |
+| `rich` 13.9.4 | [MIT](https://raw.githubusercontent.com/Textualize/rich/v13.9.4/LICENSE) |
+| `setuptools` 70.3.0, as `pkg_resources` | [MIT](https://raw.githubusercontent.com/pypa/setuptools/v70.3.0/LICENSE) |
+| `truststore` 0.10.0 | [MIT](https://raw.githubusercontent.com/sethmlarson/truststore/v0.10.0/LICENSE) |
+| `typing_extensions` 4.12.2 | [The terms of Python](https://raw.githubusercontent.com/python/typing_extensions/4.12.2/LICENSE): PSF-2.0, with the older agreements of BeOpen, CNRI and CWI |
+| `distlib` 0.3.9 | [The same](https://raw.githubusercontent.com/pypa/distlib/0.3.9/LICENSE.txt) |
+
+### The five parts of `ruff`
+
+By the list of parts in the wheel. What each is for comes partly from general knowledge of the names, so it is an inference. All are case 1:
+
+| Part | What it is | License |
+|---|---|---|
+| `cpufeatures` 0.3.0 | Finds out what the processor can do | MIT or Apache-2.0 |
+| `inotify` 0.11.0 | Watches files for changes, on Linux | ISC |
+| `inotify-sys` 0.1.5 | The lower layer of the same | ISC |
+| `linux-raw-sys` 0.12.1 | Names of the interface of Linux | Apache-2.0 with the LLVM exception, or Apache-2.0, or MIT |
+| `mio` 1.2.4 | Input and output that does not wait | MIT |
+
+### Where the reads differ
+
+Both readings stand here. Nobody has decided between them. `implementer` made this list from the notes of part A, of part B and of step 2. It may have missed some.
+
+**This read against the tool work of part B, on the same file:**
+
+| What | The tool work | The read |
+|---|---|---|
+| `EGL-Registry` and `compiler-rt` in the license file of the browser | Seven of the 15 parts have a key outside the list, these two among them | Case 1 for both: the first by its words, an inference, and the second by a choice. Five of the seven are left |
+| `debugpy/ThirdPartyNotices.txt` 475 to 497 | The key `pi-lab-1.0`, in the scanner's category "Non-Commercial" | BSD-3-Clause. The key is wrong |
+| `pythoncapi_compat.h` in `mypy` and `pyarrow`; `PSF_LICENSE` of `pandas` | The keys `other-permissive` and `other-copyleft` | 0BSD; footnotes with no terms |
+| The version of `jq` of macOS | 1.7.1 | "Not checked against 1.7.1". `implementer` ran `jq --version` in this pass: `jq-1.7.1-apple` |
+
+**This read against an earlier read, on the same kind of text:**
+
+| What | This read | The earlier read |
+|---|---|---|
+| **The patent grant of Google for WebM**, next to BSD-3-Clause | `webp_codec.LICENSE` of `playwright`: case 1. "It adds a grant and does not limit the copyright license" | Step 2, for `libvpx`, WebP and the container parser of WebM in the browser: **case 3**, "a patent grant of a company". That read says too that the grant adds rights |
+| "used with permission" in `requests` inside `pip` | Case 4 | Part A, for `requests` and `pip`: case 4 in one read, and case 1 in another, because the file is of `requests`, under Apache-2.0 |
+| The words of MIT with "Materials" for "Software", of Khronos | `EGL-Registry`: case 1, by inference | Step 2, for `typescript` and SPIRV-Headers: no rating found, and in "Asked first" |
+| Unicode-3.0 | Node.js in `playwright`: case 2 | Step 2, for `jsdom` and `unicode-ident`: case 1, as a part inside a package |
+| NCSA next to MIT, in code of LLVM | `compiler-rt`: case 1, because "you may choose" | Step 2, for `llvm-libc`: case 2 |
+| A short sentence that allows use, with no name of a license | `hyph-en-us.hyb` and `hyph-und-ethi.hyb`: case 4 | Part A, for `profile_tcl.c` in Kerberos and a part of `tst-printf.c`: case 3, because no rating was found |
+| A short text near to HPND, for which no rating was found | `fontconfig`: case 2, by inference | Part A, for `platform.py` of eGenix: case 3. Step 2, for a text of M.I.T. in `icu` and for "fft": no rating found, and in "Asked first" |
+| The whole stack of the terms of Python | `typing_extensions` and `distlib` in `pip`: "on the list" | Part A, one read, for `typing_extensions` in the image and `distlib` in its `pip`: case 2, as Python-2.0. Two other reads: case 1 |
+| A statement of public domain | MurmurHash3 in `mmh3`: case 1 | Step 2, for the MurmurHash files of SMHasher: case 2. Part A: case 2 in one read, and case 1 in two |
+| The notice at the head of the texts of the LGPL, "changing it is not allowed" | The whole texts in the browser: case 2, as the LGPL. The read does not speak of the notice; `implementer` saw it in all three | Part A, for `liblzma5` and `perl-base`: case 3, for the text of the license itself |
+
+### What the read could not find or verify
+
+- The terms of the six programs for Windows of `distlib`.
+- The head of `nohyphbx.tex` itself.
+- A rating for the exact text of `fontconfig`.
+- Whether "dual-licensed" in `numpy` is a choice.
+- The version of the GNU C library in `ffmpeg`, its file `LICENSES` at the project's own site (blocked), and the text of its exception for linking.
+- The versions of the packages of Rust in `tiktoken` and of Zstandard that are in the compiled files.
+- The file `THIRD-PARTY-LICENSE` of Rolldown.
+- The license of the Dutch patterns at OpenTaal: the pages answered 404.
+- The end of the list of the Free Software Foundation, after 100,000 characters.
 
 ## What part C adds
 
@@ -622,16 +986,24 @@ npm; the program and the four libraries of the browser; and `ffmpeg-linux`.
 
 - **Read by a tool.** ScanCode Toolkit read 5,619 files of the wheels, 295 pieces and five files of text of the browser, five of npm and one of `ffmpeg`. `jq` read the
   four lists of parts. `shasum` with `comm` and `join` held the files against the image and against the installs for macOS. `file` named the kind of each file but those of
-  the eight wheels. `strings` or `grep` looked at compiled files of `numpy`, `pyarrow`, `tiktoken`, `zstandard`, `pyyaml`, of the browser and of `ffmpeg`.
+  the eight wheels. `strings` or `grep` looked at compiled files of `numpy`, `pyarrow`, `tiktoken`, `zstandard`, `pyyaml`, of the browser and of `ffmpeg`, and one `grep` for names of Rust at
+  all 381 of the wheels. The brief of part B asked only for `file` on a compiled file. `implementer` also read the output of `strings` or `grep`. That went beyond the brief.
+  In the second pass `importlib.metadata` read the `METADATA` of the 26 wheels, and ScanCode Toolkit added its data on licenses to four saved results.
 - **Read by `implementer` itself.** The differences of the files of text. The heads of the 15 new parts of the license file of the browser, and the text on hyphenation in
-  part. `ABOUT`. The license file of `ijson`. The files of `pip` that the table names, in part. `implementer` is an agent.
-- **Read by `researcher`.** Nothing yet.
+  part. `ABOUT`. The license file of `ijson`. The files of `pip` that the table names, in part. In the second pass, for "Where the reads differ", a few texts:
+  `fontconfig`, EGL-Registry, the older terms in `compiler-rt` in part, the heads of the texts of the LGPL, the terms of five files for hyphenation (`en-us`, `und-ethi`, `nb`, `nn` and the
+  head of `nl`), and a few lines of the files of `numpy`, `pyarrow`, `playwright`, `librt` and `mmh3` that the read names. `implementer` is an agent.
+- **Read by `researcher`.** The 82 places in the wheels, each with the lines around it, but for the one in the program of `ruff`, which it judged from the list. The 15 new parts of the license
+  file of the browser, but for two ranges inside the texts of the LGPL for `hy` and `ru`. `deb.deps` and `rpm.deps`. Four lists of the tool work, and in part the lines of text of `ffmpeg` and the file of
+  Apple with acknowledgements. Public pages on the parts with no license named, as extracts. It ran one search for text on the compiled program of `ruff`, for the words
+  `SPDX-License-Identifier`, and that showed only that string. Its brief said to read no compiled file.
 - **Not read by anyone.** The inside of the compiled files. The files `.hyb` and `.pak`: `file` calls them data. The fonts and the pictures. The packages of Ubuntu
-  that `playwright install-deps` installs. The wheels for ARM. Most of the texts that the scan marked in this read.
+  that `playwright install-deps` installs. The wheels for ARM. The 618 places of the other 69 keys, as a group; the 280 parts of the browser that macOS has too belong to step 2. The files
+  `*.js.LICENSE` of the bundles of `playwright`. The large license files of `numpy`, `pandas` and `pyarrow`, outside the marked places. The file `THIRD-PARTY-LICENSE` of Rolldown.
 
 ## The small files of this read
 
-The whole paths are shortened to `W`, `S`, `T`, `N` and `P`.
+The whole paths are shortened to `W`, `S`, `T`, `N`, `P` and `R`.
 
 ### The script for the wheels
 
@@ -812,6 +1184,90 @@ def pairs: split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: 
 | "| `\($name)` | \($terms) | \(.license_files | length) | \(.outside - ["unknown-license-reference"] | if length == 0 then "none" else map("`" + . + "`") | join(", ") end) | \($c[$name][0]) | \($n[$name][0]) of \(.files) |"
 ```
 
+### The three lists of the table
+
+`S/lists/wheels_metadata.tsv`, `compiled_counts.tsv` and `same_counts.tsv` feed the table of the 26 wheels. The first pass did not keep their
+commands. The second pass made each again in `S/second_pass/lists/`:
+
+```sh
+uv run --no-sync --project W/backend python -I S/second_pass/scripts/wheels_metadata.py S/unpacked/scan S/lists/names_26.txt > S/second_pass/lists/wheels_metadata.tsv
+zsh S/second_pass/scripts/counts_of_the_wheels.sh S S/second_pass/lists
+cmp S/second_pass/lists/compiled_counts.tsv S/lists/compiled_counts.tsv
+cmp S/second_pass/lists/same_counts.tsv S/lists/same_counts.tsv
+sed 's/;	/	/; s/	: OSI Approved/	License :: OSI Approved/; s/;$//' S/lists/wheels_metadata.tsv | diff - S/second_pass/lists/wheels_metadata.tsv
+```
+
+- **The two counts are the same**, byte for byte: 381 compiled files, and 5,173 files that are the same as on macOS.
+- **The list of licenses differs only in form.** The first one was cut out of `METADATA` as text. It has a `;` after some values, and its
+  classifiers begin with ": OSI Approved". With these taken away, `diff` shows nothing. In `mmh3` and `tiktoken` the field `License` holds the whole text of MIT. Both lists have only its first line, "MIT License".
+- **The table follows the first list, and with the second it is the same**, by the filter `wheels_table.jq`. No row changes. The filter gives 288 for `debugpy`, and the note has 290, as said under the table.
+
+`S/second_pass/scripts/wheels_metadata.py`:
+
+```python
+"""wheels_metadata.py <folder of the unpacked wheels> <list of their names>: for each wheel its name, its version and what METADATA says of the license."""
+import sys
+from importlib.metadata import distributions
+from pathlib import Path
+
+folder = Path(sys.argv[1])
+for name in Path(sys.argv[2]).read_text(encoding="utf-8").split():
+    for package in distributions(path=[str(folder / name)]):
+        fields = package.metadata
+        expression = fields.get("License-Expression", "")
+        # mmh3 and tiktoken have the whole text of MIT in this field. The list needs only its first line, the name.
+        license_name = fields.get("License", "").partition("\n")[0]
+        classifiers = [line for line in fields.get_all("Classifier", []) if line.startswith("License ::")]
+        print(name, fields["Version"], expression, license_name, "; ".join(classifiers), sep="\t")
+```
+
+`S/second_pass/scripts/counts_of_the_wheels.sh`:
+
+```zsh
+#!/bin/zsh
+# counts_of_the_wheels.sh <scratch folder of part B> <folder for the lists>: two counts for each of the 26 wheels.
+set -eu
+S=$1
+names=($(cat $S/lists/names_26.txt))
+# the compiled files of the wheel
+for name in $names; do
+  printf '%s\t' $name
+  find $S/unpacked/scan/$name -type f -print0 | xargs -0 file --separator '|' -N | grep -c -E '\| *(ELF|Mach|PE32|.*COFF|current ar|WebAssembly)'
+done > $2/compiled_counts.tsv
+# the files with the same path and the same SHA-256 in the install for macOS
+for name in $names; do
+  printf '%s\t%d\n' $name $(LC_ALL=C comm -12 $S/lists/against_macos/$name.linux.tsv $S/lists/against_macos/$name.macos.tsv | wc -l)
+done > $2/same_counts.tsv
+```
+
+### The category of each license key, and the places that were read
+
+`T/scripts/license_references.sh` was used as it is. Its text is in the note of part A.
+
+```zsh
+for name in wheels_of_the_checks_linux browser_linux_license_parts browser_linux_text_files ffmpeg_linux_text_files; do
+  zsh T/scripts/license_references.sh $name ${name}_with_references
+  jq -r --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json '.license_references[]|select(.key as $key|$list[0].allowed|index($key)|not)|[.key,.spdx_license_key,.category]|@tsv' T/results/${name}_with_references.json > S/second_pass/lists/keys_$name.tsv
+  jq -r '.license_references[]|[.key,.spdx_license_key,.category]|@tsv' T/results/${name}_with_references.json
+done | LC_ALL=C sort -u > S/second_pass/lists/all_keys_by_option.tsv
+LC_ALL=C sort -u S/second_pass/lists/keys_*_linux*.tsv > S/second_pass/lists/keys_with_category_by_option.tsv
+cut -f1-3 R/keys_with_category_b.tsv | LC_ALL=C sort > S/second_pass/lists/keys_with_category_by_script.tsv
+# five lines, all of the group "allowed", which the filter leaves out
+diff S/second_pass/lists/keys_with_category_by_option.tsv S/second_pass/lists/keys_with_category_by_script.tsv
+# nothing: without the filter the option has all 81
+LC_ALL=C comm -13 S/second_pass/lists/all_keys_by_option.tsv S/second_pass/lists/keys_with_category_by_script.tsv
+# nothing: the twelve keys to read
+awk -F'\t' '$3!~/^(Permissive|Copyleft|Copyleft Limited|Public Domain)$/ || $1=="other-permissive" || $1=="other-copyleft" {print $1}' S/second_pass/lists/keys_with_category_by_option.tsv | LC_ALL=C sort | diff - <(LC_ALL=C sort R/keys_to_read_b.txt)
+```
+
+The scan of npm has no place in the list, so it was left out. The places: a line is taken when one of the twelve keys is in its first column.
+
+```zsh
+awk -F'\t' 'NR==FNR {wanted[$1]=1; next} {n=split($1,keys,/[^A-Za-z0-9.+_-]+/); for(i=1;i<=n;i++) if(keys[i] in wanted) {print; next}}' R/keys_to_read_b.txt S/lists/findings_for_researcher.tsv > S/second_pass/lists/places_all_b.tsv
+cut -f2 S/second_pass/lists/places_all_b.tsv | sort | uniq -c    # 51, 108 and 82
+cmp S/second_pass/lists/places_all_b.tsv R/places_all_b.tsv      # nothing
+```
+
 ### The words of origin
 
 ```sh
@@ -843,8 +1299,9 @@ strings -a S/ffmpeg/ffmpeg-linux | grep -i -E 'license|copyright|--enable|VP8 En
 ## New files in the folder of the trial
 
 - `T/results/`: `wheels_of_the_checks_linux`, `browser_linux_license_parts`, `browser_linux_text_files`, `npm_linux_text_files` and
-  `ffmpeg_linux_text_files`, each with `.json` and `.log`, and five lines in `times.log`.
+  `ffmpeg_linux_text_files`, each with `.json` and `.log`, and five lines in `times.log`. Of the second pass: the names of the four
+  that have a place in the list, with `_with_references`, each with `.json` and `.log`.
 - The tool itself wrote files `.pyc` into `T/env`. No script of `T/scripts` was added or changed. The scans read the files where they lie in `S`.
 
 In `S`: `pip_wheel/`, `pip_env/`, `wheels/`, `unpacked/`, `npm/`, `npm_cache/`, `npm_logs/`, `browser_zip/`, `browser/`, `ffmpeg_zip/`, `ffmpeg/`,
-`scan_browser/`, `scan_npm/`, `scan_ffmpeg/`, `parts_macos/`, `lists/`, `config/`, `scripts/`, `logs/` and `note/`.
+`scan_browser/`, `scan_npm/`, `scan_ffmpeg/`, `parts_macos/`, `lists/`, `config/`, `scripts/`, `logs/`, `note/` and, of the second pass, `second_pass/`.
