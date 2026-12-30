@@ -2,9 +2,9 @@
 
 Step 1 of task 9. Date: 2026-12-30. The plan is in `docs/tasks.md`.
 
-This note records the work with the tools, done by `implementer`. The read of
-the built files by `researcher` comes next, and so the note does not yet give
-the terms of the code that the build tools put in.
+This note has two parts of work. `implementer` did the work with the tools.
+`researcher` then read the built files and the installed files of the build
+tools. What `researcher` found has a section of its own near the end.
 
 ## Result in short
 
@@ -15,11 +15,14 @@ the terms of the code that the build tools put in.
 - By their `package.json`, 56 are under MIT and one, `@ungap/structured-clone`,
   is under ISC. For all 57, the scan of the license file agrees.
 - The scan gave one finding outside the list of `AGENTS.md`: CC-BY-3.0 in the
-  readme of `property-information`. It is a false alarm; the lines name MIT.
+  readme of `property-information`. The lines name MIT and not CC-BY-3.0. Two
+  agents read them, and both take the finding for a false alarm.
 - No style sheet, font or picture of a package is in the built files.
-- The source map gives no source for the first 1,380 characters of the script,
-  and for 31 short pieces after them. That code is listed below for
-  `researcher`.
+- The build tools put code of their own into the script: ten helpers of
+  Rolldown, and a function for `modulepreload` that Vite asks for and Rolldown
+  holds. Both tools are under MIT. That the helpers are derived from esbuild,
+  also MIT, is an inference.
+- The three built files hold no license notice.
 
 ## What built the page
 
@@ -184,7 +187,7 @@ The next two lines of that readme, 1010 and 1011, say that the package is a
 derivative work based on React, under MIT, © Facebook, Inc. The license file of
 the package names only its own author. The source map shows
 `lib/hast-to-react.js` of this package in the page. The terms are in the list.
-Whether the notice of React covers this part too is for `researcher` to read.
+What `researcher` read on the notice of React is in its section below.
 
 ## The packages in the page
 
@@ -304,33 +307,179 @@ already.
 | Line 1, characters 1,367 to 1,379 | The start of the wrapper around the first package, `var u=o((e=>{` |
 | Lines 1, 8, 9, 10, 11, 23 and 35, in 31 pieces | Ends and starts of such wrappers, two lists of exported names (`var Me=s({...})`, `var Li=s({...})`), and closing brackets |
 
-Positions count from 0. This note does not say which tool each piece comes from,
-or under which terms. `researcher` reads that. A map can also give a source to
-code that a tool changed or added, and this list would not show it.
+Positions count from 0. The section of `researcher` below says which tool these
+pieces come from, and under which terms. A map can also give a source to code
+that a tool changed or added, and this list would not show it.
 
 ## For the list of step 5
 
-No part under terms outside the list of `AGENTS.md` was found by the tools.
-Two things are open until `researcher` has read them:
+No part under terms outside the list of `AGENTS.md` was found in the page. These
+points are facts for that list, with no judgment:
 
-- The code with no source, above: its origin and its terms.
-- The part of `property-information` that comes from React: the terms are MIT,
-  and the notice is the question.
+- **The built files hold no license notice**, neither for the 57 packages nor
+  for the build tools. The licenses ask for it:
+  - MIT, in `react/LICENSE`, lines 12 and 13: the copyright notice and the
+    permission notice "shall be included in all copies or substantial portions of
+    the Software".
+  - ISC, in `@ungap/structured-clone/LICENSE`, lines 5 to 7: use is allowed
+    provided that both notices "appear in all copies".
+- **The list that `build.license` writes holds license texts.** It has one text
+  for each of the 57 packages. It has no entry for Vite, Rolldown or esbuild, and
+  it does not hold the notice of Facebook for the part of `property-information`.
+- **The product does not ship that list today.** `frontend/vite.config.ts` does
+  not set the option, and the plain build wrote only the three files. The
+  `Dockerfile` runs `npm run build` and copies only `frontend/dist` of that stage
+  into the image. The image itself was not read. The plan says that keeping such
+  a list with each build is a design choice of its own, for which the owner is
+  asked.
+- **The notice of React for a part of `property-information`.** The readme says
+  that the package is a derivative work based on React, under MIT, © Facebook,
+  Inc. The license file of the package does not name Facebook or Meta.
+- **esbuild, an inference.** If the helpers of Rolldown are derived from esbuild,
+  the MIT notice of Evan Wallace belongs to them too.
 
 ## What `researcher` read itself
 
-This read comes next.
+Date: 2026-12-30. The agent ran on the model Claude Sonnet 5.6. It ran and
+installed nothing. `M` stands for `frontend/node_modules`. "Inference" marks a
+conclusion of the agent that no file states. `implementer` opened the lines of
+the installed files that are named here, and found one statement to correct; it
+is marked below.
+
+It found no part whose terms limit who may use it or for what, and none under an
+agreement of a company or a person.
+
+### Code that the build tools put into the page
+
+All of it is in line 1 of the script, but for the short pieces. None was found in
+the style sheet or in `index.html`.
+
+| Code | Tool | Installed file with the text | Terms |
+|---|---|---|---|
+| Characters 0 to 696: the ten helpers whose names are listed above | Rolldown 1.2.19, its runtime | The compiled file of Rolldown, lines 1733537 to 1733606 | MIT, © VoidZero Inc. and contributors (`M/rolldown/LICENSE`) |
+| Characters 697 to 1,366: the function for `modulepreload` | Vite 8.3.8 asks for it, and Rolldown holds the text | The compiled file of Rolldown, lines 1726951 to 1726995. The request: `M/vite/dist/node/chunks/node.js`, lines 31609 to 31632 and 31986 | MIT for both, VoidZero Inc. (`M/rolldown/LICENSE`; `M/vite/LICENSE.md`, lines 1 to 24) |
+| From character 1,367 on, and the 31 short pieces | Rolldown: calls of its helpers around the modules of packages | None. Inference: the bundler writes them from the modules | MIT for Rolldown. The names inside the two lists of exports are names of the packages |
+
+- The compiled file is
+  `M/@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node`. It holds
+  these texts as readable source. The line numbers are those of `ripgrep`, which
+  counts a zero byte as the end of a line too. `grep` gives other numbers.
+- The page and the source texts were compared by eye. The logic is the same, in
+  a shorter form. This is no comparison byte for byte.
+- **Corrected by `implementer`.** `researcher` wrote that the JavaScript files of
+  Rolldown gave no match for the names of the helpers. They do. For example,
+  `M/rolldown/dist/shared/rolldown-runtime-DYf_mQCB.mjs` holds all ten, and
+  `M/rolldown/dist/experimental-runtime.mjs` holds nine, without `__commonJSMin`,
+  under a comment that names `runtime-base.js`. The tool and the terms stay the
+  same.
+- A search for other helpers, such as `__require`, `__name`, `__toCommonJS`,
+  `regeneratorRuntime`, `$RefreshReg` and `__vite`, found none in the script. So
+  no code of `@vitejs/plugin-react` was seen.
+
+### Rolldown and esbuild
+
+- `M/rolldown/LICENSE` says in its last line that parts of Rolldown are derived
+  from outside libraries. `M/rolldown/THIRD-PARTY-LICENSE` holds two MIT texts:
+  one of the contributors of Rollup, © 2017, and one of Evan Wallace, © 2020. It
+  does not say which parts come from which.
+- A comment in the runtime speaks of esbuild (lines 1733664 to 1733669 of the
+  compiled file). It stands at `__require`, which is not in the page.
+- The file `runtime-base.js` of Rolldown at the tag v1.2.19 names no copyright,
+  license or origin
+  (<https://raw.githubusercontent.com/rolldown/rolldown/v1.2.19/crates/rolldown/src/runtime/runtime-base.js>,
+  accessed 2026-12-30, through a tool that sums a page up).
+- esbuild has helpers named `__commonJS`, `__copyProps` and `__toESM` that do the
+  same work
+  (<https://raw.githubusercontent.com/evanw/esbuild/main/internal/runtime/runtime.go>,
+  accessed 2026-12-30, short extracts only, through the same tool).
+- **Inference:** the helpers in the page are derived from esbuild, whose author
+  is Evan Wallace. No file that was read says this of these helpers directly.
+
+### Comments and banners
+
+`researcher` searched the three built files, without regard to case, for
+`@license`, `@preserve`, `copyright`, `(c)`, `license`, `licence`, `©`, `/*!`,
+`/**`, `/*#` and `//#`. The only hits are `(c)` in the script. Those whose text
+it saw are calls of a function with the argument `c`. So it found no license
+notice and no banner.
+
+### Style sheets, fonts and pictures
+
+`researcher` found none of a package either. It read the style sheet and
+`index.html` whole. In the script it searched for `data:` addresses, `<svg`, long
+runs of base64 and names of files. Two `@font-face` in line 32 of the script are
+strings that the code compares with, and no font.
+
+### CC-BY-3.0 in the readme of `property-information`
+
+`researcher` read lines 995 to 1019 of the readme and the link definitions at
+lines 1047, 1057, 1059, 1067 and 1073. No line that it read names CC-BY-3.0.
+Inference: the tool took the link to a guide for contributors, near the heading
+"License", for a sign of that license. The guide was not opened. The readme is
+not in the built page.
+
+### The notice of React in `property-information`
+
+- `M/property-information/license` is an MIT text with the copyright of Titus
+  Wormer only. The readme, lines 1010 and 1011, names React, MIT and
+  "© Facebook, Inc.", with a link to the license of React.
+- `lib/hast-to-react.js` has no notice, and the readme is not in the page. So the
+  built files carry neither notice.
+- The license of React at the commit that the readme links has the same title,
+  copyright line and condition as `M/react/LICENSE`, which names "Meta Platforms,
+  Inc. and affiliates"
+  (<https://raw.githubusercontent.com/facebook/react/4632e36/LICENSE>, accessed
+  2026-12-30, through a tool that sums a page up).
+- The readme links the file `possibleStandardNames.js` of React (line 1057). It
+  does not say which file of the package is derived from it. Inference: it is
+  `lib/hast-to-react.js`, a table of 17 names in the spelling of React, which is
+  in line 10 of the script.
+
+### Exactly what `researcher` read
+
+- This note as it was after the work with the tools.
+- `S/lists/code_with_no_source.txt`, whole.
+- `index.html` and the style sheet of the plain build, whole. The script by
+  searches only.
+- The map: one search, for `hast-to-react` and `"sources"`.
+- The compiled file of Rolldown: searches, and lines 1726951 to 1726995 and
+  1733537 to 1733679.
+- `M/rolldown/LICENSE`, `M/rolldown/THIRD-PARTY-LICENSE`, `M/react/LICENSE`,
+  `M/property-information/license` and its `lib/hast-to-react.js`, whole.
+- `M/vite/LICENSE.md`, lines 1 to 30 and its headings.
+- `M/vite/dist/node/chunks/node.js`, lines 31605 to 31686 and hits of searches.
+- The name, version and license in the `package.json` of `rolldown`, `vite`,
+  `@rolldown/binding-darwin-arm64`, `@rolldown/pluginutils`,
+  `@vitejs/plugin-react`, `lightningcss` and `lightningcss-darwin-arm64`.
+- The readme lines named above, and the three web pages.
+
+### What `researcher` did not read or could not verify
+
+- The whole script and the whole map. A helper that has a source in the map, or
+  none of the names that were searched, would not be found this way.
+- That the helpers derive from esbuild, and which file of `property-information`
+  derives from React. Both are inferences.
+- The license files of `@vitejs/plugin-react`, `@rolldown/pluginutils` and
+  `lightningcss`. No code of these was seen in the page.
+- The other parts that the compiled file of Rolldown holds.
+- The sources of the `modulepreload` function in the repositories of Vite and
+  Rolldown, which may name an older origin.
+- The page of the image. That is step 4.
 
 ## Who read what
 
 - **Read by a tool.** Vite and the source map gave the packages. `jq` read the
   fields and compared the keys. ScanCode Toolkit read all 929 files of the 57
   package folders.
-- **Read by an agent itself.** `implementer` read the built `index.html`, the
-  built style sheet, the pieces of the script with no source, and lines 1000 to
-  1016 of the readme of `property-information`.
+- **Read by `implementer` itself.** The built `index.html`, the built style
+  sheet, the pieces of the script with no source, and lines 1000 to 1016 of the
+  readme of `property-information`. Later, to check the read of `researcher`: the
+  lines of the compiled file of Rolldown and of Vite that it names, the license
+  files that it names, and `lib/hast-to-react.js`. It also repeated the searches
+  for notices and for the names of helpers. It did not open the web pages.
+- **Read by `researcher` itself.** The list is in its section above.
 - **Not read.** No agent has read the rest of the script, or the license files of
-  the 57 packages one by one. The 715 files with no finding were not opened, so a
+  all 57 packages one by one. The 715 files with no finding were not opened, so a
   copied part with no notice of its own would not show. The scan covers whole
   packages, and the page holds only a part of their files. The page that the
   image holds was not read; that is step 4.
