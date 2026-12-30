@@ -885,6 +885,18 @@ describe('App', () => {
       }
     }
 
+    // Sends documents and waits until the page has read them. The page shows
+    // nothing for a document while the answer arrives, so a later piece of text
+    // is the mark: the reader gives the messages in order. The backend never
+    // sends a text after a document, but the reader takes one.
+    async function sendDocumentsAndWaitUntilRead(answer: ControlledAnswer, documents: object[]) {
+      sendDocuments(answer, documents)
+      answer.send({ type: 'text', text: ' Later text.' })
+      await vi.waitFor(() =>
+        expect(screen.getByRole('article', { name: 'Answer' }).textContent).toContain('Later text.'),
+      )
+    }
+
     // The lists of documents on the page, one for each answer that has one.
     function findDocumentLists(): Promise<HTMLElement[]> {
       return screen.findAllByRole('list', { name: 'Documents read' })
@@ -936,12 +948,7 @@ describe('App', () => {
       await waitForAnswerText('Until May.')
       expectNoDocumentList()
 
-      sendDocuments(answer, [BRIDGE])
-      // Nothing on the page tells that this message was read, so the test
-      // waits a moment for a wrong list to appear. On a very slow computer the
-      // wait could be too short: the test would then miss a fault, but it
-      // would never fail on a page that is right.
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await sendDocumentsAndWaitUntilRead(answer, [BRIDGE])
       expectNoDocumentList()
       expect(screen.queryByRole('alert')).toBeNull()
       expect(screen.getByRole('button', { name: 'Stop' })).toBeDefined()
@@ -966,22 +973,34 @@ describe('App', () => {
       expectNoDocumentList()
     })
 
-    it('keeps the list under its own answer when the next answer read none', async () => {
-      const answer = await sendHiWithControlledAnswer(() => [])
-      answer.send({ type: 'text', text: 'Until May.' })
-      sendDocuments(answer, [BRIDGE])
-      await endAnswer(answer)
-      routes['POST /api/conversations/c1/messages'] = () =>
-        new Response('data: {"type":"text","text":"Goodbye."}\n\ndata: {"type":"end"}\n\n', { status: 200 })
+    it('keeps the list under its own answer while the next answer arrives and when it has ended', async () => {
+      const firstAnswer = await sendHiWithControlledAnswer(() => [])
+      firstAnswer.send({ type: 'text', text: 'Until May.' })
+      sendDocuments(firstAnswer, [BRIDGE])
+      await endAnswer(firstAnswer)
+      let secondAnswer: ControlledAnswer | undefined
+      routes['POST /api/conversations/c1/messages'] = (init) => {
+        secondAnswer = controlledAnswer(init)
+        return secondAnswer.response
+      }
       const user = userEvent.setup()
 
-      await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Bye{Enter}')
-      await screen.findByText('Goodbye.')
-      await screen.findByRole('button', { name: 'Send' })
+      async function expectOneListBelowTheFirstAnswer() {
+        const lists = await findDocumentLists()
+        expect(lists).toHaveLength(1)
+        expectRightBelow(screen.getAllByRole('article', { name: 'Answer' })[0], lists[0])
+      }
 
-      const lists = await findDocumentLists()
-      expect(lists).toHaveLength(1)
-      expectRightBelow(screen.getAllByRole('article', { name: 'Answer' })[0], lists[0])
+      await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Bye{Enter}')
+      await vi.waitFor(() => expect(secondAnswer).toBeDefined())
+      const heldAnswer = secondAnswer as unknown as ControlledAnswer
+      heldAnswer.send({ type: 'text', text: 'Goodbye.' })
+      await screen.findByText('Goodbye.')
+      expect(screen.getByRole('button', { name: 'Stop' })).toBeDefined()
+      await expectOneListBelowTheFirstAnswer()
+
+      await endAnswer(heldAnswer)
+      await expectOneListBelowTheFirstAnswer()
     })
 
     it('shows the list of the history under the answer that carries it, and none under the others', async () => {
@@ -1064,6 +1083,45 @@ describe('App', () => {
       expect(historyReads).toBe(2)
       expect(lists).toHaveLength(1)
       expect(titlesIn(lists[0])).toEqual(['The bridge', 'The river'])
+    })
+
+    it('shows what the history holds after "Stop", and not the documents of the stream', async () => {
+      let historyReads = 0
+      const answer = await sendHiWithControlledAnswer(() => {
+        historyReads += 1
+        return historyReads === 1 ? [] : [userMessage('Hi'), assistantMessage('Until May.', [])]
+      })
+      const user = userEvent.setup()
+      answer.send({ type: 'text', text: 'Until May.' })
+      await sendDocumentsAndWaitUntilRead(answer, [BRIDGE])
+
+      await user.click(screen.getByRole('button', { name: 'Stop' }))
+      await screen.findByRole('button', { name: 'Send' })
+
+      expect(historyReads).toBe(2)
+      expect(screen.getByText('The answer was stopped.')).toBeDefined()
+      await waitForAnswerText('Until May.')
+      expectNoDocumentList()
+    })
+
+    it('shows what the history holds after a broken format, and not the documents of the stream', async () => {
+      let historyReads = 0
+      const answer = await sendHiWithControlledAnswer(() => {
+        historyReads += 1
+        return historyReads === 1 ? [] : [userMessage('Hi'), assistantMessage('Until May.', [RIVER])]
+      })
+      answer.send({ type: 'text', text: 'Until May.' })
+      // The second document has no title and no media type.
+      sendDocuments(answer, [BRIDGE, { sourceId: 'd3' }])
+      await screen.findByRole('button', { name: 'Send' })
+
+      expect(historyReads).toBe(2)
+      expect(screen.getByRole('alert').textContent).toBe(
+        'The answer arrived in a form that the page cannot read.',
+      )
+      const lists = await findDocumentLists()
+      expect(lists).toHaveLength(1)
+      expect(titlesIn(lists[0])).toEqual(['The river'])
     })
 
     it('shows a title that holds HTML or Markdown as exactly these characters', async () => {

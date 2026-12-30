@@ -222,6 +222,12 @@ textarea:read-only {
   overflow-wrap: anywhere;
 }
 
+/* A title is shown as it is written. Without this a browser draws two spaces
+   as one. */
+.documents-read li {
+  white-space: pre-wrap;
+}
+
 .message-assistant pre {
   overflow-x: auto;
   padding: 0.5rem;

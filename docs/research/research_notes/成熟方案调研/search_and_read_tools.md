@@ -587,6 +587,18 @@ All cells are READ unless marked.
 - Data that leaves: none found. Cost: none found for this package; MUI X also sells Pro and Premium [C2].
 - Problems: alpha. The README calls it unstable and says the API will change [C12] READ.
 
+#### Ant Design X, a fourth component
+
+`reuse-checker` found this one on 2026-12-29, when it checked the change of the page (step 3 of task 6, second pull request). `researcher` did not compare it. `reuse-checker` read its pages through a tool that sums a page up. An `implementer` wrote this part from its report and opened no page. Nothing was installed or run.
+
+- `Sources` of Ant Design X: https://x.ant.design/components/sources
+- License: MIT. Latest release: 2.10.0 of 2026-10-29.
+- Use: 4.9k stars on GitHub, and 173,210 downloads from npm from 2026-12-22 to 2026-12-28, for the whole package.
+- An item needs a `title`, and its `url` is optional. Each item is drawn as an `a` element, also with no address.
+- It needs `antd` 6 and its styles. It brings `mermaid` and a code highlighter.
+- Not in the report: the maintainer, criticism, the cost, and what data leaves the machine.
+- It does not fit, by the judgment of `reuse-checker`: the page has no such styles, and these documents have no address. So the result below holds for the four.
+
 #### Result for the plan (INFERENCE)
 
 The plan's choice (none of the three) still holds. Each one needs a styling system that the page lacks, or is deprecated or alpha. `ChatMessageSources` could show plain titles, but it adds Material UI for one heading and one list.
