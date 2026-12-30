@@ -209,6 +209,27 @@ Words used by products and libraries:
 
 None of these separates "read" from "cited" by name. This product cannot know which document an answer rests on. So a plain heading such as "Documents read" says only what is true (INFERENCE). "Citations" or "References" would claim more.
 
+Added on 2026-12-29, for the build of step 3 of task 6.
+
+The fields of `source-document`, above, were read on the `main` branch and through a tool that sums a page up. On 2026-12-29 the main agent read them word for word in `packages/ai/src/ui-message-stream/ui-message-chunks.ts` of https://github.com/vercel/ai at the tag `ai@7.1.20`, the version that `docs/sources.md` names. They are the same. `reuse-checker` read the same at the tag `ai@7.1.22` and on `main`.
+
+### The name of the field for the documents of a stored message
+
+`reuse-checker` read these six projects on 2026-12-29, and the main agent did not. The files are those of the projects' own repositories.
+
+| Project | Name and place | License | Latest release | Read in |
+|---|---|---|---|---|
+| AI SDK (`ai`) | No field of its own. A stored message is a `UIMessage`, and a part `source-document`, with its `type`, is in its `parts`. | Apache-2.0 | 7.1.23, 2026-12-29 | `ui-messages.ts` and `process-ui-message-stream.ts`, on `main` |
+| `assistant-ui` | No field of its own. A part `source` with `sourceType: "document"`. | MIT, by this note | a package release of 2026-12-29 | `packages/core/src/types/message.ts` |
+| LangChain, the classic chains | `source_documents`, the key of the retrieved documents next to an answer. It is the output of a chain, and not a stored message. | MIT | `langchain-classic` 1.1.0; the date was not checked | `retrieval_qa/base.py` and `conversational_retrieval/base.py` |
+| Onyx | `context_docs`, with `citations` apart, on `ChatMessageDetail` | MIT outside its `ee` folders | v6.0.4, 2026-12-29 | `server/query_and_chat/models.py` |
+| Open WebUI | `sources`, a column of the stored message | A license of its own with a rule on branding, which the list of `AGENTS.md` does not have. Only the name of the field was looked at, and nothing of it is used. | v0.14.3, 2026-12-18 | `models/chat_messages.py` |
+| LlamaIndex | `source_nodes` on an answer of a chat | MIT, by this note | v0.14.26, 2026-11-13 | `chat_engine/types.py` |
+
+Searched and not found: a common standard for the name of such a field, in one web search and in these six projects; and a separate field for sources on a stored message of the AI SDK or of `assistant-ui`. Not checked: who maintains the projects and how widely they are used, beyond what this note already has.
+
+The name of the project is `source_documents`. LangChain has the same name, and it matches the kind `source-document` of the stream. The way of the AI SDK needs messages that are made of `parts`, which would change the whole form of the history for one list. `sources` and `citations` say less exactly what the list is. The items keep the spelling of the AI SDK, `sourceId` and `mediaType`, so that the stream and the history have the same three fields. The contract says so.
+
 ---
 
 ## E. Words of the system prompt

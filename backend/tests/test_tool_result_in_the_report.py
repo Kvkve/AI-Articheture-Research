@@ -45,8 +45,9 @@ def calls_while_the_answer_runs(
 def calls_read_again_later(
     monkeypatch: pytest.MonkeyPatch, conversation_id: str
 ) -> list[ReportedToolCall]:
-    # The history gives no tool calls yet. So the test catches the events that
-    # read_history gets from the SDK, and reads them as those of an answer.
+    # The history gives a call only with a text of its answer. The test is about
+    # the events alone, so it catches those that read_history gets from the SDK,
+    # and reads them as those of an answer.
     caught: list[Any] = []
 
     def catch(events: list[Any]) -> list[Any]:

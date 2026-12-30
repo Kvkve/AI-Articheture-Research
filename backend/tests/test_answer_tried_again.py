@@ -54,6 +54,7 @@ def test_after_a_stream_that_breaks_off_the_new_attempt_follows_a_reset(
             "role": "assistant",
             "text": "During the day the sky is blue.",
             "reasoning": None,
+            "source_documents": [],
         }
     ]
 

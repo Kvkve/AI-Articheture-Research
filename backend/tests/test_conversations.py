@@ -231,10 +231,30 @@ def test_the_history_gives_the_messages_in_order(
     assert response.status_code == 200
     assert response.json() == {
         "messages": [
-            {"role": "user", "text": "What colour is the sky?", "reasoning": None},
-            {"role": "assistant", "text": "Blue and white.", "reasoning": None},
-            {"role": "user", "text": "And the grass?", "reasoning": None},
-            {"role": "assistant", "text": "Green.", "reasoning": None},
+            {
+                "role": "user",
+                "text": "What colour is the sky?",
+                "reasoning": None,
+                "source_documents": [],
+            },
+            {
+                "role": "assistant",
+                "text": "Blue and white.",
+                "reasoning": None,
+                "source_documents": [],
+            },
+            {
+                "role": "user",
+                "text": "And the grass?",
+                "reasoning": None,
+                "source_documents": [],
+            },
+            {
+                "role": "assistant",
+                "text": "Green.",
+                "reasoning": None,
+                "source_documents": [],
+            },
         ]
     }
 
@@ -268,14 +288,30 @@ def test_the_history_gives_the_stored_reasoning_or_null(
     assert response.status_code == 200
     assert response.json() == {
         "messages": [
-            {"role": "user", "text": "What colour is the sky?", "reasoning": None},
+            {
+                "role": "user",
+                "text": "What colour is the sky?",
+                "reasoning": None,
+                "source_documents": [],
+            },
             {
                 "role": "assistant",
                 "text": "Blue.",
                 "reasoning": "The user asks about the sky.",
+                "source_documents": [],
             },
-            {"role": "user", "text": "And the grass?", "reasoning": None},
-            {"role": "assistant", "text": "Green.", "reasoning": None},
+            {
+                "role": "user",
+                "text": "And the grass?",
+                "reasoning": None,
+                "source_documents": [],
+            },
+            {
+                "role": "assistant",
+                "text": "Green.",
+                "reasoning": None,
+                "source_documents": [],
+            },
         ]
     }
 
