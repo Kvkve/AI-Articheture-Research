@@ -107,6 +107,25 @@ describe('backend', () => {
     expect((error as BackendError).message).toBe('Something went wrong on the server. Try again later.')
   })
 
+  it('gives the documents of each message of the history, and an empty list when the field is missing', async () => {
+    const bridge = { sourceId: 'd1', mediaType: 'text/plain', title: 'The bridge' }
+    fakeFetch.mockResolvedValue(
+      jsonAnswer(200, {
+        messages: [
+          { role: 'user', text: 'Hi', reasoning: null },
+          { role: 'assistant', text: 'Until May.', reasoning: null, source_documents: [bridge] },
+        ],
+      }),
+    )
+
+    const history = await readHistory('t', 'c1')
+
+    expect(history).toEqual([
+      { role: 'user', text: 'Hi', reasoning: null, source_documents: [] },
+      { role: 'assistant', text: 'Until May.', reasoning: null, source_documents: [bridge] },
+    ])
+  })
+
   it('turns a call that gets no answer into UnreachableError', async () => {
     fakeFetch.mockRejectedValue(new TypeError('Failed to fetch'))
 

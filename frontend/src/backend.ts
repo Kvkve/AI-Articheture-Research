@@ -9,9 +9,14 @@
 // in backend/app/conversations.py, the lists and messages in
 // backend/app/protected.py.
 
-import { readAnswerStream, StreamFormatError, type StreamMessage } from './answerStream.ts'
+import {
+  readAnswerStream,
+  StreamFormatError,
+  type SourceDocument,
+  type StreamMessage,
+} from './answerStream.ts'
 
-export type { StreamMessage }
+export type { SourceDocument, StreamMessage }
 export { StreamFormatError }
 
 // Every call goes to the page's own address, under this prefix. The
@@ -40,7 +45,14 @@ export type Message = {
   // The stored summary of the model's reasoning for an answer, or null when
   // the answer has none. Always null for a message of the user.
   reasoning: string | null
+  // The documents that the agent read for an answer. Empty when it read none,
+  // and for a message of the user.
+  source_documents: SourceDocument[]
 }
+
+// A message as it arrives: a backend from before the field "source_documents"
+// does not send it.
+type ReceivedMessage = Omit<Message, 'source_documents'> & Partial<Pick<Message, 'source_documents'>>
 
 // The token is missing, not valid or expired. The user must sign in again.
 export class SignInAgainError extends Error {
@@ -113,8 +125,11 @@ export async function startConversation(token: string): Promise<Conversation> {
 
 export async function readHistory(token: string, conversationId: string): Promise<Message[]> {
   const response = await sendWithToken(token, messagesPath(conversationId), { method: 'GET' })
-  const list = await readSuccessBody<{ messages: Message[] }>(response)
-  return list.messages
+  const list = await readSuccessBody<{ messages: ReceivedMessage[] }>(response)
+  return list.messages.map((message) => ({
+    ...message,
+    source_documents: message.source_documents ?? [],
+  }))
 }
 
 // Sends a message. It returns when the backend has answered with status 200,

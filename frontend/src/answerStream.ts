@@ -6,11 +6,22 @@
 // The format is the contract in SEND_MESSAGE_DESCRIPTION, in
 // backend/app/protected.py.
 
+// A document that the agent read for an answer. The names of the fields are
+// those of the part "source-document" of the stream of the AI SDK, which the
+// backend follows.
+export type SourceDocument = {
+  sourceId: string
+  mediaType: string
+  // Text from the document. Show it as plain text, never as HTML or Markdown.
+  title: string
+}
+
 export type StreamMessage =
   | { type: 'reasoning'; text: string }
   | { type: 'text'; text: string }
   | { type: 'start-step' }
   | { type: 'reset-step' }
+  | ({ type: 'source-document' } & SourceDocument)
   | { type: 'end' }
   | { type: 'error'; message: string }
 
@@ -109,6 +120,20 @@ function parseMessage(data: string): StreamMessage | null {
       return { type: 'start-step' }
     case 'reset-step':
       return { type: 'reset-step' }
+    case 'source-document':
+      if (
+        typeof parsed.sourceId !== 'string' ||
+        typeof parsed.mediaType !== 'string' ||
+        typeof parsed.title !== 'string'
+      ) {
+        throw new StreamFormatError()
+      }
+      return {
+        type: 'source-document',
+        sourceId: parsed.sourceId,
+        mediaType: parsed.mediaType,
+        title: parsed.title,
+      }
     case 'end':
       return { type: 'end' }
     case 'error':

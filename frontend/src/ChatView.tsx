@@ -6,9 +6,11 @@ import {
   sendMessage,
   SignInAgainError,
   type Message,
+  type SourceDocument,
   type StreamMessage,
 } from './backend.ts'
 import ChatMessage from './ChatMessage.tsx'
+import DocumentsRead from './DocumentsRead.tsx'
 import ReasoningBlock from './ReasoningBlock.tsx'
 
 type ChatViewProps = {
@@ -204,6 +206,8 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
     let reasoning = ''
     let answer = ''
     let textStarted = false
+    // The page shows them only when the answer has ended.
+    const documents: SourceDocument[] = []
     // What the answer held when the current call of the model began. An answer
     // can have several calls: when the model asks for a tool, and, which is
     // rare, when the answer was cut at the limit of output tokens and the model
@@ -247,6 +251,12 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
           // block of an earlier call is still on the page then, so no first
           // piece of reasoning would open it again.
           setBlockOpen(!textStarted)
+        } else if (message.type === 'source-document') {
+          documents.push({
+            sourceId: message.sourceId,
+            mediaType: message.mediaType,
+            title: message.title,
+          })
         } else if (message.type === 'end') {
           ending = 'end'
         } else {
@@ -280,8 +290,13 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
       // stays as it is at this moment.
       setMessages((shown) => [
         ...shown,
-        { role: 'user', text, reasoning: null },
-        { role: 'assistant', text: answer, reasoning: reasoning === '' ? null : reasoning },
+        { role: 'user', text, reasoning: null, source_documents: [] },
+        {
+          role: 'assistant',
+          text: answer,
+          reasoning: reasoning === '' ? null : reasoning,
+          source_documents: documents,
+        },
       ])
       setPending(null)
       setPhase('ready')
@@ -349,6 +364,7 @@ function ChatView({ token, conversationId, onStreamStarted, onSignOut }: ChatVie
           <Fragment key={index}>
             {message.role === 'assistant' && message.reasoning && reasoningBlock(index, message.reasoning)}
             <ChatMessage role={message.role} text={message.text} />
+            {message.source_documents.length > 0 && <DocumentsRead documents={message.source_documents} />}
           </Fragment>
         ))}
         {pending !== null && <ChatMessage role="user" text={pending.userText} />}
