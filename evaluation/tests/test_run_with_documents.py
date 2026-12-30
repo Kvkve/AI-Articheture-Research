@@ -152,7 +152,14 @@ def test_an_answer_that_did_not_finish_keeps_its_documents(
 
 
 @pytest.mark.usefixtures("model_key")
-@pytest.mark.parametrize("case", ["no file", "no index", "too small a limit"])
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        ("no file", "but no file is there"),
+        ("no index", "which is no index of documents"),
+        ("too small a limit", "POC_LONGEST_TOOL_RESULT_CHARACTERS must be at least"),
+    ],
+)
 def test_an_index_that_cannot_work_ends_the_command(
     stand_in: ModelStandIn,
     index_file: Path,
@@ -160,6 +167,7 @@ def test_an_index_that_cannot_work_ends_the_command(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
     case: str,
+    reason: str,
 ) -> None:
     if case == "too small a limit":
         monkeypatch.setenv("POC_LONGEST_TOOL_RESULT_CHARACTERS", "20")
@@ -168,9 +176,48 @@ def test_an_index_that_cannot_work_ends_the_command(
         if case == "no index":
             index_file.write_text("")
 
-    assert main(["--number", "1", "--no-judge"]) == 1
+    assert main(["--number", "1", "--no-judge", "--document-set", "few"]) == 1
 
-    assert "POC_DOCUMENT_INDEX_FILE" in capsys.readouterr().err
+    assert reason in capsys.readouterr().err
+    assert stand_in.message_requests() == []
+    assert not (tmp_path / "logs").exists()
+    assert not (tmp_path / "runs").exists()
+
+
+@pytest.mark.usefixtures("model_key")
+@pytest.mark.parametrize(
+    ("index_is_named", "document_set", "reason"),
+    [
+        (True, [], "A run with no knowledge must have no index"),
+        (
+            True,
+            ["--document-set", "none"],
+            "A run with no knowledge must have no index",
+        ),
+        (False, ["--document-set", "few"], "needs the index of that set"),
+    ],
+    ids=["an index and no set", "an index and none", "a set and no index"],
+)
+def test_a_set_and_an_index_that_do_not_go_together_end_the_command(
+    stand_in: ModelStandIn,
+    index_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    index_is_named: bool,
+    document_set: list[str],
+    reason: str,
+) -> None:
+    # The index itself is good, so only the guard can end the command.
+    if not index_is_named:
+        monkeypatch.delenv("POC_DOCUMENT_INDEX_FILE")
+
+    assert main(["--number", "1", "--no-judge", *document_set]) == 1
+
+    [line] = capsys.readouterr().err.splitlines()
+    assert reason in line
+    assert "--document-set" in line
+    assert "POC_DOCUMENT_INDEX_FILE" in line
     assert stand_in.message_requests() == []
     assert not (tmp_path / "logs").exists()
     assert not (tmp_path / "runs").exists()

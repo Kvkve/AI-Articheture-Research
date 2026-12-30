@@ -73,6 +73,7 @@ Read by `researcher` on 2026-12-29, through a tool that sums a page up: section 
 - None of the eleven shapes that were read lets the model choose the number of results, and they do not agree on a number: 2, 4, 5 and 10 were seen. So it is a setting.
 - The content block `search_result` of the provider, which lets the model cite a result, is not used: the result that a tool of the application can send in SDK 2.0.16 has no field for such blocks or for sources that can be cited. The SDK has an experimental setting `enable_citations`, which was not tried.
 - An id that no document has gives a normal result with the field `error`. The provider's documentation advises to mark such a result as failed. When the function of a tool fails here, the agent module gives the model only a fixed text that does not say what to do, so a normal result is used.
+- The text of `error` says what to do next, such as "Search again with fewer words". So it is a short instruction inside a result, which is in tension with the guidance above against instructions in the result of a tool. It is kept because the model can act on it. Each such text is fixed, is written by the project and holds no text of a document or of the model. That the guidance is about text from outside, and not about such a text, is the main agent's reading, and the page was not read again for it.
 
 ## Costs and safeguards
 

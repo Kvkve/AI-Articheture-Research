@@ -2,8 +2,8 @@
 
 This is the only module that knows the tables of the index. It builds the
 file from a folder of text files, checks it at the start of the backend,
-searches it and reads one document from it. The file is made one time, whole, and then only read. To change
-it, build it again.
+searches it and reads one document from it. The file is made one time, whole,
+and then only read. To change it, build it again.
 """
 
 import os

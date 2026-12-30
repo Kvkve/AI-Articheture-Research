@@ -902,7 +902,7 @@ Chosen: `bisect` and the JSON writer of `pydantic`, which the project already ha
 
 | Candidate | License | Latest release | Why not taken |
 |---|---|---|---|
-| `ToolOutputLimits` of pydantic-ai-harness (https://pydantic.dev/docs/ai/harness/tool-output-limits/) | MIT | 1.1.0, date not seen | It attaches to an agent of Pydantic AI. Its page says that JSON that it cuts is no longer valid |
+| `ToolOutputLimits` of pydantic-ai-harness (https://pydantic.dev/docs/ai/harness/tool-output-limits/) | MIT | 1.1.0, 2026-12-28 by PyPI | It attaches to an agent of Pydantic AI. Its page says that JSON that it cuts is no longer valid |
 | `langchain-text-splitters` (https://pypi.org/project/langchain-text-splitters/) | MIT | 1.2.0, 2026-11-23 | It splits a text, and needs `langchain-core` |
 | `semantic-text-splitter` (https://pypi.org/project/semantic-text-splitter/) | MIT | 0.33.6, 2026-11-22 | It takes a function for the length, but it splits a text, and would be a new package |
 | `truncate-json` (https://github.com/ehmicky/truncate-json) | MIT | 3.0.1, 2025-03-29 | JavaScript only. It leaves out items over a limit, which is the idea that `search` follows |
@@ -923,4 +923,4 @@ Seen on 2026-12-29 with SDK 2.0.16 against the stand-in, with small tools of a t
 | An argument is missing | a text of the runtime with the schema of the tool | false | `result.content`; `error.message` is shorter |
 | No tool has the name | a text of the runtime with the names of the tools | false | `result.content`; `error.message` is shorter |
 
-A call whose argument held half of a surrogate pair did not show up at all: no call was reported and no result was sent. Why was not looked into.
+A call whose argument held half of a surrogate pair is not in the report, and no result was sent. `reviewer` tried it on the same day for both tools against the stand-in. The runtime gave up the attempt and sent the same request to the model again. The model got no result of the tool, the answer ended normally, and the next message worked. So the call is missing because its attempt was void. Not tried: a model that sends such a call again in every attempt.

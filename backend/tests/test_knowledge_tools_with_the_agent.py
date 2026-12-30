@@ -134,33 +134,46 @@ def test_with_no_index_named_the_product_offers_no_tool(
 
 
 @pytest.mark.usefixtures("index_file", "model_key")
-def test_another_request_is_answered_while_a_search_is_held(
+@pytest.mark.parametrize(
+    ("tool", "arguments", "reader", "nothing"),
+    [
+        ("search", {"query": "bridge"}, "search_index", []),
+        ("read_document", {"id": "d1"}, "read_document", None),
+    ],
+    ids=["search", "read_document"],
+)
+def test_another_request_is_answered_while_a_tool_reads_the_index(
     monkeypatch: pytest.MonkeyPatch,
     stand_in: ModelStandIn,
     client: TestClient,
     signed_in: str,
+    tool: str,
+    arguments: dict[str, str],
+    reader: str,
+    nothing: list[SearchResult] | None,
 ) -> None:
-    search_began = threading.Event()
+    reading_began = threading.Event()
     let_go = threading.Event()
     let_go_in_time: list[bool] = []
 
-    def held_search(*arguments: Any, **named: Any) -> list[SearchResult]:
-        search_began.set()
+    # Takes the place of the function that reads the index, and finds nothing.
+    def held_reader(*places: Any, **named: Any) -> list[SearchResult] | None:
+        reading_began.set()
         # On the event loop of the backend this would hold every other request
         # until the wait runs out, and the wait would give False.
         let_go_in_time.append(let_go.wait(STAND_IN_WAIT_SECONDS))
-        return []
+        return nothing
 
-    monkeypatch.setattr(knowledge_tools, "search_index", held_search)
+    monkeypatch.setattr(knowledge_tools, reader, held_reader)
     conversation_id = start_conversation(client, signed_in)["id"]
-    stand_in.ask_for_tool("search", {"query": "bridge"})
+    stand_in.ask_for_tool(tool, arguments)
     stand_in.answer("Nothing.")
 
     with ThreadPoolExecutor(max_workers=1) as threads:
         answering = threads.submit(
             send, client, signed_in, conversation_id, "The bridge?"
         )
-        assert search_began.wait(STAND_IN_WAIT_SECONDS)
+        assert reading_began.wait(STAND_IN_WAIT_SECONDS)
         other = client.get("/users/me", headers=bearer(signed_in))
         let_go.set()
         messages = answering.result(STAND_IN_WAIT_SECONDS)

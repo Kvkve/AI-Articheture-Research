@@ -198,7 +198,7 @@ def test_an_answer_that_goes_on_asking_is_ended(
 def client_with_a_tool(
     monkeypatch: pytest.MonkeyPatch, model_key: str
 ) -> Iterator[TestClient]:
-    # The product gives its agent an empty list of tools. Here the start-up of
+    # With no index named, the product gives its agent no tool. Here the start-up of
     # the application makes an agent with one tool, and a limit of one call.
     limit_calls(monkeypatch, 1)
 

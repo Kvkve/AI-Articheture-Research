@@ -208,9 +208,10 @@ def knowledge_tools(settings: Settings, index_file: Path) -> list[AgentTool[Any]
 
     # Reading the index blocks, so both tools do it in another thread, and the
     # event loop goes on with other requests. When the answer is stopped, only
-    # the wait is cancelled: a thread that already runs goes on to its end. That
-    # costs little, because it only reads, closes the file itself, and the
-    # settings limit how much one search can ask for.
+    # the wait ends: a call that is running in a thread cannot be cancelled, and
+    # a trial saw it go on to its end. That costs little, because it only reads,
+    # closes the file itself, and the settings limit how much one search can
+    # ask for.
     async def search(arguments: SearchArguments) -> str:
         if len(arguments.query) > settings.longest_search_query_characters:
             return as_json(ToolError(error=QUERY_TOO_LONG))

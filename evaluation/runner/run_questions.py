@@ -80,6 +80,9 @@ LOGGED_JUDGE_SETTINGS = {
 LOGGED_PACKAGES = ("microsoft-copilot-sdk", "python-dateutil", "anthropic")
 
 
+# The name of the set in a run with no knowledge.
+NO_DOCUMENT_SET = "none"
+
 # What a shell gives for a program that was stopped with Ctrl-C.
 STOPPED_EXIT_CODE = 130
 
@@ -293,6 +296,23 @@ def keep_local_variables_out_of_the_log() -> None:
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
 
+def why_set_and_index_do_not_fit(document_set: str, index_file: Path | None) -> str:
+    # The settings come from the shell, so an index that is still named there
+    # would give the agent documents in a run that is meant to have none. Gives
+    # an empty text when the two fit.
+    if document_set == NO_DOCUMENT_SET and index_file is not None:
+        return (
+            "A run with no knowledge must have no index: --document-set is "
+            f"{NO_DOCUMENT_SET}, but POC_DOCUMENT_INDEX_FILE names {index_file}."
+        )
+    if document_set != NO_DOCUMENT_SET and index_file is None:
+        return (
+            f"A run with --document-set {document_set} needs the index of that set "
+            "in POC_DOCUMENT_INDEX_FILE, which is not set."
+        )
+    return ""
+
+
 def read_arguments(arguments: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="runner.run_questions",
@@ -308,9 +328,10 @@ def read_arguments(arguments: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--document-set",
-        default="none",
+        default=NO_DOCUMENT_SET,
         help="the name of the set of documents, for the log; "
-        "'none' is a run with no knowledge",
+        f"'{NO_DOCUMENT_SET}' is a run with no knowledge, and any other name needs "
+        "the index of the set in POC_DOCUMENT_INDEX_FILE",
     )
     parser.add_argument(
         "--repeats",
@@ -338,6 +359,12 @@ def main(arguments: list[str]) -> int:
     if settings.model_api_key is None:
         # Every question would fail with the same error.
         print("No model key is set. Set POC_MODEL_API_KEY.", file=sys.stderr)
+        return 1
+    wrong_index = why_set_and_index_do_not_fit(
+        values.document_set, settings.document_index_file
+    )
+    if wrong_index:
+        print(wrong_index, file=sys.stderr)
         return 1
     try:
         # As at the start of the backend.
