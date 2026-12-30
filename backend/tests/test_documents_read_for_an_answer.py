@@ -39,7 +39,7 @@ BRIDGE = {"sourceId": "d1", "mediaType": "text/plain", "title": "The bridge"}
 RIVER = {
     "sourceId": "d2",
     "mediaType": "text/plain",
-    "title": 'The "river" <b>树</b>',
+    "title": r'The "river" \ <b>树</b>',
 }
 
 
@@ -243,6 +243,19 @@ def test_the_history_gives_the_documents_of_the_stream_also_after_a_restart(
     assert messages[-3:] == [in_the_stream(RIVER), in_the_stream(BRIDGE), END]
     assert history == expected
     assert history_after_the_restart == expected
+
+
+def test_a_complete_answer_with_no_text_names_its_documents_in_the_stream_only(
+    stand_in: ModelStandIn, client: TestClient, token: str, conversation_id: str
+) -> None:
+    plan_read(stand_in, "d1")
+    # The model ends its turn and writes nothing.
+    stand_in.answer()
+
+    messages = send(client, token, conversation_id, QUESTION)
+
+    assert messages == [START_STEP, in_the_stream(BRIDGE), END]
+    assert history_of(client, token, conversation_id) == [user_message(QUESTION)]
 
 
 def test_the_last_text_of_an_answer_carries_the_documents(

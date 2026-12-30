@@ -46,6 +46,18 @@ def test_the_stream_has_seven_kinds_and_the_new_one_is_described(
         assert field["description"], name
 
 
+def test_the_new_kind_says_what_it_means_and_who_may_skip_it(
+    schema: dict[str, Any],
+) -> None:
+    model = schema["components"]["schemas"]["StreamSourceDocument"]
+    # The text has line breaks, which can fall between any two words.
+    description = " ".join(model["description"].split())
+
+    assert "The agent read this document" in description
+    assert "does not say that the answer rests on it" in description
+    assert "does not know this kind skips it" in description
+
+
 def test_the_text_of_the_operation_names_the_new_kind_and_the_number_of_kinds(
     schema: dict[str, Any],
 ) -> None:

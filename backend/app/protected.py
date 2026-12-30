@@ -121,10 +121,11 @@ class Message(BaseModel):
             "the user always has an empty list. The history can hold several "
             "messages of the assistant for one message of the user. The last of "
             "them carries the documents of the whole answer, and the others have "
-            'an empty list. After an answer that ended with "end", these are the '
-            "documents that its stream gave. After an answer that failed or was "
-            "stopped, the stream gave none, and the list is here when a text of "
-            "that answer was stored. The three fields of an item keep the "
+            "an empty list. When no text of an answer was stored, its documents "
+            "are not in the history. When a text was stored, these are the "
+            'documents that the stream gave, for an answer that ended with "end". '
+            "An answer that failed or was stopped has them here too, though its "
+            "stream gave none. The three fields of an item keep the "
             'spelling of the part "source-document" of the UI message stream of '
             "the AI SDK, so they are not written as the other fields of this API."
         )
@@ -434,8 +435,9 @@ were first read. They come after the last piece of the answer and right before
 the "end" message, so no "reset-step" follows one. A document that was only
 found by a search has none. An answer that read no document has none, and so has
 an answer that ends with an "error" message. The history of the conversation
-gives the same documents in the field "source_documents". A reader that does not
-know this kind skips it, and still gets the whole answer.
+gives the same documents in the field "source_documents", when a text of the
+answer was stored. A reader that does not know this kind skips it, and still gets
+the whole answer.
 
 The name of this kind and its fields follow the part "source-document" of the
 same stream of the AI SDK.
