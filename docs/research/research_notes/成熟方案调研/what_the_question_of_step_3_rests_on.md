@@ -21,7 +21,8 @@ MB is 1,000,000 bytes. A size is that of the packed file as it travels, unless a
   sums, because their packed size was not found.
 - The browser of the tests has a file `ABOUT` that points to terms of Google. Google names no
   license for the program on its pages of Chrome for Testing. Six ways to go on were read,
-  the present one among them. The tests were tried in none of the other five.
+  the present one among them. The tests were tried in none of the other five. The comparison is
+  not complete: see "What the comparison lacks".
 - The rule for a tool in `AGENTS.md` does not say what holds for a thing that a tool fetches
   when it runs. Three readings are below, each with its cost.
 - Nothing was downloaded or installed for this note.
@@ -32,11 +33,13 @@ MB is 1,000,000 bytes. A size is that of the packed file as it travels, unless a
   options for the browser. It ran on the model `sonnet`, as its definition names it. The pages
   came through a tool that gives an extract, so it saw no raw page. Its two reads stand near
   the end of this note.
-- **The main agent** read the sizes of the wheels from the two lock files, with the script
-  `wheel_sizes.py`. It asked the server of Playwright for the size alone of four files.
-- **`implementer`** wrote this note. It ran `wheel_sizes.py` again, and the numbers were the
-  same. It did the sums again from the bytes. It opened no web page and did not ask the
+- **The main agent** read the sizes of the wheels from the two lock files first, with a script
+  that was replaced later. It asked the server of Playwright for the size alone of four files.
+- **`implementer`** wrote this note. It read the sizes of the wheels again with
+  `wheel_sizes_with_pylock.py`, and did the sums again from the bytes. It opened no web page and did not ask the
   server again.
+- **`reuse-checker`** checked the sums of the wheels in another way, and `reviewer` read this
+  note, both on 2026-12-30.
 - The terms of the browser as it is on the computer are in the note
   `what_the_packages_of_the_checks_and_the_browser_hold.md`, "What goes into the question of
   step 3".
@@ -52,15 +55,18 @@ MB is 1,000,000 bytes. A size is that of the packed file as it travels, unless a
 | `python:3.13-slim-bookworm`. The tag moves; last push 2026-12-19 | Docker Hub | 44.2 | 43.8 | The base of the image of the product |
 | The image of uv 0.13.10 | `ghcr.io/astral-sh/uv`. The size was read at `astral/uv` on Docker Hub; that both are the same is not verified | 19.9 | 18.6 | It installs the wheels in the build. It is not in the final image |
 | Six packages of Debian: the three that the `Dockerfile` names and three that they need | The mirrors of Debian 12 | 1.0, at most 3.0 | 0.9, at most 2.7 | Libraries for the driver of the database |
-| The wheels of the product, without the group `dev`: 41 packages with the project itself | PyPI | 30.8 | 26.1 | The packages of Python in the image |
+| The wheels of the product, without the group `dev`: 41 packages, the project itself not counted | PyPI | 30.8 | 26.2 | The packages of Python in the image |
 | The packages of npm. The lock file names 328, and `npm ci` takes those for its system | The registry of npm | not found | the same download | The first stage runs `npm ci` |
 | The release package of the runtime of the SDK, 1.0.129, of 2026-12-18 | The releases of `github/copilot-cli` on GitHub | 190.8 | 184.6 | The runtime that the agent needs |
-| **Sum without the packages of npm** | | **380.4 to 382.4** | **274.1 to 275.9 more** | |
+| **Sum without the packages of npm** | | **380.4 to 382.4** | **274.2 to 276.0 more** | |
 
 - The six packages of Debian: the higher number holds if two libraries that the base has are
   fetched again. `apt-get update` also fetches lists of packages. Their size was not read.
 - The packages of npm on the owner's computer, 297 of the 328, hold 142.0 MB in 9,757 files
   and take 170 MB of the disk. How many a build on Linux takes was not counted.
+- Docker Desktop builds the image. The owner answered on it on 2026-12-30: it stays in use.
+  That is point 34 of "What waits for the owner" in `docs/status.md`. The question of step 3
+  names that answer.
 - Whether an image of today's lock file is on the owner's computer was not read. Docker
   Desktop was not running at about 01:50 on 2026-12-30, and the main agent did not start it.
 
@@ -94,6 +100,11 @@ The note of step 2 has the facts with their sources. In short:
   reserved" and points to the terms of service at `chrome://terms`.
 - The published terms of Google for Chrome are an agreement of a company. They name neither
   Chrome for Testing nor the headless shell.
+- What these terms limit, in short. A patent license for AVC video is only for the personal use
+  of a consumer or for uses with no remuneration. The software may not be copied, changed or
+  distributed. When the use is for an organization, an authorized representative must agree.
+  There are requirements of age. Open-source terms can override parts of these terms. "What goes
+  into the question of step 3" in the note of step 2 has each with its source.
 - Google names no license for the program on the pages of Chrome for Testing. No text of
   Google was found that says which terms hold.
 - A public question of 2025-11-04 on this has no answer.
@@ -109,11 +120,36 @@ The note of step 2 has the facts with their sources. In short:
 | 3. The WebKit that Playwright downloads, 26.6 | LGPL and BSD. The list has BSD. The LGPL is a free license outside the list | About 180 MB installed, by the same sample. The size of the download was not found. The tests were not tried in it. The same changes as for Firefox. It brings `ffmpeg` too. Reports of crashes on Linux, seen in search results only |
 | 4. Chrome or Edge that is on the machine already, through `channel` | Agreements of Google or of Microsoft | No download on the runner of GitHub. On the owner's computer it must be there or be installed by hand; nobody looked. The version moves by itself, so a run can change with no change in the repository (an inference) |
 | 5. A Chromium with no Google branding, through `executable_path` | The source is under BSD, with parts under other licenses. For the built program it depends on who built it | Playwright says "use at your own risk". The owner's computer and the runner would likely need builds of different makers |
-| 6. Playwright 1.56, which downloaded builds of Chromium of its own | Not verified | Chromium 141, about 12 versions behind 153, with no security fixes. The pin and the lock file change. It brings `ffmpeg` too |
+| 6. Playwright 1.56, which downloaded builds of Chromium that were its own, by an extract of a search and the wording of a release note; not verified | Not verified | Chromium 141, about 12 versions behind 153, with no security fixes. The pin and the lock file change. It brings `ffmpeg` too |
 
 What the test needs of a browser, as `researcher` read it: no interface that only Chromium has
 is visible in `backend/tests/test_browser.py`. The report of a broken security policy and the
 check of one header are the places where browsers could differ. Both are inferences.
+
+### What the comparison lacks
+
+The rule "Use mature outside work first" in `AGENTS.md` asks for more on each candidate than
+the reads found. `reuse-checker` named these gaps on 2026-12-30. Nothing was read to close
+them.
+
+| Candidate | What is missing |
+|---|---|
+| All six | How widely each is used: no figure. What data leaves the machine: no source measured it. The table above does not say who builds each; the second read below does, where it was found |
+| 1. `chrome-headless-shell` | The date of its latest release |
+| 2. The Firefox of Playwright | The date of its release, the size of the download, and the license of the patches as shipped |
+| 3. The WebKit of Playwright | The date of its release, the size of the download, and the license files of its folder |
+| 4. Chrome or Edge on the machine | The dates of the releases, and what Chrome sends |
+| 5. A Chromium with no Google branding | The dates of most releases, the size of most downloads, and who builds the one for Ubuntu |
+| 6. Playwright 1.56 | The terms of its Chromium, and the size of the download |
+| 7. The Firefox of Mozilla itself, driven by Selenium | Everything: it was not read |
+
+Candidate 7 was named by `reuse-checker` and is not verified by a read. It needs another test
+tool, so the browser test would be written again. Selenium is under Apache-2.0. `geckodriver` of
+Mozilla is at 0.37.1 of 2026-07-20, with its license not verified. Mozilla gives its Firefox
+programs out under MPL-2.0.
+
+The comparison is enough to ask whether the browser stays for now. Before another browser is
+chosen, `researcher` completes it, and the owner is asked again with the complete comparison.
 
 ### How others treat the build of Chrome for Testing
 
@@ -429,124 +465,140 @@ of the repository and `S` is the scratch folder.
 
 ### The sizes of the wheels
 
-`wheel_sizes.py` connects three outside parts. `uv tree` says which packages a platform needs.
-`tomllib`, of Python itself, reads the lock file. `packaging` 26.4 picks the wheel as an
-installer would. It is installed in `backend/.venv` already, and its `METADATA` there names
-the license `Apache-2.0 OR BSD-2-Clause`. Nothing is downloaded: the sizes stand in the lock
-file.
+Two outside parts do the work, and a small script connects them. `uv export` writes the lock
+file in the standard form `pylock.toml`, with the size of each wheel. `Pylock.select` of
+`packaging` picks the packages and the wheels for a platform. `packaging` has it since 26.1.
+Version 26.4 is installed in `backend/.venv` already, and its `METADATA` there names the
+license `Apache-2.0 OR BSD-2-Clause`. Nothing is downloaded.
+
+The first read used another script, with a loop of its own that picked the wheel, and a
+pattern over the text of `uv tree`. `reuse-checker` found that a ready way exists for the
+loop, and that the pattern missed `pwdlib` (9,881 bytes), because `uv tree` writes it as
+`pwdlib[argon2] v0.4.2`.
+
+`uv tree --show-sizes` does not fit. It ignores the platform: asked for Linux on x86-64, it
+gives 21.3 MiB for `mssql-python-rs`, which is the wheel for macOS. The wheel for Linux has
+11.9 MB.
+
+`wheel_sizes_with_pylock.py`:
 
 ```python
-"""Sums the sizes that a lock file of uv records for the wheels of one platform.
+"""Sums the sizes of the wheels that a lock file of uv gives one platform.
 
-Connects three outside parts: `uv tree` says which packages a platform needs,
-`tomllib` reads the lock file, and `packaging.tags` picks the wheel as an
-installer would. Nothing is downloaded: the sizes stand in the lock file.
+`uv export` writes the lock file in the standard form `pylock.toml`, with the
+size of each wheel. `Pylock.select` of `packaging` picks the packages and the
+wheels for a platform. Nothing is downloaded.
+
+Use: wheel_sizes_with_pylock.py <folder of uv.lock> <platform> <dev or no-dev> [list]
 """
 
-import re
 import subprocess
 import sys
 import tomllib
-from pathlib import Path
 
+from packaging.markers import default_environment
+from packaging.pylock import PackageWheel, Pylock
 from packaging.tags import compatible_tags, cpython_tags, mac_platforms
-from packaging.utils import parse_wheel_filename
 
 PYTHON = (3, 13)
 
 
-def linux(cpu: str, glibc_minor: int, oldest: int) -> list[str]:
+def linux(cpu: str, glibc_minor: int) -> list[str]:
+    """The platform names for Linux, the newest glibc first.
+
+    Written by hand, because `packaging` gives them only for the machine that
+    it runs on.
+    """
+    old_names = {17: "manylinux2014", 12: "manylinux2010", 5: "manylinux1"}
+    oldest = 5 if cpu == "x86_64" else 17
     names = []
     for minor in range(glibc_minor, oldest - 1, -1):
         names.append(f"manylinux_2_{minor}_{cpu}")
-        # The three old names of the same levels, as PEP 600 gives them.
-        old = {17: "manylinux2014", 12: "manylinux2010", 5: "manylinux1"}.get(minor)
-        if old:
-            names.append(f"{old}_{cpu}")
+        if minor in old_names:
+            names.append(f"{old_names[minor]}_{cpu}")
     return [*names, f"linux_{cpu}"]
 
 
+LINUX = {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix"}
+MACOS = {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix"}
 PLATFORMS = {
-    "linux-x86-64-glibc-2.36": ("x86_64-unknown-linux-gnu", linux("x86_64", 36, 5)),
-    "linux-arm-glibc-2.36": ("aarch64-unknown-linux-gnu", linux("aarch64", 36, 17)),
-    "linux-x86-64-glibc-2.39": ("x86_64-unknown-linux-gnu", linux("x86_64", 39, 5)),
-    "macos-arm": ("aarch64-apple-darwin", list(mac_platforms((15, 0), "arm64"))),
+    "linux-x86-64-glibc-2.36": (LINUX | {"platform_machine": "x86_64"}, linux("x86_64", 36)),
+    "linux-arm-glibc-2.36": (LINUX | {"platform_machine": "aarch64"}, linux("aarch64", 36)),
+    "linux-x86-64-glibc-2.39": (LINUX | {"platform_machine": "x86_64"}, linux("x86_64", 39)),
+    "macos-arm": (MACOS | {"platform_machine": "arm64"}, list(mac_platforms((15, 0), "arm64"))),
 }
 
 
-def packages_of(folder: Path, platform: str, no_dev: bool) -> set[tuple[str, str]]:
-    command = ["uv", "tree", "--frozen", "--offline", "--no-dedupe", "--depth", "255",
-               "--python-version", "3.13", "--python-platform", platform]
-    if no_dev:
+def read_lock(folder: str, groups: str) -> Pylock:
+    command = ["uv", "export", "--frozen", "--offline", "--format", "pylock.toml", "--no-emit-project"]
+    if groups == "no-dev":
         command.append("--no-dev")
-    out = subprocess.run(command, cwd=folder, check=True, capture_output=True, text=True).stdout
-    return set(re.findall(r"([A-Za-z0-9][A-Za-z0-9._-]*) v(\S+)", out))
+    text = subprocess.run(command, cwd=folder, check=True, capture_output=True, text=True).stdout
+    return Pylock.from_dict(tomllib.loads(text))
 
 
-def chosen(folder: Path, name: str, no_dev: bool) -> dict[str, tuple[str, int]]:
-    platform, names = PLATFORMS[name]
-    order = [*cpython_tags(PYTHON, platforms=names), *compatible_tags(PYTHON, "cp313", names)]
-    rank = {tag: place for place, tag in enumerate(order)}
-    wanted = packages_of(folder, platform, no_dev)
-    lock = tomllib.loads((folder / "uv.lock").read_text(encoding="utf-8"))
-    result = {}
-    for package in lock["package"]:
-        key = (package["name"], package.get("version", ""))
-        if key not in wanted:
-            continue
-        best = None
-        for wheel in package.get("wheels", []):
-            file = wheel["url"].rsplit("/", 1)[1]
-            places = [rank[t] for t in parse_wheel_filename(file)[3] if t in rank]
-            if places and (best is None or min(places) < best[0]):
-                best = (min(places), file, wheel["size"])
-        result[package["name"]] = (best[1], best[2]) if best else ("NO WHEEL FITS", 0)
-    return result
+def select(lock: Pylock, platform: str) -> tuple[dict[str, int], list[str]]:
+    """The size of each wheel by its file name, and the packages with no wheel."""
+    markers, names = PLATFORMS[platform]
+    environment = default_environment() | markers
+    tags = [*cpython_tags(PYTHON, platforms=names), *compatible_tags(PYTHON, "cp313", names)]
+    wheels, others = {}, []
+    for package, source in lock.select(environment=environment, tags=tags):
+        if isinstance(source, PackageWheel):
+            wheels[source.filename] = source.size
+        else:
+            others.append(package.name)
+    return wheels, others
 
 
-def megabytes(count: int) -> str:
-    return f"{count / 1_000_000:.1f} MB"
+def show(sizes: list[int]) -> str:
+    return f"{len(sizes)} wheels, {sum(sizes)} bytes, {sum(sizes) / 1_000_000:.1f} MB"
 
 
-folder, name, no_dev = Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "no-dev"
-here = chosen(folder, name, no_dev)
-mac = chosen(folder, "macos-arm", no_dev)
-other = {p: w for p, w in here.items() if mac.get(p, ("", 0))[0] != w[0]}
-missing = sorted(p for p, w in here.items() if w[0] == "NO WHEEL FITS")
-print(f"{folder.name} | {name} | {'no dev group' if no_dev else 'with the dev group'}")
-print(f"  packages: {len(here)} | all wheels: {megabytes(sum(w[1] for w in here.values()))}")
-print(f"  wheels that are not the wheel for macOS on ARM: {len(other)} | {megabytes(sum(w[1] for w in other.values()))}")
-print(f"  no wheel fits (the project itself, or a source package): {missing}")
+folder, platform, groups = sys.argv[1:4]
+lock = read_lock(folder, groups)
+wheels, others = select(lock, platform)
+mac_wheels, _ = select(lock, "macos-arm")
+different = {file: size for file, size in wheels.items() if file not in mac_wheels}
+print(f"{folder} | {platform} | {groups}")
+print(f"  all: {show(list(wheels.values()))}")
+print(f"  not the wheel for macOS on ARM: {show(list(different.values()))}")
+print(f"  packages with no wheel: {others}")
 if len(sys.argv) > 4:
-    for package, (file, size) in sorted(other.items(), key=lambda item: -item[1][1]):
+    for file, size in sorted(different.items(), key=lambda item: -item[1]):
         print(f"    {size:>10}  {file}")
 ```
 
-The calls, as `implementer` ran them again in `R`. The text of the first calls, by the main
-agent, was not kept. The output was the same, but for the last line below, which the script
-does not write:
+Its own are the platform names for Linux, the markers of each platform, and the sums. Nothing
+gives the names and the markers for another machine than the one that runs the script. The
+names are right for this estimate, by `reuse-checker`. Where the script could go wrong:
+
+- On a Linux with musl in the place of glibc. The names are for glibc only.
+- When a wheel needs a newer glibc than the number that is given. It is then not picked.
+- When two versions of one package fit. `Pylock.select` then stops with an error.
+- When a package has no wheel that fits. If it has a source package, the script names it under
+  "packages with no wheel", and its size is not in the sum. With no source package,
+  `Pylock.select` stops. Neither came up.
+
+The calls, in `R`:
 
 ```sh
-uv run --no-sync --offline --project backend python -I S/wheel_sizes.py backend linux-x86-64-glibc-2.36 no-dev list
-uv run --no-sync --offline --project backend python -I S/wheel_sizes.py backend linux-arm-glibc-2.36 no-dev
-uv run --no-sync --offline --project backend python -I S/wheel_sizes.py backend linux-x86-64-glibc-2.39 dev list
-uv run --no-sync --offline --project backend python -I S/wheel_sizes.py evaluation linux-x86-64-glibc-2.39 dev list
-```
-
-The last line counts each file of the two lists for glibc 2.39 one time. With the output of the
-third and the fourth call in `S/checks.txt`, this gives 34 files and 210457960 bytes:
-
-```sh
-awk '/\.whl$/{print $1,$2}' S/checks.txt | sort -u | awk '{s+=$1;n++}END{print n,s}'
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py backend linux-x86-64-glibc-2.36 no-dev list
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py backend linux-arm-glibc-2.36 no-dev
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py backend linux-x86-64-glibc-2.39 dev list
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py evaluation linux-x86-64-glibc-2.39 dev list
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py backend macos-arm no-dev
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py backend macos-arm dev
+uv run --no-sync --offline --project backend python -I S/wheel_sizes_with_pylock.py evaluation macos-arm dev
 ```
 
 The output:
 
 ```text
-backend | linux-x86-64-glibc-2.36 | no dev group
-  packages: 41 | all wheels: 30.8 MB
-  wheels that are not the wheel for macOS on ARM: 8 | 26.2 MB
-  no wheel fits (the project itself, or a source package): ['backend']
+backend | linux-x86-64-glibc-2.36 | no-dev
+  all: 41 wheels, 30773831 bytes, 30.8 MB
+  not the wheel for macOS on ARM: 8 wheels, 26161801 bytes, 26.2 MB
+  packages with no wheel: []
       11928258  mssql_python_rs-0.5.0-cp310-abi3-manylinux_2_34_x86_64.whl
        4752576  cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl
        3785058  mssql_python-1.19.0-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -555,14 +607,14 @@ backend | linux-x86-64-glibc-2.36 | no dev group
         256179  charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
         221824  cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
          26650  argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
-backend | linux-arm-glibc-2.36 | no dev group
-  packages: 41 | all wheels: 26.1 MB
-  wheels that are not the wheel for macOS on ARM: 8 | 21.5 MB
-  no wheel fits (the project itself, or a source package): ['backend']
-backend | linux-x86-64-glibc-2.39 | with the dev group
-  packages: 66 | all wheels: 110.3 MB
-  wheels that are not the wheel for macOS on ARM: 15 | 103.1 MB
-  no wheel fits (the project itself, or a source package): ['backend']
+backend | linux-arm-glibc-2.36 | no-dev
+  all: 41 wheels, 26156615 bytes, 26.2 MB
+  not the wheel for macOS on ARM: 8 wheels, 21544585 bytes, 21.5 MB
+  packages with no wheel: []
+backend | linux-x86-64-glibc-2.39 | dev
+  all: 66 wheels, 110341424 bytes, 110.3 MB
+  not the wheel for macOS on ARM: 15 wheels, 103074746 bytes, 103.1 MB
+  packages with no wheel: []
       48217159  playwright-1.63.0-py3-none-manylinux1_x86_64.whl
       15467623  mypy-2.4.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
       11928258  mssql_python_rs-0.5.0-cp310-abi3-manylinux_2_34_x86_64.whl
@@ -578,10 +630,10 @@ backend | linux-x86-64-glibc-2.39 | with the dev group
         221824  cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
          26650  argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
          23017  markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-evaluation | linux-x86-64-glibc-2.39 | with the dev group
-  packages: 127 | all wheels: 229.3 MB
-  wheels that are not the wheel for macOS on ARM: 32 | 161.6 MB
-  no wheel fits (the project itself, or a source package): ['backend', 'evaluation']
+evaluation | linux-x86-64-glibc-2.39 | dev
+  all: 126 wheels, 229315133 bytes, 229.3 MB
+  not the wheel for macOS on ARM: 32 wheels, 161617022 bytes, 161.6 MB
+  packages with no wheel: []
       62700091  pyarrow-27.0.0-cp313-cp313-manylinux_2_28_x86_64.whl
       15713899  numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       15467623  mypy-2.4.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
@@ -614,7 +666,25 @@ evaluation | linux-x86-64-glibc-2.39 | with the dev group
         103640  mmh3-5.3.2-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
          26650  argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
          23017  markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-wheels for Linux x86-64 of the checks that are not the wheel for macOS, both lock files, each file one time: 34 files, 210.5 MB
+backend | macos-arm | no-dev
+  all: 41 wheels, 37096481 bytes, 37.1 MB
+  not the wheel for macOS on ARM: 0 wheels, 0 bytes, 0.0 MB
+  packages with no wheel: []
+backend | macos-arm | dev
+  all: 66 wheels, 108205901 bytes, 108.2 MB
+  not the wheel for macOS on ARM: 0 wheels, 0 bytes, 0.0 MB
+  packages with no wheel: []
+evaluation | macos-arm | dev
+  all: 126 wheels, 187524031 bytes, 187.5 MB
+  not the wheel for macOS on ARM: 0 wheels, 0 bytes, 0.0 MB
+  packages with no wheel: []
+```
+
+The files of the two lists for glibc 2.39, each counted one time, are 34 with 210457960 bytes.
+With the output of the third and the fourth call in `S/checks.txt`:
+
+```sh
+awk '/\.whl$/{print $1,$2}' S/checks.txt | sort -u | awk '{s+=$1;n++}END{print n,s}'
 ```
 
 glibc 2.36 is that of Debian 12, the base of the image. glibc 2.39 is that of Ubuntu 24.04.
