@@ -467,8 +467,9 @@ All points are facts for that list, with no judgment:
   HTML tags say that they are copied from the CommonMark specification. They are
   in the built script. The license asks that whoever gives the work on names the
   author, links the license and says what was changed, and that a changed version
-  stays under the same license. The package and the page do none of this for the
-  lists: the package only links the section of the specification.
+  stays under the same license. The file links the
+  section of the specification. It names no author and no license. The built
+  page holds neither the link nor a notice.
 - **Parts from other works under MIT, whose notice is not in the page.** From
   `markdown-rs`, `path-browserify`, Node.js, `node-process`, `reworkcss/css`,
   jQuery and React, in the packages of the table above. For `node-process`,
@@ -800,6 +801,21 @@ writeFileSync('S/lists/own_style_sheet_minified.css', result.code)
 
 ```sh
 cmp S/lists/own_style_sheet_minified.css S/builds/plain/assets/index-DaJv5Vau.css
+```
+
+`S/config/read_terms.py`, run with `T/env/bin/python`, which has the library
+`license-expression`. It read the terms of the one finding that joins two
+licenses, and the two terms of the fields:
+
+```python
+"""Reads the two kinds of terms of the scan with license-expression."""
+
+from license_expression import get_spdx_licensing
+
+licensing = get_spdx_licensing()
+for terms in ["(CC-BY-3.0 AND MIT) AND MIT", "MIT", "ISC"]:
+    parsed = licensing.parse(terms, validate=True)
+    print(terms, "->", parsed.simplify(), "| names:", sorted(licensing.license_keys(parsed)))
 ```
 
 ## New files in the folder of the trial
