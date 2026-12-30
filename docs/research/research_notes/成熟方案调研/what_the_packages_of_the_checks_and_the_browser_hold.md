@@ -2,12 +2,13 @@
 
 Step 2 of task 9. Date: 2026-12-30. The plan is in `docs/tasks.md`.
 
-`implementer` did the work with the tools: lists, scans and searches. A tool can
-only mark a place. `researcher` reads the marked places next, and its part of
-this note is still empty. So a finding below is what a tool said, and not yet a
-judgment.
+This note has two parts of work. `implementer` did the work with the tools: lists,
+scans and searches. A tool can only mark a place. `researcher` then read the marked
+places, in three reads. What it found is in "What `researcher` read itself". A finding
+in the sections before that one is what a tool said.
 
-Nothing here is in the product. It serves the checks only.
+All of it serves the checks. Some packages are also in the page: step 1 names them. npm
+also builds the page.
 
 ## Result in short
 
@@ -20,30 +21,41 @@ Nothing here is in the product. It serves the checks only.
   packages have no license file. One, `uri-js`, has another form of the BSD
   license in its file.
 - In 33 installed files the scan gave a license that the list does not have, or a
-  reference that it could not follow. Many look like false alarms. The clearest
-  real ones: WTFPL in `lz-string` and in the copy of it in
-  `@testing-library/dom`, and terms of Unicode, W3C and Khronos in the notices of
-  `typescript` and `jsdom`.
+  reference that it could not follow. `researcher` read each: 8 are false alarms, 10
+  are references to a license of the list, and 15 are real parts under other terms or
+  point to one. The real ones: WTFPL in `lz-string` and in the copy of it in
+  `@testing-library/dom`, a third form of BSD in `uri-js` and its copy in `ajv`, and
+  terms of W3C and Khronos in the notices of `jsdom` and `typescript`.
+- `researcher` read 1,383 lines with words of origin. 135 say that something comes
+  from another work, 1,223 do not, and 25 are not clear. Some pieces come from Stack
+  Overflow, and no file names a license for them.
 - The notice file of `typescript` says that Microsoft gives the parts of others
   on under the terms of an agreement of its own. **For the owner.**
 - The browser has a file with 283 parts, each with a text. For 219 of them the
   scan found only licenses of the list. 25 more are under Unicode-3.0, which the
-  list allows for a part inside a package. 38 have other terms, such as LGPL,
-  FreeType and "public domain". One, `intl-messageformat`, is under BSD-3-Clause,
-  with a line that the tool could not follow.
+  list allows for a part inside a package. 38 have at least one other key. By the read
+  of `researcher`, 6 of these are under licenses of the list after all, 24 are under
+  other terms, 4 of them with a text for which no rating was found, 6 have a patent text
+  of a company or an alliance, and 2 are not clear. The last part, `intl-messageformat`,
+  is under BSD-3-Clause.
 - The browser also has a file `ABOUT` that says "Google Chrome", "All rights
-  reserved", and names terms of service. **For the owner.**
+  reserved", and names terms of service. **For the owner.** `researcher` found the
+  terms of Google for Chrome. It found no text of Google that says whether they hold
+  for this build.
 - The main program of the browser holds a notice of a font under the SIL Open Font
   License and one of a color profile in the public domain. The file with the 283
   parts names neither.
 - `ffmpeg` is under LGPL-2.1-or-later by its own text. It also holds `libvpx` and
-  `zlib`, and its folder has no license text for those two. **For the owner.**
+  `zlib`, and its folder has no license text for those two. No offer of the source was
+  found. **For the owner.**
+- npm itself holds 215 packages. 69 of its files have a finding outside the list or a
+  reference that the tool could not follow. Nobody has read these findings yet.
 
 ## The programs
 
 | Program | Version |
 |---|---|
-| npm | 10.9.2 |
+| npm, which was also read itself | 10.9.2 |
 | Node.js | 23.9.0 |
 | ScanCode Toolkit (`scancode-toolkit-mini`) | 33.0.0 |
 | `jq` | 1.7.1, as macOS has it |
@@ -84,7 +96,8 @@ diff S/lists/sbom_lines.txt S/lists/lock_lines.txt
 **A side effect.** The option `--logs-max=0` tells npm to keep no log. npm then
 also deletes old logs in `~/.npm/_logs`. Three old logs of npm were gone after the
 command: 11 files before, 8 after. Nobody had looked at what they
-held. They cannot be brought back.
+held. They cannot be brought back. `npm config get logs-max` gives 10: npm keeps 10
+logs. The eight that were left are all of 2026-12-30.
 
 The licenses that the lock file names:
 
@@ -240,7 +253,7 @@ Terms of the list: `@eslint/config-array` (MIT), `@humanwhocodes/retry` (ISC),
 `esutils` (BSD-3-Clause), `tough-cookie` (MIT), `vitest` (Apache-2.0) and `zod`
 (Apache-2.0). Other terms are in the next part.
 
-## The lists for `researcher`
+## The lists that `researcher` was given
 
 ### Findings outside the list
 
@@ -313,6 +326,12 @@ full.** The script is in "The small files of this read".
 | The same, with set phrases of license texts and "exported from" taken out | 1,383 | 147 | `S/lists/words_strong_without_set_phrases.txt` |
 | Weak words, and links to a repository, a specification or a forum | 17,393 | 290 | `S/lists/words_weak.txt` |
 
+**Folders named `dist`.** `researcher` saw that a folder search of its own tool skipped
+them without a word. These lists came from `find` and `grep`, which do not. Of the 9,757
+installed files, 2,431 are below a folder `dist`, and 2,199 of these are in the 8,801
+files of the search. In the hits, 512 of the 2,133 strong lines, 467 of the 1,383 lines
+and 1,039 of the 17,393 weak lines are from there.
+
 The second line is a help for reading, made with `grep -v`. The first list stays the
 full one. The counts by package are in the files with `_by_package` in the name. The
 largest are:
@@ -324,7 +343,7 @@ largest are:
 
 Most hits say nothing on origin, such as "support of" and "based on the value". The
 lines below do. `implementer` saw them in the list and judged none of them. They are
-examples for `researcher`, and not all that there is:
+examples. The whole read is in "Parts that say that they come from another work":
 
 | Package | File and line | What it says |
 |---|---|---|
@@ -424,7 +443,7 @@ work of Chromium and fall under its first part. Nothing in the folder says that.
 
 ### `ABOUT`, whole. For the owner
 
-It is the first lead for `researcher`, who looks for the terms of Google.
+It was the first lead for `researcher`, who looked for the terms of Google.
 
 ```text
 Google Chrome
@@ -557,7 +576,7 @@ those of `LICENSE.headless_shell`. The keys for unknown references are left out 
 | WebM container parser and writer. | 35887 | `google-patent-license-webm` | 35921-35943 |
 | WebP image encoder/decoder | 35945 | `google-patent-license-webm` | 35979-36001 |
 
-What `implementer` saw in these texts, for `researcher` to check:
+What `implementer` saw in these texts, before the read of `researcher`:
 
 - `ffmpeg`: the text says that the parts under the GPL are used only when a builder
   asks for them. The whole text of LGPL 2.1 follows. How this build was made is not
@@ -651,64 +670,897 @@ two: they are in the table of the 31 packages above.
 
 ## For the owner
 
-These are the parts whose terms may limit the use, that are under an agreement of a
-company, or for which no license is named. `researcher` has not read them yet.
+This holds every part of the three reads and of the work with the tools that `AGENTS.md`
+says is for the owner. The rule for a part inside a tool has four cases. In the words of
+`AGENTS.md`:
 
-1. **`ABOUT` of the browser.** It says "All rights reserved" and names terms of
-   service of Google. The terms are not in the folder.
-2. **`typescript` 6.0.3, `ThirdPartyNoticeText.txt`, line 10.** It says that
-   "Microsoft, not the third party, licenses the Third Party Code to you under the
-   terms set forth in the EULA for the Microsoft Product". The package itself is under
-   Apache-2.0 by its field and its license file. Which agreement is meant is not
-   known.
-3. **`ffmpeg`: `libvpx` and `zlib`.** The folder names no license for them.
-4. **Files of the browser that no license file names**: the table above has them.
-   They are the snapshot of V8, three `.pak` files, the two files of the Privacy
-   Sandbox, and one manifest.
-5. **Copied pieces that name no license**, such as those from Stack Overflow in
-   `jsdom`, `zod` and `vite`. The list is not read yet.
-6. **"2-dim General Purpose FFT" in the browser.** It is not clear whether a changed
-   copy may be given on.
+1. The license is in the list.
+2. "A free or open-source license is one that the Open Source Initiative approves, that
+   the Free Software Foundation marks as free, or that the Blue Oak Council rates", and
+   "a clear statement by the authors or the maintainers of a part that it is in the
+   public domain counts as one too". Such a part is recorded.
+3. "Ask the owner first when the terms of a part limit who may use it or for what, such
+   as non-commercial use only, or when a part is under terms that are not a free or
+   open-source license, such as a license agreement of a company or of a person."
+4. "When no license is named for a part, or it is not clear which terms hold": "record the
+   part and tell the owner in the next report. The work does not stop for it."
+
+The note records the facts. It gives no judgment and no proposal.
+
+### Asked first
+
+Case 3, and five texts for which no rating was found.
+
+| Part | The fact that decides it |
+|---|---|
+| The browser of the tests, `ABOUT` | It says "Google Chrome", "All rights reserved" and "See the Terms of Service at chrome://terms". The published terms of Google for Chrome, and the Google Terms of Service that they bring in, are agreements of a company. The first says that a patent license for AVC video is only for the personal use of a consumer or uses with no remuneration. The second does not allow copying, changing or distributing the software. No text of Google was found that says whether they hold for this build |
+| `typescript` 6.0.3, `ThirdPartyNoticeText.txt` line 10 | "Microsoft, not the third party, licenses the Third Party Code to you under the terms set forth in the EULA for the Microsoft Product". The package holds no such agreement |
+| `typescript` 6.0.3, the same file, lines 115 to 165: Web Background Synchronization | "W3C Community Final Specification Agreement", with patent commitments. No rating was found |
+| The browser, Alliance for Open Media Video Codec | A patent license of an alliance, with conditions for whoever takes it |
+| The browser, `iamf_tools` | The same patent license. Its BSD text gives no patent rights |
+| The browser, `libvpx` | A patent grant of Google that ends when the taker sues |
+| The browser, WebM container parser and writer | The same grant |
+| The browser, WebP | The same grant |
+| The browser, `opus` | Patent licenses at three pages of the IETF. They are not in the file, and they cover only programs that follow the specification of Opus |
+
+On the six patent parts of the browser: `researcher` says that the copyright license of
+each is BSD. It read the patent texts as an agreement of a company or a person. They add
+rights, and they have conditions.
+
+**Five texts with no rating found.** Each grants use, change and distribution.
+`researcher` found no rating of the Open Source Initiative, the Free Software Foundation or
+the Blue Oak Council for them. `AGENTS.md` names these three as what makes a license free
+or open source, so this note does not call the five free.
+
+| Text | Where |
+|---|---|
+| The form of MIT of Khronos, with "Materials" for "Software" | `typescript` 6.0.3, notices, lines 169 to 189; SPIRV-Headers in the browser |
+| W3C Software and Document License 2023 | `jsdom` 31.0.1, `LICENSE.txt` lines 48 to 95 |
+| The terms of "fft" of Mark Olesen | The browser |
+| The terms of the "General Purpose FFT" of Takuya Ooura | The browser |
+| The FFTPACK license of UCAR, for PFFFT | The browser |
+
+### To tell, no question
+
+Case 4: no license is named, or it is not clear which terms hold.
+
+| Part | The fact that decides it |
+|---|---|
+| The program of the browser itself | Google names no license for it on the pages of Chrome for Testing. The folder points to terms of Google and to open-source texts |
+| The browser: the snapshot of V8, three `.pak` files, the two files of the Privacy Sandbox, the manifest of the reading mode | No terms in the files, and no part of the license file could be named for them |
+| The browser, "2-dim General Purpose FFT" of Ooura | "You may distribute this ORIGINAL package". Nothing on a changed copy |
+| The browser, the ITU G.722 codec | A part is based on a codec "Copyright (c) CMU 1993", with no terms for it |
+| The browser, `harfbuzz` | It points to files `COPYING` in folders that the license file does not hold |
+| The browser, `icu` | A copyright line of Chih-Hao Tsai with no terms of its own |
+| `ffmpeg` of the tests | Its folder has no license text for `libvpx` and `zlib`, which it holds. No offer of the source and no build files of this revision were found |
+| `typescript` 6.0.3, notices, line 10 | It is not clear whether the line covers one section or all of them. The question to the project got no answer |
+| `lz-string` 1.5.0, and its copy in `@testing-library/dom` 10.4.2 | The field and `LICENSE` say MIT, and the files say WTFPL 2 |
+| `jsdom`, `zod`, `vite`: four pieces that say "Borrowed from", "Adapted from" or "Based on" Stack Overflow | No file names a license |
+| `zod`, `jsdom`, `ajv`, `update-browserslist-db`, `debug`: nine places with a link to Stack Overflow next to code | The same. That code was copied is an inference |
+| `typescript`, `lib.dom.d.ts`, and `csstype` 3.2.4: descriptions that seem to come from MDN | One sentence equals the page of MDN, whose prose is under CC BY-SA. The files name Apache-2.0 and MIT |
+| `baseline-browser-mapping` 2.11.39: data from useragents.io | The terms of use of the source name no free license, and do not speak of giving the data on. `researcher` says: if these terms are read as the terms of the data, this is case 3 |
+| `estraverse` 5.3.0, and its copy in `esquery` 1.7.0 | "based on John Freeman's implementation". No link and no terms |
+| `fast-levenshtein` 2.0.6; `cross-spawn` 7.0.6 | "Based on the algorithm at" a page of Wikipedia; "Algorithm below is based on" a page of qntm.org. Whether text or code was taken is not said |
+| Eleven rows in `vitest`, `vite`, `micromark-util-edit-map`, `fast-deep-equal`, `extend` and `vfile` | The package names no terms of the other work, and `researcher` did not look them up in this read. Step 1 had looked up three of them, `markdown-rs`, jQuery and `node-process`: all under MIT |
+| npm itself: its logo and a typeface | See "The parts inside npm". `researcher` has not read it |
+
+### What goes into the question of step 3
+
+The criterion says that the owner is asked in step 3, before the copy of the browser for
+Linux is fetched, if terms are found that limit the use or that are no free or open-source
+license. Such terms were found, and whether they hold for this build was not. The facts for
+that question:
+
+- What `ABOUT` says, and that the main program holds the text "Google Chrome for Testing".
+- The terms of Google for Chrome, last changed on 2025-09-30, "apply to the executable code
+  version of Chrome and ChromeOS". They name neither Chrome for Testing nor the headless
+  shell. They bring in the Google Terms of Service.
+- What these two limit: the row for `ABOUT` in the table above.
+- The pages of Google for Chrome for Testing name no terms for the program. One says that it
+  was made "purely for browser automation and testing purposes".
+- A public question on this of 2025-11-04 has no answer.
+- `LICENSE.headless_shell` in the same folder holds open-source texts. No sentence that says
+  what it covers was found in its first 80 lines.
+- Whether this build can decode AVC video is not verified.
+- No source says that the terms differ for Linux. Whether the copy for Linux holds the same
+  `ABOUT` was not checked.
+- The words of the web pages came through a tool that gives an extract. They were not seen on
+  the pages themselves.
 
 ## For the list of step 5
 
-Parts under terms that the list of `AGENTS.md` does not have, by the scan. But for
-the last line, none is in the product as far as this step shows. Step 1 says which
-packages are in the page.
+Parts of case 2: a free or open-source license that the list of `AGENTS.md` does not have.
+The parts of cases 3 and 4 are in the two tables above and belong to that list too. But for
+the last row, none is in the product as far as this step shows. Step 1 says which packages
+are in the page.
 
 | Part | Terms |
 |---|---|
 | npm itself, a tool | Artistic License 2.0. The owner answered on 2026-12-30: it stays in use. The record is in `docs/sources.md` |
-| `ffmpeg` of the browser test, with the file `COPYING.LGPLv2.1` | LGPL-2.1-or-later |
-| The browser of the tests, the build of Google | Not known yet |
-| The browser, 38 of its 283 parts | The table above: among them LGPL, FreeType, IJG, Boost, patent licenses of the Alliance for Open Media and of Google, old forms of MIT and X11, and statements of public domain |
-| The browser, a font in the program | SIL Open Font License, by a link |
-| `lz-string` 1.5.0, three files, and the copy of it in `@testing-library/dom` 10.4.2 | WTFPL version 2. The field and the license file of `lz-string` say MIT |
-| `jsdom` 31.0.1, a part of `LICENSE.txt` | W3C Software and Document License 2023 |
-| `typescript` 6.0.3, parts of its notice file | Older terms of Unicode, two of W3C, the W3C Community Final Specification Agreement, Khronos |
-| `uri-js` 4.4.1, and the copy of it in `ajv` 6.15.0 | BSD-2-Clause-Views, a third form of BSD |
-| `micromark-util-html-tag-name` 2.0.1 | CC-BY-SA 4.0, by the read of step 1. It is in the page |
+| `ffmpeg` of the tests, with the file `COPYING.LGPLv2.1` | LGPL-2.1-or-later, by what the program says |
+| `lz-string` 1.5.0, three files, and its copy in `@testing-library/dom` 10.4.2 | WTFPL 2 |
+| `uri-js` 4.4.1, and its copy in `ajv` 6.15.0 | BSD-2-Clause-Views. If "BSD" in the list takes in this third form, it is case 1 |
+| `typescript` 6.0.3, notices, the part on the DOM | W3C Software and Document License, the form of 2015 |
+| The browser: Blackmagic DeckLink SDK, `dragonbox` | Boost Software License 1.0 |
+| The browser: `ffmpeg`, `libusbx`, WebKit | LGPL |
+| The browser: FreeType | FreeType Project License |
+| The browser: `libjpeg-turbo`, `jpeg-encoder`, and files inside `ffmpeg` | IJG |
+| The browser: `harfbuzz`, `libxslt` | Old forms of MIT and X11 |
+| The browser: `llvm-libc` | NCSA |
+| The browser: `icu` | ICU License, NAIST, an old form of MIT, GPL with the exception of Autoconf for files of the build, public domain |
+| The browser: `libutf` | An older license of Unicode |
+| The browser: V8 fork of fdlibm | SunPro |
+| The browser: G.711, SMHasher, Snappy, spl sqrt floor, SQLite, Perfetto | Statements of public domain, or the blessing of SQLite. Snappy also has a picture under CC BY 3.0 |
+| The browser: a font in the main program, "SpiderSymbol" | SIL Open Font License, by a link |
+| The browser: a color profile in the main program | A statement of public domain |
+| `micromark-util-html-tag-name` 2.0.1 | CC BY-SA 4.0, copied from the CommonMark specification. It is in the page |
+
+Facts that step 5 needs next to the table:
+
+- **The terms of Google for the browser.** Terms for Chrome were found. "Any Google statement
+  that says which terms hold for Chrome for Testing binaries" was not found.
+- **`ffmpeg`.** No offer of the source was found, in the folder or on the pages that were
+  read. The build files of this revision are not public, as far as was found. The folder has
+  no text for `libvpx` and `zlib`. The license of `libvpx` asks that its text goes with a
+  compiled copy. That of `zlib` does not.
+- **The files of the browser that no license file covers.** They are in the table above. The
+  license file also names neither the font nor the color profile.
+- **The pieces from Stack Overflow.** By its page on licensing, content is under CC BY-SA 2.5
+  before 2011-04-08, 3.0 from then until before 2018-05-02, and 4.0 from 2018-05-02 on. None
+  is in the list. The date of no piece was looked up.
+
+## The parts inside npm
+
+`docs/sources.md` said that the parts inside npm would be read in step 2. npm 10.9.2 lies in
+`/opt/homebrew/lib/node_modules/npm`, `N` below. Nothing was changed there. The sandbox
+could read the place, so no copy was made.
+
+```sh
+zsh T/scripts/scan_with_times.sh npm_10_9_2 1800 N
+```
+
+- It read 2,408 files in 62 seconds, with no error. The slowest file took 4 seconds. In 598
+  files it found a license.
+- The folder has 2,409 files. The one that the tool skipped is
+  `node_modules/sprintf-js/dist/.gitattributes`. 16 links in `node_modules/.bin` were not
+  followed.
+- There is no compiled program, archive or font by the endings and by `file`. Two pictures:
+  `node_modules/qrcode-terminal/example/basic.png` and `node_modules/retry/equation.gif`.
+
+### The packages
+
+npm holds 215 packages in its `node_modules`, 197 by name and version. 174 are at the top,
+and 41 inside another package. npm has no list of them of its own there, so each folder of a
+package with a `package.json` was taken. The full list is
+`S/lists/npm_one_list_with_agreement.jsonl`. It also has a line for npm itself.
+
+| License by the field | Packages |
+|---|---|
+| ISC | 101 |
+| MIT | 86 |
+| Apache-2.0 | 11. `qrcode-terminal` writes it in an old form, "Apache 2.0" |
+| BlueOak-1.0.0 | 7 |
+| BSD-2-Clause | 6 |
+| BSD-3-Clause | 2 |
+| CC0-1.0 | 1, `spdx-license-ids` |
+| CC-BY-3.0 | 1, `spdx-exceptions`. The list of `AGENTS.md` does not have it |
+
+| Agree | Packages |
+|---|---|
+| yes | 192 |
+| no license file | 8 |
+| no | 15 |
+
+- **No license file:** `@npmcli/agent` 3.0.0 (ISC), `eastasianwidth` 0.2.0, `err-code` 2.0.3
+  and `imurmurhash` 0.1.4 (MIT), `is-cidr` 5.1.0 (BSD-2-Clause), `@sigstore/verify` 2.0.0
+  inside `sigstore` (Apache-2.0), `spdx-exceptions` 2.5.0 (CC-BY-3.0) and
+  `spdx-license-ids` 3.0.20 (CC0-1.0). The license is that of the field.
+- **No agreement.** The first terms are those of the first match in the license file:
+
+| Package | Field | First terms in the license file | Further terms there |
+|---|---|---|---|
+| `@npmcli/redact` 3.0.0 | ISC | MIT | - |
+| `@pkgjs/parseargs` 0.11.0 | MIT | Apache-2.0 | - |
+| `encoding` 0.1.13 | MIT | MIT-0 | - |
+| `abbrev` 3.0.0, and 2.0.0 inside `nopt` | ISC | "ISC OR MIT" | ISC, MIT |
+| `chownr` 3.0.0 and `yallist` 5.0.0, each inside `cacache` and inside `node-gyp`; `package-json-from-dist` 1.0.1 | BlueOak-1.0.0 | A key of the GPL with the Classpath exception or the CDDL, on lines 2 to 5, score 50 | BlueOak-1.0.0 |
+| `normalize-package-data` 7.0.0, `npm-install-checks` 7.1.1, `npm-user-validate` 3.0.0 | BSD-2-Clause | BSD-3-Clause | BSD-2-Clause |
+| `jsbn` 1.1.0 | MIT | A reference that the tool could not follow | A form of MIT with more words |
+| `qrcode-terminal` 0.12.0 | "Apache 2.0" | Apache-2.0. The library does not read the old form of the name | MIT |
+
+Two packages have license files in inner folders: `@npmcli/fs` (`lib/cp/LICENSE`, MIT) and
+`node-gyp` (`gyp/LICENSE`, BSD-3-Clause, and three files in `gyp/pylib/packaging/`,
+Apache-2.0 and BSD-2-Clause). In `@npmcli/arborist` it is only a program named `license.js`.
+
+### The findings, not read yet
+
+The same filter gives **69 files**. In 52 of them there is a reference that the tool could
+not follow.
+
+**One thing to know first.** When a file says "see the LICENSE file", the tool looks for that
+file and adds its findings to the first one. In 40 files of `node-gyp/gyp` the only findings
+of this kind stand in the file `LICENSE` of npm itself. The first lines of
+`gyp/pylib/gyp/generator/make.py` name a "BSD-style license", and `gyp/LICENSE` is
+BSD-3-Clause by the scan. The other 29 files have a finding in their own text:
+
+| Key | Files | Where |
+|---|---|---|
+| `artistic-2.0` | 2 | `LICENSE` 3 and 32 to 232, `package.json` 260, both of npm |
+| `gpl-2.0`, `classpath-exception-2.0`, `cddl-1.1` | 5 | The license files of `chownr`, `yallist` and `package-json-from-dist`, lines 2 to 5, score 50 |
+| `mit-addition` | 1 | `jsbn/LICENSE` 10 to 34, score 100 |
+| `cc-by-3.0` | 1 | `spdx-exceptions/package.json` 9, score 100 |
+| `apple-runtime-library-exception`, `u-boot-exception-2.0`, `wxwindows-exception-3.1` | 1 | `spdx-exceptions/index.json` 60, 62 and 66, a list of names |
+| `cc-by-sa-4.0` | 1 | `glob/README.md` 866 to 868: "The logo is licensed under a Creative Commons Attribution-ShareAlike 4.0 International License", score 86 |
+| `clear-bsd` | 2 | `sprintf-js/bower.json` 6, "BSD-3-Clause-Clear", score 100; `spdx-correct/index.js` 176 |
+| `gpl-1.0-plus`, `lgpl-2.0-plus`, `lgpl-2.1-plus`, `mpl-1.0`, `wtfpl-2.0`, `other-permissive` | 1 | `spdx-correct/index.js` 31 to 180, a table of names |
+| `gpl-1.0-plus`, a clue | 3 | The help of npm on its settings, the text `gpld` |
+| `gpl-3.0`, `free-unknown`, and in some `json` and `unknown-spdx` | 5 | The help of npm on `package.json`, in five files |
+| `dco-1.1` | 1 | `node-gyp/CONTRIBUTING.md` 10 to 34 |
+| `proprietary-license` | 2 | `lib/commands/view.js` 271 and 281; `validate-npm-package-license/index.js` 21, score 80 |
+| `unknown-license-reference` | 12 | `LICENSE` of npm 7 and 26; five files of help; `jsbn/LICENSE` and `index.js`; `node-gyp/README.md`, `gyp/pyproject.toml` and `lib/Find-VisualStudio.cs`; `normalize-package-data/LICENSE` 2 |
+
+Every match with its file, lines, key, score, the file that its text stands in and the start
+of the text is in `S/lists/npm_findings_for_researcher.tsv`, 224 lines and a heading.
+`implementer` judged none.
+
+In the scan of the packages of the checks the tool did the same in 14 files. There it added
+only findings of MIT, so no finding outside the list came from another file.
+
+### What the `LICENSE` of npm names next to its license
+
+Lines 1 to 26 of `N/LICENSE`, before the text of the Artistic License 2.0:
+
+```text
+The npm application
+Copyright (c) npm, Inc. and Contributors
+Licensed on the terms of The Artistic License 2.0
+
+Node package dependencies of the npm application
+Copyright (c) their respective copyright owners
+Licensed on their respective license terms
+
+The npm public registry at https://registry.npmjs.org
+and the npm website at https://www.npmjs.com
+Operated by npm, Inc.
+Use governed by terms published on https://www.npmjs.com
+
+"Node.js"
+Trademark Joyent, Inc., https://joyent.com
+Neither npm nor npm, Inc. are affiliated with Joyent, Inc.
+
+The Node.js application
+Project of Node Foundation, https://nodejs.org
+
+The npm Logo
+Copyright (c) Mathias Pettersson and Brian Hammond
+
+"Gubblebum Blocky" typeface
+Copyright (c) Tjarda Koster, https://jelloween.deviantart.com
+Used with permission
+```
+
+- The logo has a copyright line and no license. The typeface is "Used with permission". No
+  file of a font is in the folder.
+- The use of the registry is under terms on the web page of npm. They were not read.
+- The search for words of origin was not made for npm.
 
 ## What `researcher` read itself
 
-This read comes next. Nothing is recorded here yet.
+Three reads, all on 2026-12-30. The agent ran on the model `sonnet`, as its definition
+`.claude/agents/researcher.md` names it. It ran and installed nothing. Every web page and
+file below was accessed on 2026-12-30.
+
+The text of the three parts below is that of the agent. "I" and "my" mean `researcher`.
+`implementer` shortened paths, wrote the marks of the agent out in full, and moved its lists
+"For the owner" and "For the list of step 5" into the sections above. The counts are as the
+agent gave them. The four cases are those of "For the owner".
+
+### The first read: the terms of the browser and of `ffmpeg`
+
+How to read its marks: **[file]**: the agent read the file, or the lines that it names, on
+the computer. **[page, via tool]**: the page came through a tool that answers with an
+extract, so the raw page was not seen; words in quotation marks are as the tool gave them.
+**[snippet]**: seen only in a result of a search. **[inference]**: a conclusion of the agent.
+"Date n/s": the page states no date, or the tool gave none.
+
+`implementer` adds: this read says that the versions of the libraries and the options of
+`ffmpeg` 1011 were not found. The program itself holds them: see "`ffmpeg`" above.
+
+#### What the files on the computer say
+
+Folder: `C`
+
+`ABOUT`, whole text **[file]** (vendor claim; copyright year 2026):
+
+```
+Google Chrome
+
+Copyright 2026 Google LLC. All rights reserved.
+
+Chrome is made possible by the Chromium open source project
+(https://www.chromium.org/) and other open source software
+(chrome://credits).
+
+See the Terms of Service at chrome://terms.
+```
+
+- It names the product "Google Chrome". It names no version, and not "Chrome for Testing" or "headless". **[file]**
+- `LICENSE.headless_shell`, lines 1 to 80 **[file]**: it starts with the heading "The Chromium Project", a 2015 copyright of The Chromium Authors and a BSD three-clause text, then other parts with their texts. The first 80 lines hold no sentence that says which files or which binary the license file covers. I did not read the rest (another agent does).
+- The file listing of the folder shows no file with "Widevine" in its name. **[file listing]**
+
+ffmpeg folder `G`: `ffmpeg-mac`, `COPYING.LGPLv2.1`, two marker files. The first 30 lines of the COPYING file are the plain text of the GNU LGPL 2.1; they name no library of this build. **[file]**
+
+#### Where Playwright gets the build
+
+From the installed files (Playwright 1.63) **[file]**:
+- `driver/package/browsers.json`: `chromium-headless-shell`, revision 1243, browser version 153.0.8010.12, title "Chrome Headless Shell". `chromium` has the title "Chrome for Testing". `ffmpeg` has revision 1011.
+- `driver/package/lib/coreBundle.js`, lines 32652 to 32661 and 32937: the path is `builds/cft/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip`, from the one mirror `https://cdn.playwright.dev`.
+- Linux x64 and arm64 use `cftUrl` too (lines 32911 to 32921; the arm64 names are `linux-arm64/...`).
+- ffmpeg path: `builds/ffmpeg/%s/ffmpeg-mac-arm64.zip` (line 33042).
+
+Same in the source at tag v1.63.0: [registry/index.ts](https://raw.githubusercontent.com/microsoft/playwright/v1.63.0/packages/playwright-core/src/server/registry/index.ts) **[page, via tool]**, date of the tag n/s.
+
+What the vendor says: since 1.57 "Playwright now runs on Chrome for Testing builds rather than Chromium" ([release notes](https://playwright.dev/docs/release-notes#version-157), date n/s, **[page, via tool]**, first 100,000 characters only). The same notes say Arm64 Linux still used Chromium in 1.57; the 1.63 files above use the Google path for arm64.
+
+The [docs on browsers](https://playwright.dev/docs/browsers) say the default download is from "Microsoft's CDN" (date n/s, **[page, via tool]**).
+
+**[inference]** The build is Google's "Chrome for Testing" `chrome-headless-shell`, served from a Microsoft address; it is not a Microsoft build of Chromium. Grounds: the path `builds/cft/<version>/<Google's archive name>`, the release notes, and Google's `ABOUT` file. Not shown: that the archive on Microsoft's server is byte for byte Google's.
+
+#### The terms of Google
+
+##### `chrome://terms`: the Chrome terms
+
+[Chrome/ChromeOS/GooglebookOS Additional Terms of Service](https://www.google.com/chrome/terms/), "Last modified: 30 September, 2025". **[page, via tool]**, vendor's legal text.
+
+- Scope: they "apply to the executable code version of Chrome and ChromeOS."
+- "By using Chrome or ChromeOS, you agree to the Google Terms of Service" (the tool cut the sentence there).
+- The tool found no "Testing" and no "headless" on the page. So the terms do not cover Chrome for Testing or `chrome-headless-shell` by name.
+- They say most source code is free under open-source licenses listed at `chrome://credits`.
+- AVC note, under a heading "AVC", as the tool returned it: "licensed under the AVC patent portfolio license for the personal use of a consumer or other uses in which it does not receive remuneration" (to encode, and to decode certain video). "No license is granted or shall be implied for any other use." (Capitals on the page.)
+- The words "non-commercial" and "H.264" do not appear. So the earlier wording "personal and non-commercial" is not the page's wording; it says personal use of a consumer, or uses without remuneration.
+- I did not read the text that `chrome://terms` shows inside this build, or check that the build serves that address. The web page may differ from the text in a binary. Unverified.
+
+##### The Google Terms of Service, which the Chrome terms bring in
+
+[policies.google.com/terms](https://policies.google.com/terms), effective July 30, 2026. **[page, via tool]**, vendor's legal text.
+
+- On software given as part of the services: "We give you permission to use that software as part of the services." The tool summarised: worldwide, non-exclusive, free of fees, not transferable.
+- "You may not copy, modify, distribute, sell, or lease any part of our services or software." Reverse engineering is also limited.
+- Open source: the tool summarised that open-source license terms can override parts of these terms.
+- Tool summary: for use for an organization, an authorized representative must agree; users under the age for an own Google Account need a parent's permission; business users indemnify Google in some cases.
+
+**[inference]** These are terms of a company, and they are not a free or open-source license. Whether they bind a user of `chrome-headless-shell` is not settled by any Google text I found. The only link is the `ABOUT` file in the folder.
+
+##### What Google says about Chrome for Testing
+
+- [Announcement blog](https://developer.chrome.com/blog/chrome-for-testing) (date not returned by the tool), **[page, via tool]**: made "purely for browser automation and testing purposes"; "It should only be used to consume trustworthy content." The tool found no license or terms in it. Whether the first sentence limits use in law is not said.
+- [Repository](https://github.com/GoogleChromeLabs/chrome-for-testing) and its [README](https://raw.githubusercontent.com/GoogleChromeLabs/chrome-for-testing/main/README.md): label Apache-2.0; no terms for the binaries, nothing on who may use them. Date n/s. **[page, via tool]**
+- [Download page](https://googlechromelabs.github.io/chrome-for-testing/): no license or terms text. Date n/s. **[page, via tool]**
+
+##### Public questions
+
+- [chromium-discuss thread](https://groups.google.com/a/chromium.org/g/chromium-discuss/c/KKJLGEzeeWU), 2025-11-04: one message, **no reply** on 2026-12-30. It asks whether the binaries are under the same license as Chromium. **[page, via tool]**, one person's question.
+- [cutweave issue 389](https://github.com/cutweave/cutweave/issues/389), opened 2026-12-01, open, no replies: "The source is BSD-3-Clause, but the binary's `ABOUT` file points to Google's Terms of Service." **[page, via tool]**, one project's open question.
+- A search for an issue of Playwright on these terms found none **[snippet]**. I could not search GitHub's issue tracker itself.
+- I found no issue of the Chrome for Testing repository on the terms (searched by web search only).
+
+##### How one packager read it (criticism and a contrary reading)
+
+All **[page, via tool]**; one project's reading of files, not legal authority. Project `gominimal/pkgs`:
+- [Issue 684](https://github.com/gominimal/pkgs/issues/684) (2026-09-09, closed 2026-11-05): treats the full `chrome` bundle as under Chrome terms that do not permit redistribution; treats the `chrome-headless-shell` zip as BSD-3-Clause, with no Widevine files.
+- [PR 718](https://github.com/gominimal/pkgs/pull/718) (2026-09-18, merged): the same for version 153.0.8010.52. It reports no Widevine wording in the license file. The tool found no mention of `ABOUT` there.
+- [PR 928](https://github.com/gominimal/pkgs/pull/928) (closed 2026-10-20): the full `chrome` bundle's `ABOUT` points to `chrome://terms`; the author judged the bundle non-redistributable. A reviewer noted that it holds patent-licensed H.264 and AAC decoders.
+
+Note **[inference]**: the headless shell copy here also has an `ABOUT` that names Google Chrome and points to `chrome://terms`. PR 718 does not discuss it.
+
+##### Video codecs in this build
+
+- At tag 153.0.8010.12, [chrome_for_testing/args.gni](https://chromium.googlesource.com/chromium/src/+/refs/tags/153.0.8010.12/chrome/browser/chrome_for_testing/args.gni) sets `proprietary_codecs = true` and `ffmpeg_branding = "Chrome"`; [features.gni](https://chromium.googlesource.com/chromium/src/+/refs/tags/153.0.8010.12/build/config/features.gni) turns the codecs on for Chrome for Testing builds. **[page, via tool]**, source code.
+- [headless/BUILD.gn](https://chromium.googlesource.com/chromium/src/+/refs/tags/153.0.8010.12/headless/BUILD.gn), same tag: the file `LICENSE.headless_shell` is made only `if (proprietary_codecs)`. **[page, via tool]**; the tool gave an extract, not the block.
+- **[inference]** Since this folder holds that file, the headless shell was probably built with the proprietary-codec setting on. I did not see the build arguments of the headless shell, and read no compiled file.
+- Against: [an issue of OpenChatCut](https://github.com/0xsline/OpenChatCut/issues/162) (2026-09-22, Windows) says its bundled headless shell cannot decode H.264 or AAC; a later comment says it advertises H.264 and fails to decode. One person's experience. So whether this binary holds a working AVC decoder is **unverified**.
+- [Chromium's audio/video page](https://www.chromium.org/audio-video/) lists H.264 under codecs "Limited to Google Chrome" (date n/s, **[page, via tool]**).
+- Whether the AVC note holds for this build: no source says so or says not.
+
+#### The ffmpeg
+
+- [Playwright's `browser_patches` on main](https://github.com/microsoft/playwright/tree/main/browser_patches) lists firefox, webkit, winldd; no ffmpeg folder (date n/s; the tool warned the list may be incomplete).
+- [Commit history of that folder](https://github.com/microsoft/playwright/commits/main/browser_patches/ffmpeg): last commit 2022-08-25, "devops: move to a new infra (#16845)". **[page, via tool]**
+- [PR 43021](https://github.com/microsoft/playwright/pull/43021) (merged 2026-10-01) links the newer ffmpeg build to `microsoft/playwright-browsers#2558`. [That repository](https://github.com/microsoft/playwright-browsers) gave HTTP 404. **[page, via tool]**
+- **[inference]** The build files moved to a repository that is not public. So the build files of revision 1011 were **not read**.
+
+Last public build files found, tag v1.25.0 (year 2022; **older than revision 1011**), [CONFIG.sh](https://raw.githubusercontent.com/microsoft/playwright/v1.25.0/browser_patches/ffmpeg/CONFIG.sh), [build.sh](https://raw.githubusercontent.com/microsoft/playwright/v1.25.0/browser_patches/ffmpeg/build.sh), [build-mac.sh](https://raw.githubusercontent.com/microsoft/playwright/v1.25.0/browser_patches/ffmpeg/build-mac.sh), all **[page, via tool]**:
+- ffmpeg n4.3.1, libvpx v1.9.0, zlib v1.2.11, linked statically.
+- `--disable-autodetect --disable-everything`, then a short list (mjpeg, VP8, png, webm, matroska). No `--enable-gpl` and no `--enable-nonfree` in the config. No H.264.
+- `build.sh` puts `COPYING.LGPLv2.1` into the zip.
+- Sources are fetched from github.com/madler/zlib, chromium.googlesource.com/webm/libvpx and git.ffmpeg.org. Playwright's scripts themselves are Apache-2.0.
+- **[inference]** By those files the build was LGPL 2.1 or later. For 1011 this rests on the COPYING file in the folder.
+
+Source offer: I found **no** source archive and no written offer for revision 1011, in the folder (file names only) or on the pages above. The general [FFmpeg legal page](https://www.ffmpeg.org/legal.html) asks distributors to provide matching source **[snippet]**.
+
+The exact version string can be read by running the binary ([an old copy of Playwright's README](https://cdn.jsdelivr.net/npm/playwright-fasttrack@1.8.0-next/third_party/ffmpeg/README.md), third-party mirror, **[page, via tool]**). I ran nothing.
+
+#### What Playwright says
+
+- `driver/package/LICENSE` starts as Apache License 2.0; `NOTICE` names Microsoft and code from Puppeteer. Neither names a browser or ffmpeg. **[file]**
+- `ThirdPartyNotices.txt`: the earlier read says it covers npm code and names no browser and no ffmpeg ([page](https://github.com/microsoft/playwright/blob/main/packages/playwright-core/ThirdPartyNotices.txt) not re-read today). My own search tool returns nothing in that ignored folder for some files, so I did not confirm it.
+- [Docs on browsers](https://playwright.dev/docs/browsers): no license or terms section. They say Chromium does not have all codecs of Google Chrome, tied to licensing. Date n/s. **[page, via tool]**
+- I found no statement of Playwright on the terms of the downloaded browsers or ffmpeg.
+
+#### Linux
+
+- No source says that the terms differ between systems. The Chrome terms speak of the executable version of Chrome and ChromeOS, with no per-system part in the extract. **[page, via tool]**
+- The download code treats Linux the same way (`cftUrl`). **[file]**
+- Whether the Linux zip holds the same `ABOUT` and `LICENSE.headless_shell`: a packager reports the license file in both CfT zips it checked at 153.0.8010.52 ([PR 718](https://github.com/gominimal/pkgs/pull/718)); `ABOUT` not mentioned. Not checked by me.
+- The test on the pull requests downloads its own copy on the runner. **[inference]**
+
+#### Not found or not verified
+
+- Any Google statement that says which terms hold for Chrome for Testing binaries.
+- The raw text of any web page; all came through a summarising tool. Key legal quotes should be read in a browser before a decision rests on their exact words.
+- The text of `chrome://terms` inside this build, and whether the build serves it or `chrome://credits`.
+- Whether this binary decodes H.264; the build arguments of the headless shell.
+- Publication dates of the Google blog, the repository pages and the Playwright docs.
+- Playwright's current ffmpeg build files (`microsoft/playwright-browsers`: 404; `browser_patches/ffmpeg` at v1.50.0, v1.57.0, `release-1.63`: 404).
+- Library versions and options of ffmpeg revision 1011; a source offer for it.
+- Issues of Playwright or of Chrome for Testing on the terms (web search only).
+- Whether Microsoft has its own permission from Google to serve these builds. No source read says anything.
+- The rest of `LICENSE.headless_shell` and `COPYING.LGPLv2.1`; no compiled file was read.
+
+### The second read: the findings, and the license file of the browser
+
+Paths of packages start at `frontend/node_modules/`. "No rating found" is a mark of the
+agent: the words grant use, copies, change and distribution, and it found no rating for this
+text at the Open Source Initiative, the Free Software Foundation or the Blue Oak Council. Web
+pages came through a tool that returns an extract, so none was read in full. In the columns
+for a line, "tool" gives the line that ScanCode Toolkit named, where it counts in another way.
+
+#### The 33 files of `findings_outside.json`
+
+| # | File | Lines | Key | What the text is | Result | Case |
+|---|---|---|---|---|---|---|
+| 1 | `@eslint-community/eslint-utils/index.js` | 1806 | unknown ref | "@author Toru Nagashima ... See LICENSE file in root directory for full license." The package `LICENSE` is MIT | a reference, MIT | 1 |
+| 2 | `.../eslint-utils/index.mjs` | 1802 | unknown ref | Same comment | a reference, MIT | 1 |
+| 3 | `.../eslint-utils/index.js.map` | 1 (tool: 1803) | unknown ref | Same comment inside the source map | a reference, MIT | 1 |
+| 4 | `.../eslint-utils/index.mjs.map` | 1 | unknown ref | Same | a reference, MIT | 1 |
+| 5 | `.../eslint-utils/node_modules/eslint-visitor-keys/dist/eslint-visitor-keys.cjs` | 321 | unknown ref | Same comment. `LICENSE` of this inner package is Apache-2.0 | a reference, Apache-2.0 | 1 |
+| 6 | `.../eslint-visitor-keys/lib/index.js` (inner) | 3 | unknown ref | Same | a reference, Apache-2.0 | 1 |
+| 7 | `eslint-visitor-keys/dist/eslint-visitor-keys.cjs` | 122 | unknown ref | Same comment. `LICENSE` is Apache-2.0 | a reference, Apache-2.0 | 1 |
+| 8 | `eslint-visitor-keys/lib/index.js` | 3 | unknown ref | Same | a reference, Apache-2.0 | 1 |
+| 9 | `@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node` | tool: 20106 | gpl-1.0-plus, clue | Compiled file. The match is the bytes `0.gpl` between bytes that are not text (seen with a search that printed only the surroundings; the file was not read) | false alarm | - |
+| 10 | `@testing-library/dom/dist/@testing-library/dom.umd.js` | 11966-11969 | wtfpl-2.0 | "Copyright (c) 2013 Pieroxy", "under the terms of the WTFPL, Version 2": copy of `lz-string`, version 1.4.5 by its comment | real: WTFPL | 2 (note A) |
+| 11 | `.../dom.umd.js.map` | 1 (tool: 12646) | wtfpl-2.0 | Same notice in the source map | real, same | 2 |
+| 12 | `.../dom.umd.min.js.map` | 1 (tool: 12434) | wtfpl-2.0 | Same. A search of `dom.umd.min.js` for `WTFPL` and `lz-string` gave no hit | real, same | 2 |
+| 13 | `lz-string/libs/base64-string.js` | 1-4 | wtfpl-2.0 | Pieroxy, WTFPL 2, "For more information see LICENSE.txt". There is no `LICENSE.txt`; `LICENSE` is MIT and `package.json` says MIT | real: WTFPL in the file's own notice | 2 (note A) |
+| 14 | `lz-string/libs/lz-string.js` | 1-4 | wtfpl-2.0 | Same notice | real | 2 (note A) |
+| 15 | `lz-string/reference/lz-string-1.0.2.js` | 1-4 | wtfpl-2.0 | Same notice, version 1.0.2-rc1 | real | 2 (note A) |
+| 16 | `uri-js/LICENSE` | 3-11 | bsd-2-clause-views | "Copyright 2011 Gary Court": two BSD conditions, warranty text, closing sentence on "views and conclusions" | real: BSD-2-Clause-Views | see "The seven packages with a doubt" |
+| 17 | `uri-js/dist/es5/uri.all.js` | 1; 715-741 | same | Banner "URI.js v4.4.1 ... License: http://github.com/garycourt/uri-js", then the same text | real, same | as 16 |
+| 18 | `uri-js/dist/es5/uri.all.js.map` | 1 (tool: 442-464) | same | Same text in the source map | real, same | as 16 |
+| 19 | `uri-js/dist/es5/uri.all.min.js` | 1 | same | Only the banner with the link; the tool takes the link for this license | a reference, to the package `LICENSE` | as 16 |
+| 20 | `uri-js/dist/es5/uri.all.min.js.map` | 1 (tool: 581-603) | same | Full text in the source map | real, same | as 16 |
+| 21 | `uri-js/dist/esnext/uri.js` | 8-34 | same | Full text as a comment | real, same | as 16 |
+| 22 | `ajv/dist/ajv.bundle.js` | 5248; 5962-5988 | same | Copy of `uri-js` 4.4.1 inside the bundle of `ajv`: banner and full text | real: `uri-js` copy | as 16 |
+| 23 | `deep-is/README.markdown` | 70 | unknown ref | "Released under the MIT license, see LICENSE for details." `LICENSE` is MIT text | a reference, MIT | 1 |
+| 24 | `fsevents/README.md` | 87 | unknown ref | "The MIT License ... see LICENSE file." `LICENSE` is MIT | a reference, MIT | 1 |
+| 25 | `which/CHANGELOG.md` | 137 | unknown ref, clue | Changelog line "* isc license" | false alarm | 1 |
+| 26 | `jsdom/LICENSE.txt` | 59-95; 108; 117-140 | w3c-software-2023, unknown ref, unicode-v3 | Lines 48-95: W3C Software and Document License (2023) for material from CSS Color Module Level 4 in `lib/jsdom/living/css/utils/color-spaces.js`. Lines 99-140: Unicode License V3 for bidirectional character data of Unicode 17.0.0. Line 108 is that text's title "COPYRIGHT AND PERMISSION NOTICE" | real: two parts; line 108 is a false alarm | W3C 2023: no rating found. Unicode-3.0: 1 (list, part inside a package) |
+| 27 | `typescript/ThirdPartyNoticeText.txt` | 3; 10; 23-79; 85-99; 118-165; 172-189 | unknown ref, unicode, w3c, w3c-community-final-spec, khronos | See "The notices of `typescript` 6.0.3" | real: several parts; line 10 refers to an agreement that is not in the file | see "The notices of `typescript` 6.0.3" |
+| 28 | `flatted/README.md` | 3 | artistic-2.0 | Badge "License: ISC" linking to opensource.org/licenses/ISC. No word "Artistic" | false alarm | 1 |
+| 29 | `electron-to-chromium/package.json` | 14-15 | json | List `files`: "full-chromium-versions.json", "LICENSE". Field `license`: ISC | false alarm | 1 |
+| 30 | `hashery/README.md` | 832 | public-domain, clue | A sales point about the hash method FNV1: "**Public Domain** - No licensing restrictions" | false alarm (inference: it speaks of the method, and names no part with terms) | 1 |
+| 31 | `json-stable-stringify-without-jsonify/package.json` | 4 | public-domain, clue | Description "with no public domain dependencies". Field: MIT | false alarm | 1 |
+| 32 | `property-information/readme.md` | 1006-1011 | cc-by-3.0 | "[MIT] (c) Titus Wormer. Derivative work based on React, licensed under MIT (c) Facebook". No Creative Commons text. Score 12.9 | false alarm | 1 |
+| 33 | `tough-cookie/dist/index.cjs.map` | 1 | uoi-ncsa, pi-lab-1.0 | One-line source map. Its copyright lines are of Phil Booth (MIT, "Extracted from check-types.js") and Salesforce.com (BSD, 3 conditions). Search for "Illinois", "NCSA", "Pi-Lab", "Laboratory", "SPDX": no hit | false alarm (inference: the tool matched pieces of the MIT and BSD texts) | 1 |
+
+Counts (33): **false alarm 8** (9, 25, 28-33). **Reference resolved to a license of the list 10** (1-8, 23, 24). **Real part, or reference to a real part under other terms, 15** (10-18, 19-22, 26, 27).
+
+**Note A, WTFPL.** `lz-string/LICENSE` and `package.json` say MIT; the three source files (and the copy in `@testing-library/dom`) say WTFPL 2. The files do not say which holds. WTFPL itself: FSF calls it free ([FSF list](https://www.gnu.org/licenses/license-list.en.html)); Blue Oak rates it "Lead" ([list](https://blueoakcouncil.org/list)).
+
+#### The notices of `typescript` 6.0.3
+
+Read whole (193 lines). Package field and `LICENSE.txt`: Apache-2.0 (a search of `LICENSE.txt` for "Third Party" and "EULA" gave nothing).
+
+**What it says about which terms hold:**
+- Line 3 (head of the file): third-party material is below; "the license under which Microsoft received such third party material" is set out; "Microsoft reserves all other rights not expressly granted".
+- Line 10, inside the section headed "DefinitelyTyped": the original notices are "provided for informational purposes only. Microsoft, not the third party, licenses the Third Party Code to you under the terms set forth in the EULA for the Microsoft Product."
+- Line 12: "This project is licensed under the MIT license ... Provided for Informational Purposes Only", then the MIT text.
+- For whom: "to you". The file does not define "you", "EULA" or "Microsoft Product", and the package holds no EULA (search of `*.md`, `*.txt`, `*.json` of the package: the word is only in this file).
+- Whether line 10 covers only DefinitelyTyped or all sections after it is **not clear**. It stands inside the first section, and it calls "Third Party Code" the "projects listed below" (inference: it can be read either way).
+- Upstream: [microsoft/TypeScript issue #65096](https://github.com/microsoft/TypeScript/issues/65096), opened 2026-11-02, asks exactly this. A maintainer wrote that he had no authoritative answer and offered to forward it to Legal; a bot closed it on 2026-11-05 for inactivity. No answer seen. The same sentence stands in [NOTICE.txt on main](https://raw.githubusercontent.com/microsoft/TypeScript/main/NOTICE.txt).
+
+| Part named | Lines | Terms in the file | Case |
+|---|---|---|---|
+| DefinitelyTyped | 9-19 | MIT; plus line 10 (Microsoft EULA) | 1 for MIT; **3** for line 10 |
+| Unicode data files and software (c) 1991-2017 | 22-79 | Unicode's older license for data files and software | 1 (inference: it is Unicode-DFS-2016, which the list has for a part inside a package) |
+| DOM (W3C) | 85-99 | W3C Software and Document License, the 2015 form (OSI approves W3C-20150513, [OSI](https://opensource.org/licenses)) | 2 |
+| DOM (WHATWG, 2018) | 103-109 | CC BY 4.0, full text | 1 |
+| Web Background Synchronization Specification | 115-165 | "W3C Community Final Specification Agreement": copyright grant with attribution, and patent commitments for implementations of the specification | **3** (an agreement; no rating found; ScanCode's page calls it "Permissive" but says nothing on open source, [page](https://scancode-licensedb.aboutcode.org/w3c-community-final-spec.html)) |
+| WebGL, (c) 2018 Khronos | 169-189 | The words of MIT with "Materials" for "Software" | no rating found ([ScanCode page](https://scancode-licensedb.aboutcode.org/khronos.html)) |
+
+#### The seven packages with a doubt
+
+**`uri-js` 4.4.1** (and its copy in `ajv`): BSD-2-Clause-Views. Blue Oak rates it "Silver" ([list](https://blueoakcouncil.org/list)); [SPDX](https://spdx.org/licenses/) marks neither FSF nor OSI. So it is a rated free license. Whether "BSD" without a number in `AGENTS.md` takes in this third form is not said in the file: I record **case 2**, or 1 if "BSD" takes it in.
+
+| Package (no license file) | `package.json` | Readme | Source files | Does that license ask that its text goes with copies? | Case |
+|---|---|---|---|---|---|
+| `@humanfs/types` 0.15.0 | Apache-2.0 | "Apache 2.0", no text | none found | Yes: "a copy of this License" ([4(a)](https://www.apache.org/licenses/LICENSE-2.0)) | 1 |
+| `@rolldown/binding-darwin-arm64` 1.2.19 | MIT | says nothing on terms | only a compiled file, not read | Yes: the notice "shall be included in all copies" ([MIT](https://spdx.org/licenses/MIT.html)) | 1 |
+| `esrecurse` 4.3.0 | BSD-2-Clause | **full text** | **full text** at the head of `esrecurse.js` | Yes, conditions 1 and 2 ([BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)) | 1 |
+| `imurmurhash` 0.1.4 | MIT | **full text** | names authors, no terms (first 30 lines) | Yes | 1 |
+| `natural-compare` 1.4.0 | MIT | names MIT, with a link | "@license MIT License" | Yes | 1 |
+| `saxes` 6.0.0 | ISC | no license sentence; says it is "a fork of sax 1.2.4" | no license sentence found in `saxes.js` | Yes: notices "appear in all copies" ([ISC](https://spdx.org/licenses/ISC.html)) | 1 |
+
+For `saxes`, the notices of `sax` 1.2.4 were not checked.
+
+#### The 38 parts of the browser with terms outside the list
+
+Source: the pieces `part_NNN` of `LICENSE.headless_shell` of `chrome-headless-shell` revision 1243.
+
+| Piece | Part | Terms in plain words | Case |
+|---|---|---|---|
+| 001 | 2-dim General Purpose FFT (Ooura) | "You may use, copy, modify this code for any purpose and without fee. You may distribute this ORIGINAL package." No word on giving on a changed copy | **4** |
+| 008 | Alliance for Open Media Video Codec | BSD 2 conditions, plus "Alliance for Open Media Patent License 1.0": royalty-free patent grant only for encoders and decoders; the licensee must make own necessary patents available, must pass the license on; ends if the licensee sues | **3** (a patent license of an alliance) |
+| 016 | Blackmagic DeckLink SDK - Mac | Boost Software License 1.0 form | 2 |
+| 056 | dragonbox | Apache-2.0 with LLVM exception, and Boost 1.0 | 2 (Boost) |
+| 065 | ffmpeg | LGPL 2.1 or later (full text); some files MIT/X11/BSD, ISC, IJG (credit the IJG with executables). GPL parts "None ... are used by default". Names non-free options (`--enable-nonfree`); whether this build used any option is not said here | 2 |
+| 066 | fft (Mark Olesen) | Use, copy, change, distribute "for any purpose without fee", keep the notice. An explaining line adds "provided you don't try to sell it as your own" | no rating found |
+| 074 | FreeType | FreeType Project License (2006-01-27): free for any purpose, credit required | 2 (FSF free; Blue Oak Bronze) |
+| 077 | General Purpose FFT (Ooura) | "use, copy, modify and distribute this code for any purpose (include commercial use) and without fee" | no rating found |
+| 080 | harfbuzz | "Old MIT". Says parts under other licenses are in files named COPYING in subdirectories; **those are not in the license file** | 2 (OSI: MIT-Modern-Variant per SPDX); the other parts: tell |
+| 086 | iamf_tools | BSD 3 conditions with "NO EXPRESS OR IMPLIED LICENSES TO ... PATENT RIGHTS" (Clear BSD), plus AOM Patent License 1.0 as above; one web demo file Apache-2.0 | **3** (patent license) |
+| 087 | icu | Unicode-3.0; ICU License; BSD 3 for word lists (Google, libtabe, Lao, Burmese, double-conversion); NAIST terms for IPADIC with ICOT terms (distribution must not "contravene any of the laws" of the countries concerned); public domain time zone data; MIT; MIT-old form of M.I.T.; GPL with Autoconf exception for build files "only for ICU4C". A line "Copyright 1996 Chih-Hao Tsai" has no terms of its own | 2 (NAIST-2003 is Blue Oak Lead) |
+| 100 | A-law and u-law (G.711), SpanDSP | Author "place[s] this code in the public domain" | 2 |
+| 109 | jpeg-encoder | MIT or Apache-2.0, and IJG for two files; the text says the crate ships no IJG file and Chromium added one | 2 |
+| 111, 112 | jsoncpp (two) | Public domain or MIT, user's choice | 1 |
+| 122 | libjpeg-turbo | IJG (acknowledgment required), BSD 3, zlib | 2 |
+| 123 | libm | MIT "as a whole"; portions from musl and others "licensed under extremely permissive terms" | 1 |
+| 125 | libusbx | LGPL 2.1 (full text) | 2 |
+| 126 | libutf | MIT, and an older Unicode license with a clause to mark changed data | 2 (inference: Unicode-DFS-2015 form, Blue Oak Bronze) |
+| 127 | libvpx | BSD 3, plus Google "Additional IP Rights Grant (Patents)": royalty-free, ends if the licensee sues over these implementations | **3** (a patent grant of a company) |
+| 129 | libxslt | MIT form with a no-advertising sentence (X11 form) | 2 |
+| 140 | llvm-libc | Apache-2.0 with LLVM exception; legacy LLVM license (University of Illinois/NCSA) and MIT | 2 (NCSA) |
+| 162 | opus | BSD 3 form, then "Opus is subject to the royalty-free patent licenses" at three IETF pages (see "Web checks on ratings and patent pages"). The patent terms are **not in the file**, and they cover only implementations that follow the Opus specification | **3** |
+| 164 | Paul Hsieh's SuperFastHash | "OLD BSD", 3 conditions | 1 |
+| 165 | Perfetto | Apache-2.0, BSD 3, BSD 2; one file with the SQLite blessing ("disclaims copyright") | 2 (blessing: Blue Oak Lead) |
+| 166 | PFFFT | FFTPACK license of UCAR, 2004: a BSD-like form, redistribution in source and binary with or without change | no rating found (SPDX calls it NCL; no flag seen) |
+| 172 | Protocol Buffers | BSD 3, plus a sentence that generated code belongs to the owner of the input | 1 |
+| 204 | SMHasher | MurmurHash files public domain; the rest MIT | 2 (public domain) |
+| 205 | Snappy | BSD 3; test data: one picture CC BY 3.0 (allows commercial use and changes, [deed](https://creativecommons.org/licenses/by/3.0/)), MIT, CC BY, public domain | 2 |
+| 209 | SPIRV-Headers | Khronos form of MIT with "Materials"; jsoncpp as above; CC BY 4.0 for documents | no rating found (Khronos form) |
+| 211 | spl sqrt floor | Public domain, by a quoted e-mail of the author | 2 |
+| 212 | sqlite | "The author disclaims copyright", blessing | 2 (`AGENTS.md` names SQLite for Python's module only) |
+| 238 | ITU G.722 codec | S. Underwood puts "my own contributions" in the public domain. "Based in part on" a codec "Copyright (c) CMU 1993", **with no terms for that part** | **4** |
+| 247 | unicode-ident | Apache-2.0 and Unicode-3.0 | 1 (part inside a package) |
+| 253 | V8 fork of fdlibm | Sun: "freely granted, provided that this notice is preserved" | 2 (Blue Oak Bronze) |
+| 260 | WebKit | "doesn't distribute an explicit license"; terms vary by file: BSD 2 or 3 conditions; full texts of LGPL 2 and 2.1. The `pi-lab` and `proprietary-license` keys stand on BSD-form text: a false alarm | 2 |
+| 261 | WebM container parser and writer | BSD 3 plus the Google patent grant | **3** |
+| 262 | WebP | BSD 3 plus the Google patent grant | **3** |
+
+**Counts (38):** case 1: **6** (111, 112, 123, 164, 172, 247). Case 2: **24**, of them 4 with no rating found (066, 077, 166, 209). Case 3: **6** (008, 086, 127, 162, 261, 262). Case 4: **2** (001, 238).
+
+The case 3 of the patent parts is my reading of "an agreement of a company or person". In each, the copyright license itself is BSD (in the list); the patent text **adds** rights and has conditions.
+
+**`intl-messageformat`** (piece 105, not among the 38): BSD 3 of Oath Inc. The line the tool could not follow is "See below for terms", and the terms are below. A false alarm; case 1.
+
+**Unicode-3.0, three of the 25 read** (piece 088 `icu_calendar`, piece 244 `tinystr`, piece 279 `zoneinfo64`): each is "UNICODE LICENSE V3" with "SPDX-License-Identifier: Unicode-3.0". Each adds that portions "may have been adapted from ICU4C and/or ICU4J", with the IBM copyright line and no further text. The other 22 were not read.
+
+#### What the license file of the browser does not cover
+
+| File | What is known | What is not known |
+|---|---|---|
+| `ABOUT` | "Google Chrome", "Copyright 2026 Google LLC. All rights reserved.", names "Terms of Service at chrome://terms" | The terms (see the first read) |
+| `resources/accessibility/.../content.js`, `gdocs_script.js` | "The Chromium Authors", "BSD-style license that can be found in the LICENSE file" | No file of that name in the folder. Inference: the first part of `LICENSE.headless_shell` |
+| `reading_mode_gdocs_helper_manifest.json` | A manifest of an extension, version 153.0.8010.12; holds a "key" string; **no terms** | Its terms |
+| `PrivacySandboxAttestationsPreloaded/manifest.json` | Name, version 2025.7.18.0; **no terms** | Terms of it and of the `.dat` file next to it |
+| `vk_swiftshader_icd.json` | Points to the SwiftShader library; no terms | Inference: the part SwiftShader |
+| `v8_context_snapshot.arm64.bin`, three `.pak` files, the attestations `.dat` | Not text; not read | What they hold and their terms. No part is named "V8" (only "V8 fork of fdlibm") |
+| Font "SpiderSymbol" (SIL OFL link) and color profile (public domain) in the main program | From the note of the tool work only. I could not check them: compiled file. My search of `LICENSE.headless_shell` for "SpiderSymbol" and "Graeme" gave no hit | Who else notices them; the OFL asks that "each copy contains the above copyright notice and this license" (condition 2, [OFL-1.1](https://spdx.org/licenses/OFL-1.1.html)), which may be metadata inside the font (not checked) |
+
+OFL-1.1: OSI approved and FSF free ([SPDX](https://spdx.org/licenses/)); case 2. The color profile: public domain statement; case 2.
+
+#### `ffmpeg` of the copy for macOS
+
+The folder holds `ffmpeg-mac`, `COPYING.LGPLv2.1` and two empty marker files. A search of `COPYING.LGPLv2.1` for "ffmpeg", "libvpx", "zlib" gave no hit: it names none of them. What the program says of itself (LGPL 2.1 or later for seven libraries; holds `libvpx` 1.14.1 and `zlib` 1.3.1) is from the note; I did not read the program.
+
+| Work | License at its source | Does it ask that the text goes with a compiled copy? |
+|---|---|---|
+| `libvpx` 1.14.1 | BSD 3 conditions ([LICENSE at v1.14.1](https://raw.githubusercontent.com/webmproject/libvpx/v1.14.1/LICENSE)), plus Google's patent grant in a separate file ([PATENTS](https://raw.githubusercontent.com/webmproject/libvpx/v1.14.1/PATENTS)) | **Yes**: binary redistributions "must reproduce the above copyright notice, this list of conditions" in documentation or other materials |
+| `zlib` 1.3.1 | zlib License ([LICENSE at v1.3.1](https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE)) | **No** clause for compiled copies: the notice "may not be removed or altered from any source distribution"; acknowledgment "is not required" |
+
+The folder has no text for either. Both licenses are in the list of `AGENTS.md`. The browser's license file holds texts for both, in another folder.
+
+#### Web checks on ratings and patent pages
+
+- [W3C Software and Document License 2023](https://www.w3.org/copyright/software-license-2023/), in effect since 2023-01-01. No rating found: not on the Blue Oak list; `spdx.org/licenses/W3C-20230101.html` gave 404; the OSI page extract lists only the 2015 form; the FSF extract names a "W3C Software Notice and License" without a year. So no rating found (unverified whether a rating covers 2023).
+- [FSF list](https://www.gnu.org/licenses/license-list.en.html): FreeType, IJG, Boost, X11, Clear BSD, LGPL 2.1, NCSA, WTFPL, SIL OFL free.
+- [Blue Oak list](https://blueoakcouncil.org/list) (version 16 by the page): WTFPL Lead, BSD-2-Clause-Views Silver, blessing Lead, NAIST-2003 Lead, SunPro Bronze, FTL Bronze, IJG Lead, X11 Bronze, Unicode-DFS-2015 and 2016 Bronze.
+- [dtoa](https://spdx.org/licenses/dtoa.html) and [NCL](https://spdx.org/licenses/NCL.html): the pages showed no readable rating flag (unverified).
+- Ooura: a web search says a later, wider wording of Ooura's license exists and that Debian treats it as free; I saw only the search result, not the Debian file ([Debian copyright file](http://metadata.ftp-master.debian.org/changelogs/main/t/tensorflow/tensorflow_2.14.1+dfsg-1_copyright), [repository](https://github.com/sinshu/ooura-fft)). **Snippet only; unverified.** It does not change what piece 001 says.
+- Opus patent disclosures (claims of the companies; drafts or terms of that time, not checked for later versions):
+  - [Xiph.Org, IPR 1524](https://datatracker.ietf.org/ipr/1524/), 2011-03-27: royalty-free; for implementations that follow the specification; ends on a patent suit.
+  - [Microsoft, IPR 1914](https://datatracker.ietf.org/ipr/1914/), 2012-11-08: royalty-free for decoder and reference code claims; conditions; ends on a suit or if the licensee seeks royalties.
+  - [Broadcom, IPR 1526](https://datatracker.ietf.org/ipr/1526/), 2011-03-29: royalty-free only for products that fully comply with the standard; ends on a suit.
+
+#### What was read, and what was not
+
+**Read:** the note of the tool work (whole); both brief files; `findings_outside.json` (whole). Each of the 33 places at its lines (the compiled file and the long one-line maps by searches that print the surroundings). `ThirdPartyNoticeText.txt` and `jsdom/LICENSE.txt` whole. The license files, readmes and `package.json` named in the tables. Of the pieces of the browser: whole or nearly whole for 001, 008, 016, 066, 074, 077, 080, 086, 088, 100, 105, 111, 122, 123, 126, 127, 129, 162, 164, 166, 172, 204, 205, 211, 212, 238, 244, 253, 279. In part, with searches for the words that matter: 056 (head and end), 065 (lines 1-500, then searches), 087 (lines 56-445 and 530-573, searches for the rest), 109 (from line 200), 112 (search only), 125 (head and search), 140 (head and search), 165 (from line 178), 209 (first 90 lines and search), 247 (from line 178), 260 (first 75 lines and search), 261 and 262 (from line 30). The text files of the browser folder (`gdocs_script.js`: first 10 lines).
+
+**Not read:** the full LGPL texts and most Apache texts in the pieces; the 22 other Unicode-3.0 parts; the 244 other parts of the license file; the compiled files, `.pak`, snapshot and `.dat` files; `ffmpeg-mac`; the lists of words of origin (so copied pieces, such as those from Stack Overflow in `jsdom`, `zod` and `vite`, are **not** judged here); the notices of other packages that the scan found to be of the list.
+
+**Not found or not verified:** the EULA that `typescript` names; a rating for the texts marked "no rating found" and for the AOM and Google patent texts; any dates for the installed files; whether the WTFPL or the MIT of `lz-string` is meant; the notices of `sax` 1.2.4. A search tool of this session skips folders named `dist` in a folder search (seen once), so each `dist` file named here was opened or searched by its own path.
+
+### The third read: the words of origin
+
+Paths start at `frontend/node_modules/`. "Read in file" means that the agent opened the
+lines. Web pages came through a tool that gives an extract or a summary, and it showed no
+dates of publication.
+
+`implementer` adds two facts. This read puts all parts of the notices of `typescript` under
+case 2, by the names in the work with the tools. The second read read that file whole and puts
+the W3C Community Final Specification Agreement under case 3. This note follows the second
+read. And this read puts the W3C license of 2023 under case 2, while the second read found no
+rating for it: it is in "Asked first".
+
+#### Counts and how I sorted
+
+The list `S/lists/words_strong_without_set_phrases.txt`, all 1,383 lines, read in five pieces.
+
+| Sort | Meaning | Lines |
+|---|---|---|
+| (a) | The line says that code, data or text comes from another work | 135 |
+| (b) | No statement of origin | 1,223 |
+| (c) | Not clear from the line alone | 25 |
+
+I counted (a) and (c) by hand from the line numbers; (b) is the rest.
+
+- (b) is mostly "based on" in the sense of "by", "same as", "a copy of" an object at run time, "import of" and "support of" (they contain "port of"), license sentences, and test text.
+- Lines that speak of a part of the same file or package (`no-multiple-empty-lines.js` 3, `indent.js` 1041, `strict-void-return.js` 155) are (b).
+- For (a) and (c) I opened the file. Where several lines are identical copies (CommonJS and ESM builds, `.d.ts` copies, `.ts` sources next to builds) I opened one of each set. For `@typescript-eslint/types/dist/generated/ast-spec.*`, `@typescript-eslint/eslint-plugin` naming of its own lines, `espree/README.md` 543 and `obug` I judged by the line, or by the line and the license file.
+
+#### The parts
+
+Versions are from `.package-lock.json` of `node_modules`. "Notice" says whether a notice of the other work is in the package, as far as I saw.
+
+##### Case 2: free or open-source, not on the list
+
+| Package | File, lines | Deciding words | Other work and terms | Read at |
+|---|---|---|---|---|
+| micromark-util-html-tag-name 2.0.1 (in the page too) | `index.js` 11-14, 88-89; `index.d.ts`; `readme.md` 85, 98 | "This is copied from" | CommonMark spec 0.30. CC BY-SA 4.0. No notice of the license in the lines read | [spec.commonmark.org/0.30](https://spec.commonmark.org/0.30/) |
+| jsdom 31.0.1 | `lib/jsdom/living/css/utils/color-spaces.js` 3-5; `LICENSE.txt` 48-59 | "adapted from CSS Color 4" | W3C `conversions.js`. W3C Software and Document License 2023. Notice kept | `LICENSE.txt` |
+| typescript 6.0.3 | `ThirdPartyNoticeText.txt` | "based on or incorporates material" | DefinitelyTyped, Unicode, DOM, Web Background, WebGL. Some of these terms are not on the list (older Unicode, two W3C, W3C Community Final Specification Agreement, Khronos). Notices kept | tool note for the names of the terms; I saw the headings and lines 99-110 |
+
+##### Case 3: an agreement of a company
+
+| Package | File, line | Deciding words | Terms | Read at |
+|---|---|---|---|---|
+| typescript 6.0.3 | `ThirdPartyNoticeText.txt` 10 | "Microsoft, not the third party, licenses the Third Party Code to you under the terms set forth in the EULA for the Microsoft Product" | Which EULA is not said. The package itself is Apache-2.0 | the line in the list (line 935 of the list) |
+
+##### Case 4: no license named, or not clear which terms hold (to tell, no question)
+
+###### Stack Overflow, in the strong list
+
+No file here names a license. The terms of the site are in "What the web says about Stack Overflow".
+
+| Package | File, lines | Deciding words | Answer or question |
+|---|---|---|---|
+| jsdom 31.0.1 | `lib/jsdom/living/custom-elements/CustomElementRegistry-impl.js` 35 | "Borrowed from" | a/39336206 (function `isConstructor`) |
+| zod 4.6.7 | `v4/core/regexes.js` 97, `regexes.cjs` 130, `v3/types.js` 422, `types.cjs` 431, `src/` | "Adapted from" | a/3143231 (date and time pattern) |
+| zod 4.6.7 | `v4/core/regexes.js` 60, `regexes.cjs` 93, `src/v4/core/regexes.ts` 86 | "based on" | q/106179 (host name pattern) |
+| vite 8.3.8 | `dist/node/chunks/node.js` 12347 | "Based on this answer on SO" | a/11781404 (`_hasReadPermissions`, code of chokidar) |
+
+###### Stack Overflow, found beside the list (the lines have no strong word)
+
+Found by one search for links to the network in `*.js`, `*.cjs`, `*.mjs`. Other file types were not searched. A link next to code does not say that code was copied: that is my inference in each row.
+
+| Package | File, lines | What stands there | Link |
+|---|---|---|---|
+| zod | `v3/types.js` 372 | "// from" a link (email pattern) | a/46181 |
+| zod | `v3/types.js` 397, `v4/core/regexes.js` 57 | bare link above the base64 pattern | q/7860392 |
+| zod | `v3/types.js` 1056 | bare link above `floatSafeRemainder` | q/3966484 |
+| jsdom | `lib/jsdom/living/helpers/dates-and-times.js` 186 | bare link above `weekNumberOfLastDay` | a/18538272 |
+| jsdom | the same file, 221 | bare link above `parseDateAsWeek` | a/6117889 |
+| ajv 6.15.0 | `lib/compile/formats.js` 43-46 | "email (sources from jsen validator)" and a link | q/201323 |
+| ajv | the same file, 48-51 | "optimized" and links: a page of "Regular Expressions Cookbook" (a book) for ipv4, Stack Overflow for ipv6 | q/53497 |
+| update-browserslist-db 1.4.0 | `utils.js` 4 | link after one line, `regexp.lastIndex = 0` | a/11477448 |
+| debug 4.4.3 | `src/browser.js` 130, 134 | links beside browser checks | a/16459606, a/398120 |
+
+Also seen and taken as a reference only: `webidl-conversions/lib/index.js` 50 ("does NOT work"), `@exodus/bytes/fallback/latin1.js` 15, `eslint/lib/shared/serialization.js` 28 ("Inspired by"), `micromark-util-subtokenize`.
+
+###### MDN text in type declarations, not in the strong list
+
+| Package | Files | Fact | Terms |
+|---|---|---|---|
+| typescript 6.0.3 | `lib/lib.dom.d.ts` (5,900 times "[MDN Reference]"), likely also `lib.webworker.d.ts` | Line 10404 describes `CanvasPattern` with the same sentence as the MDN page (I compared this one sentence only). The header of the file says Apache-2.0. A search of `ThirdPartyNoticeText.txt` for "MDN" gave no hit | MDN prose: CC BY-SA 2.5 or later |
+| csstype 3.2.4 | `index.d.ts` (1,064 lines with an MDN link), with prose descriptions | `LICENSE` is MIT. `README.md` 5 says "generated by data from MDN" and links `mdn/data`, which is CC0. That the prose descriptions are MDN page text is my inference; I compared none | `mdn/data`: CC0. MDN prose: CC BY-SA |
+
+Sources: [MDN licensing page](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines/Attrib_copyright_license), [CanvasPattern page](https://developer.mozilla.org/en-US/docs/Web/API/CanvasPattern), [mdn/data LICENSE](https://raw.githubusercontent.com/mdn/data/main/LICENSE). `@types/node` also links MDN; I did not check it.
+
+###### Data or text of a source with its own terms, or a source with no terms found
+
+| Package | File, lines | Deciding words | Other work and terms |
+|---|---|---|---|
+| baseline-browser-mapping 2.11.39 (Apache-2.0) | `README.md` 501-516 | "initial set of version mappings was derived from a bulk export" | useragents.io. Its [terms of use](https://useragents.io/terms-and-conditions) name no free license: a "limited, non-exclusive, revocable, non-transferable right to access and use the Service"; results may be used in applications, attribution "is appreciated"; no resale as a competing service. They do not speak of passing on the data set. No notice of terms in the package. (If the owner reads these terms as the terms of the data, this is case 3.) |
+| estraverse 5.3.0; esquery 1.7.0 (copy of estraverse) | `estraverse.js` 724; `dist/esquery.js` 719, `esquery.esm.js` 713 | "based on John Freeman's implementation" | A person's code; no link, no terms |
+| fast-levenshtein 2.0.6 (MIT) | `levenshtein.js` 15 | "Based on the algorithm at" a Wikipedia page | Wikipedia text is CC BY-SA 4.0 ([page](https://en.wikipedia.org/wiki/Wikipedia:Text_of_the_Creative_Commons_Attribution-ShareAlike_4.0_International_License)). The words speak of the algorithm; whether text was taken is not said |
+| cross-spawn 7.0.6 (MIT) | `lib/util/escape.js` 17 | "Algorithm below is based on https://qntm.org/cmd" | A web article. The page answered 404 and a search did not find it; no terms seen |
+
+###### The package names no terms of the other work, and I did not look them up
+
+I expect most to be MIT, but that is unverified, so they stand here.
+
+| Package | File, lines | Deciding words | Other work |
+|---|---|---|---|
+| vitest 5.1.1 | `dist/chunks/index.C7Nn66Gy.js` 1641 | "largely copied from" | Jest, node environment |
+| vitest | `dist/chunks/index.DNcttN5a.js` 783 | "selectively ported from" | jest-extended |
+| vitest | the same file, 940 | "lovingly adapted from isEqual" | Underscore |
+| vitest | `dist/chunks/run.zBhXlcZQ.js` 3108 | "based on" | unocss |
+| vitest | `suppress-warnings.cjs` 1 | "borrowed from tsx" | tsx |
+| vitest | `dist/chunks/cli-api.D6E8EtSi.js` 10059 | "formatting based on" | GitHub docs and `actions/toolkit` |
+| vite 8.3.8, vitest | `node.js` 21031; `cli-api...js` 325 | "Adapted from" | async-limiter (inside `ws`; `LICENSE.md` names `ws` only, as far as I saw) |
+| micromark-util-edit-map 1.0.0 | `index.js` 13, `dev/`, `.d.ts` | "Port of `edit_map.rs`" | markdown-rs |
+| fast-deep-equal 3.1.3 | `README.md` 44 | "borrowed from" | react-fast-compare |
+| extend 3.0.2 | `README.md` 7; `package.json` | "a port of" | jQuery `extend()` |
+| vfile 6.0.3 | `lib/minproc.browser.js` 1-3 | "Somewhat based on" | node-process. The file says one tiny line cannot be copyrighted |
+
+##### Case 1: under a license of the list (one line each)
+
+"Notice kept" means that a notice stands in the package. "Looked up" means that I read the license at the other project.
+
+| Package | Where | Other work, terms, notice |
+|---|---|---|
+| @babel/runtime 7.29.15 | `regenerator/index.js` 6 | facebook/regenerator, MIT; notice in `helpers/regenerator.js` |
+| @eslint/config-array 0.23.6 | `dist/*/std__path/posix.*`, `windows.*` | path-browserify and Deno `std`, MIT; "Copyright" lines kept, no license text |
+| @eslint/config-helpers 0.7.0 | `dist/*/index.*` near 591 | the compat package of the same maintainers |
+| @testing-library/dom 10.4.2 | `dist/label-helpers.js` 28 and bundles | a pull request of dom-accessibility-api, MIT (installed copy); no notice |
+| @types/estree-jsx 1.0.5 | `index.d.ts` 1 | facebook/jsx `AST.md`, CC BY 4.0 ([looked up](https://raw.githubusercontent.com/facebook/jsx/main/README.md)); link only |
+| @types/ms 2.1.0 | `index.d.ts` 19 | `ms`@3, MIT (installed `ms`); link only |
+| @typescript-eslint/eslint-plugin 8.74.0 | `dist/rules/ban-ts-comment.js` 89; `dist/util/astUtils.js` 71 | TypeScript, Apache-2.0; link only |
+| the same | `dist/util/astUtils.js` 47, `getFunctionHeadLoc.js`, `getStaticStringValue.js`, `isStartOfExpressionStatement.js`, `needsPrecedingSemiColon.js` | ESLint, MIT (installed); link only |
+| the same | `dist/rules/naming-convention-utils/format.js` 6 | tslint-consistent-codestyle, MIT ([looked up](https://raw.githubusercontent.com/ajafff/tslint-consistent-codestyle/master/LICENSE)); link to license, no copyright line |
+| @typescript-eslint/type-utils 8.74.0 | `dist/propertyTypes.js` 23 | TypeScript, Apache-2.0; link only |
+| @typescript-eslint/types 8.74.0 | `dist/generated/ast-spec.*` | `ast-spec` of the same project |
+| @typescript-eslint/utils 8.74.0 | `dist/json-schema.*` | fork of DefinitelyTyped types, MIT (inference from installed `@types`); link only |
+| @vitejs/plugin-react 6.3.0 | `dist/refresh-runtime.js` 4-6 | React, header "Meta Platforms"; MIT by step 1, not read again; no license text at this place |
+| the same | the same file, 593 | react-refresh-webpack-plugin, MIT ([looked up](https://raw.githubusercontent.com/pmmmwh/react-refresh-webpack-plugin/main/LICENSE)); no notice |
+| @vitest/mocker 5.1.1 | `chunk-hoistMocks.js` 358 | Vite SSR transform, MIT (installed `vite`) |
+| @vitest/mocker, vitest | `chunk-mocker.js` 230; `source-map.DPHGMWvM.js` 1652 | error-stack-parser, MIT ([looked up](https://raw.githubusercontent.com/stacktracejs/error-stack-parser/master/LICENSE)); "Credit to" only |
+| acorn 8.19.0 (also inside vitest) | generated tables in `dist/acorn.js`; `CHANGELOG.md` 665, 962 | Unicode data. Inference: Unicode license, allowed for a part inside a package; the Unicode terms were not looked up |
+| entities 9.0.0 | `dist/decode-codepoint.js` 1 | `he`, MIT ([looked up](https://raw.githubusercontent.com/mathiasbynens/he/master/LICENSE-MIT.txt)); no notice of `he` |
+| es-module-lexer 2.3.2 | `lexer.js` 473-615 | Acorn, MIT; notice in the file |
+| eslint 10.15.0 | `lib/languages/js/index.js` 164-180 | ESQuery, BSD-3-Clause; notice in the file |
+| eslint | `lib/rules/no-magic-numbers.js` 2 | buddy.js, MIT ([looked up](https://raw.githubusercontent.com/danielstjules/buddy.js/master/LICENSE)); link only |
+| eslint-scope 9.1.2 | `README.md` 7 | fork of escope; notice kept in `LICENSE` |
+| estraverse, esquery | `estraverse.js` 53; `esquery.js` 131 | LLVM libc++ bounds; the comment says "MIT License" |
+| hashery 1.5.1 | `dist/node/index.d.ts` 644 | MurmurHash3 by Appleby, public domain ([looked up](https://raw.githubusercontent.com/aappleby/smhasher/master/README.md)) |
+| hermes-parser 0.25.1 | `dist/HermesParserDecodeUTF8String.js` 13 | Emscripten, MIT or NCSA ([looked up](https://raw.githubusercontent.com/emscripten-core/emscripten/main/LICENSE)); no notice of Emscripten |
+| hermes-parser | `dist/babel/TransformESTreeToBabel.js` 63 | Babel types, MIT (installed); link only |
+| html-encoding-sniffer 7.0.0 | `README.md` 52 | code in jsdom, MIT |
+| imurmurhash 0.1.4 | `README.md` 4, `imurmurhash.js` 5-10 | Gary Court, MIT ([looked up](https://raw.githubusercontent.com/garycourt/murmurhash-js/master/README.md)); notice in README |
+| inline-style-parser 0.2.9 | `README.md` 11 | `css`, MIT; `LICENSE` has TJ Holowaychuk |
+| json-stable-stringify-without-jsonify 1.0.1 | `readme.markdown` 3 | fork of json-stable-stringify, same license (MIT) |
+| jsdom | `LICENSE.txt` 6-44 | cdoublev/css, CSSTree, webref, node-unicode: "The following MIT license applies"; notices kept |
+| jsdom | `living/helpers/dom-tree.js` 3 | SymbolTree, MIT in the header. The header says "see LICENSE.txt", and that file does not name SymbolTree |
+| jsdom | `browser/resources/decompress-interceptor.js` 3 | undici, MIT; link only |
+| jsdom | `level3/xpath.js` 1449 | Closure library, Apache-2.0 ([looked up](https://raw.githubusercontent.com/google/closure-library/master/LICENSE)); no notice |
+| mdast-util-mdx-jsx 3.2.2 | `lib/index.js` 757 | mdast-util-to-markdown, MIT (installed) |
+| obug 3.0.0 | `README.md` 230 | fork of debug, MIT; notice kept |
+| property-information 7.2.0 | `readme.md` 1010 | React, MIT; named in readme |
+| saxes 6.0.0 | `README.md` 5 | fork of sax 1.2.4, ISC plus MIT for one function ([looked up](https://raw.githubusercontent.com/isaacs/sax-js/v1.2.4/LICENSE)); saxes has no license file, so no notice of sax |
+| source-map-js 1.2.4 | `lib/base64-vlq.js` 7 | Closure Compiler, BSD; notice in the file |
+| source-map-js; undici 8.13.1 | `lib/util.js` 114; `lib/core/util.js` 750 | Node.js code, MIT style ([looked up](https://raw.githubusercontent.com/nodejs/node/main/LICENSE)); link or words only |
+| undici-types 6.21.0, undici | `fetch.d.ts`, `file.d.ts`, `formdata.d.ts`, `types/` 1 | undici-fetch and form-data, "(MIT)" in the line |
+| vfile | `lib/minpath.browser.js` 1-34 | path-browserify and Node `path`, MIT; notices in the file |
+| vite | `node.js` 8348, 15601; `LICENSE.md` 1113 | wmr and create-react-app, MIT with notice in the file; Underscore inside lodash.camelcase, MIT |
+| vite, vitest | `node.js` 21557; `cli-api...js` 970 | `utf8_check.c` by Markus Kuhn: his [short code license](https://www.cl.cam.ac.uk/~mgk25/short-license.html), "at the user's choice" among others Apache, BSD, MIT ([file](https://www.cl.cam.ac.uk/~mgk25/ucs/utf8_check.c)) |
+| vitest | `cli-api` 6408, 11882; `index.C7Nn66Gy.js` 262; `index.ER9afepi.js` 2073; `moduleSourceMap.Dp1WduWi.js` 4 | Vite, MIT (installed) |
+| zod | `v4/core/schemas.js` 512 | valibot, "(MIT)" in the line; no notice |
+| zod | `v4/core/visit.js` 1 | a gist by Jaen, "(Apache-2.0)" in the line; no license text of it |
+
+##### Statements of an idea, a behaviour or a specification only (no case given; my inference that no code or text was taken)
+
+| Package | Where | What is named |
+|---|---|---|
+| acorn, vitest | `acorn.js` 2485 | "loosely based on sweet.js' approach" |
+| @isaacs/nonrecursive-glob-match | `README.md` 46 | Thompson's paper of 1968 |
+| espree | `lib/token-translator.js` 13 | the class `acorn.Token` as a model for a type |
+| picomatch | `README.md` 509 | behaviour and tests "based on Bash's unit tests". No test file is installed |
+| rolldown | `binding-*.d.mts` 553, 764 | option names of enhanced-resolve and tsconfig-paths-webpack-plugin |
+| rolldown | `experimental-index.*` 256, 332 | "re-export of memfs"; in the file for Node, `memfs = void 0` |
+| undici | `lib/web/subresource-integrity/Readme.md` 3 | a W3C Editor's Draft |
+| micromark | `lib/compile.js` 53 | allowed link protocols "based on what is allowed on GitHub" |
+
+#### What the web says about Stack Overflow
+
+[stackoverflowteams.com/help/licensing](https://stackoverflowteams.com/help/licensing) (a page of the same company; `stackoverflow.com` and `meta.stackexchange.com` refused the fetch tool). Extract by the tool:
+
+- before 2011-04-08 (UTC): CC BY-SA 2.5
+- from 2011-04-08 up to but not including 2018-05-02: CC BY-SA 3.0
+- on or after 2018-05-02: CC BY-SA 4.0
+- the license of each revision stands on the post's timeline.
+
+A web search gave the same dates and reports that users disputed a 2019 change of the older content to 4.0 (search extract only; [Wikipedia: Stack Exchange](https://en.wikipedia.org/wiki/Stack_Exchange)).
+
+[GNU license list](https://www.gnu.org/licenses/license-list.en.html): CC BY-SA 4.0 is free, but the list says not to use it for software; one-way compatible with GPLv3. The extract was cut and showed no entry for 2.5 or 3.0.
+
+I did not look up the date of any single answer, so the version that holds for each piece is not known.
+
+#### Which packages hold most, and what the word search misses
+
+Most parts: vitest (about 12), jsdom (about 9), zod (about 7), `@typescript-eslint/eslint-plugin` (about 4 rows, 8 places), vite (about 5).
+
+Wordings or ways that the strong words miss, as seen:
+
+- "// from" and a bare link above code (zod, jsdom, ajv, debug).
+- "[MDN Reference]" and prose with no word of origin (typescript, csstype).
+- "This is simplified pure-js version of" (`refresh-runtime.js` 6, seen only because another line of the file was marked).
+- "sources from" (ajv).
+- A folder `vendor` with no word and no copyright line: `@babel/core/lib/vendor/import-meta-resolve.js` (7.29.13); Babel's `LICENSE` does not name it (my search showed only Babel's own copyright line).
+- Code bundled in a built file with only a header of its own (esquery holds estraverse).
+- A whole file with no header: `jsdom/lib/jsdom/level3/xpath.js` shows "yet another implementation of XPath" by an unnamed "I", and the search of the file for "Copyright" and "license" found nothing; `LICENSE.txt` does not name it.
+- "backported from" was caught only because it contains "ported from".
+
+**The list above is not claimed to be complete.**
+
+#### What I did not read, look up or verify
+
+- The 17,393 lines of the weak list; the lines that the set-phrase filter took out; source maps; compiled files and WebAssembly; the browser and `ffmpeg`.
+- Identical copies of a file beyond one of each set.
+- The terms of everything in the table "The package names no terms of the other work"; of the Unicode data; of the book "Regular Expressions Cookbook"; of the jsen and is-my-json-valid validators named in `ajv/lib/compile/formats.js` (the `uri` line 38 names the latter); of GitHub's docs.
+- The date and license version of each Stack Overflow piece; `stackoverflow.com` itself.
+- The `qntm.org/cmd` page.
+- MDN: only one sentence compared; `csstype` and `@types/node` not compared.
+- `@exodus/bytes` has tables of text encodings (`fallback/multi-byte.encodings.json`) that may come from the WHATWG Encoding standard: I did not open them.
+- Web lookups: about 28 calls, a little over the limit of about 25 (several failed).
+
+## Places that `implementer` opened again
+
+`implementer` opened these places after the reads, on 2026-12-30, and held each against what
+`researcher` says. "Holds" means that the file has the words or the fact. The web pages were
+not opened.
+
+| Place | What the file holds | Holds? |
+|---|---|---|
+| `typescript/ThirdPartyNoticeText.txt` 10 | The sentence on the EULA for the Microsoft Product, under the heading "DefinitelyTyped" | yes |
+| `lz-string/libs/lz-string.js` 1 to 4, and the folder | Pieroxy, "under the terms of the WTFPL, Version 2", "see LICENSE.txt". The folder has `LICENSE`, with the title "MIT License", and no `LICENSE.txt` | yes |
+| `uri-js/LICENSE` | "Copyright 2011 Gary Court", two conditions, and the last sentence on "views and conclusions" | yes |
+| The browser, piece 077, the general FFT of Ooura | "use, copy, modify and distribute this code for any purpose (include commercial use) and without fee" | yes |
+| The browser, piece 127, `libvpx` | "Additional IP Rights Grant (Patents)": free of charge, and it ends on the day a patent suit is filed | yes |
+| The browser, piece 001, the 2-dim FFT of Ooura | "You may distribute this ORIGINAL package." Nothing on a changed copy | yes |
+| The browser, piece 238, G.722 | Public domain for "my own contributions", and "Based in part on" a codec "Copyright (c) CMU 1993" with no terms | yes |
+| `jsdom/lib/jsdom/living/custom-elements/CustomElementRegistry-impl.js` 35 | "Borrowed from:" and the link, above `isConstructor`. No license there | yes |
+| `zod/v4/core/regexes.js` 57, 60 and 97; `zod/v3/types.js` 372 | A bare link; "based on"; "Adapted from"; "from", each with a link to Stack Overflow | yes. The pattern on the line after 60 is a comment. Another pattern for host names follows, and it is in use |
+| `vite/dist/node/chunks/node.js` 12347 | "Based on this answer on SO" and the link, above `_hasReadPermissions` | yes |
+| `baseline-browser-mapping/README.md` 501 to 516 | "derived from a bulk export in November 2024", from user agent strings of useragents.io. No terms of the source in these lines | yes |
+| `typescript/lib/lib.dom.d.ts` 10404 | A sentence that describes `CanvasPattern`, and a link to MDN two lines below. The head of the file names Apache-2.0. "MDN Reference" is on 5,900 lines, and `ThirdPartyNoticeText.txt` does not name MDN. That the sentence is that of MDN was not checked | yes |
+| `jsdom/lib/jsdom/level3/xpath.js` 1 to 5 | "yet another implementation of XPath 1.0 in Javascript", by an unnamed "I" | yes |
+| `ABOUT` of the browser | The text as it stands above | yes |
+
+Not supported by this look: nothing in these places. Two points on which the reads differ
+are named at the start of the third read.
 
 ## Who read what
 
 - **Read by a tool.** `npm sbom` and `jq` read the lists of packages. ScanCode Toolkit
   read all 9,757 installed files, the 18 files of the browser, the 283 pieces of its
-  license file, and the two files of `ffmpeg`. `grep` searched 8,801 files for words
-  of origin, and `strings` with `grep` the programs of the browser and of `ffmpeg`.
+  license file, the two files of `ffmpeg`, and 2,408 of the 2,409 files of npm. `grep`
+  searched 8,801 files for words of origin, and `strings` with `grep` the programs of the
+  browser and of `ffmpeg`.
 - **Read by `implementer` itself.** `ABOUT` whole, and the small files of text of the
   browser but for their long keys. Of `LICENSE.headless_shell`: the headings, and the
   texts of `ffmpeg` in its first 100 lines, `opus`, `WebKit` in part, `Snappy` in part,
   `PFFFT` and "Blackmagic DeckLink SDK - Mac". Of `typescript/ThirdPartyNoticeText.txt`
-  the first 30 lines, and of `jsdom/LICENSE.txt` the first 58. For every finding, the
-  beginning of the text that the tool marked. Of the first list of words, a
-  part. `implementer` is an agent.
-- **Not read by anyone.** The findings in their files; the lists of words; most
-  license files; the compiled files and the compiled code inside text files; the terms
-  of Google; the parts inside npm itself. The browser and `ffmpeg` were not started.
+  the first 30 lines, and of `jsdom/LICENSE.txt` the first 58. `LICENSE` of npm. For every
+  finding, the beginning of the text that the tool marked. Of the first list of words, a
+  part. After the reads, the places in the table above. `implementer` is an agent.
+- **Read by `researcher` itself.** The terms of Google at their source; the 33 files with
+  a finding; the notices of `typescript`; the seven packages with a doubt; the 38 parts of
+  the license file of the browser; 1,383 lines with words of origin. Each read says above
+  exactly what it read and what it did not. `researcher` is an agent.
+- **Not read by anyone.** The findings in npm; the weak list of words, and the 750 strong
+  lines that the help for reading took out; most license files; 22 of the 25 parts under
+  Unicode-3.0 and the other 219 parts of the browser; the compiled files and the compiled
+  code inside text files; the raw web pages. The browser and `ffmpeg` were not started.
 
 ## The small files of this read
 
@@ -793,13 +1645,18 @@ $installed[0].packages as $packages
 import json
 import sys
 
-from license_expression import get_spdx_licensing
+from license_expression import ExpressionError, get_spdx_licensing
 
 licensing = get_spdx_licensing()
 
 
 def the_same(one: str, other: str) -> bool:
-    return licensing.is_equivalent(licensing.parse(one), licensing.parse(other))
+    if one == other:
+        return True
+    try:
+        return licensing.is_equivalent(licensing.parse(one), licensing.parse(other))
+    except ExpressionError:
+        return False
 
 
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -959,6 +1816,59 @@ $list[0] as $list
              | {place, terms: .license_expression, first_line_in_the_file: (.start_line + ($heading[0] | tonumber) - 1), last_line_in_the_file: (.end_line + ($heading[0] | tonumber) - 1), score, rule: .rule_identifier, text: (.matched_text // "" | .[0:300])}]}
 ```
 
+### The parts inside npm
+
+Started in `/opt/homebrew/lib/node_modules`. `compare_terms.py` above got its lines on
+`ExpressionError` for this list, because one field is no name that the library can read. For
+the packages of the checks the changed file gives the same list, byte for byte.
+
+```sh
+find npm -type f | sort > S/lists/npm_files.txt
+jq -r '.files[]|select(.type=="file")|.path' T/results/npm_10_9_2.json | sort | comm -3 S/lists/npm_files.txt -
+grep -E '^npm/package.json$|/node_modules/(@[^/]+/)?[^/@]+/package\.json$' S/lists/npm_files.txt | while read -r f; do jq -c --arg d "${f%/package.json}" '{($d): {name, version, license: (.license // .licenses // null)}}' $f; done | jq -s '{packages: add}' > S/lists/npm_packages.json
+jq '.packages|map_values(.license|if type=="array" then map(.type)|join(" AND ") else . end)' S/lists/npm_packages.json > S/lists/npm_fields.json
+jq --slurpfile installed S/lists/npm_packages.json --slurpfile fields S/lists/npm_fields.json -L S/config -f S/config/one_list.jq T/results/npm_10_9_2.json > S/lists/npm_one_list.json
+T/env/bin/python -I S/config/compare_terms.py S/lists/npm_one_list.json > S/lists/npm_one_list_with_agreement.jsonl
+jq --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json --slurpfile installed S/lists/npm_packages.json -L S/config -f S/config/findings_outside_the_list.jq T/results/npm_10_9_2.json > S/lists/npm_findings_outside.json
+jq -c --slurpfile list T/lists/keys_of_the_list_of_AGENTS.json -f S/config/findings_with_their_source.jq T/results/npm_10_9_2.json > S/lists/npm_findings_with_their_source.jsonl
+(printf 'file\tlines\tkeys\tscore\ttext stands in\tstart of the text\n'; jq -r '[.path,"\(.start_line)-\(.end_line)",(.keys|join(",")),.score,.text_stands_in,(.text|gsub("\\s+";" ")|.[0:160])]|@tsv' S/lists/npm_findings_with_their_source.jsonl) > S/lists/npm_findings_for_researcher.tsv
+find npm -type f -print0 | xargs -0 file --mime-encoding -N | grep -E ': *binary$'
+```
+
+`file` calls six files binary: the two pictures, and four files of text that are empty or
+hold unusual characters.
+
+`S/config/findings_with_their_source.jq`. It shows for each match the file that its text
+stands in:
+
+```jq
+# Each match outside the group "allowed", one a line, with the file that its text stands in.
+# When a file says "see the LICENSE file", the tool adds the matches of the file that it takes for it.
+def keys_of: [scan("[A-Za-z0-9.+_-]+")] | map(select(ascii_downcase | IN("and", "or", "with") | not));
+$list[0] as $list
+| .files[] | select(.type == "file") | .path as $path
+| (.license_detections[].matches[] | . + {place: "detection"}), (.license_clues[] | . + {place: "clue"})
+| (.license_expression | keys_of) as $keys | select($keys - $list.allowed != [])
+| {path: $path, text_stands_in: (if .from_file == null or .from_file == $path then "this file" else .from_file end),
+   keys: ($keys - $list.allowed), place, start_line, end_line, score, text: (.matched_text // "" | .[0:300])}
+```
+
+How many files of a scan got a match from another file:
+
+```sh
+jq '[.files[]|select(.type=="file")|.path as $p|select([.license_detections[].matches[]?|select(.from_file!=null and .from_file!=$p)]|length>0)]|length' T/results/packages_of_the_checks.json
+```
+
+### Folders named `dist`
+
+```sh
+grep -c '/dist/' S/lists/files_before_the_scan.txt
+grep -c '/dist/' S/lists/files_for_the_word_search.txt
+cut -d: -f1 S/lists/words_strong.txt | grep -c '/dist/'
+```
+
+The last command was also run on the shorter strong list and on the weak list.
+
 ## New files in the folder of the trial
 
 - `T/scripts/scan_with_times.sh`: the new script. `scan.sh` and `no_network.sb` are
@@ -967,5 +1877,6 @@ $list[0] as $list
   `ffmpeg_text_files/` and `ffmpeg_compiled_files/`: copies. The packages were scanned
   where they are.
 - `T/results/packages_of_the_checks`, `browser_text_files`, `browser_license_parts`,
-  `browser_compiled_files`, `ffmpeg_text_files` and `ffmpeg_compiled_files`, each with
-  `.json` and `.log`. The script also added six lines to `T/results/times.log`.
+  `browser_compiled_files`, `ffmpeg_text_files`, `ffmpeg_compiled_files` and
+  `npm_10_9_2`, each with `.json` and `.log`. The script also added seven lines to
+  `T/results/times.log`.
