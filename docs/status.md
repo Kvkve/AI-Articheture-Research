@@ -55,7 +55,7 @@ The owner approved its plan on 2026-12-21 (pull request #30). The plan and all r
 - Task 6, the first knowledge source: it has its plan with acceptance criteria, of 2026-12-29 (#70), in four steps. The owner approved them on that day, with the merge of #70. The owner made its four design choices on that day: point 26 of "What waits for the owner".
   - Step 1, the index and the search with no agent, is built (#74): a command makes one index file from the folder of a set, and a function of the backend searches it.
   - Step 2, the two tools, is built (#75). When the settings name an index file, the agent of the product has the tools `search` and `read_document`, and a default system prompt that speaks of them. The evaluation runs the same agent, and its log names the documents that a search gave back and those that were read. With no index named, the product and the evaluation are as before, and nothing is named by default. The page does not show yet which documents were read: that is step 3.
-  - Everything of step 2 was tried against the stand-in and with made-up documents. No real model has used the two tools. Step 4 is the first look.
+  - Everything of step 2 was tried against the stand-in and with made-up documents. One measurement ran the two tools over the real set `first`, with no model. No real model has used the two tools. Step 4 is the first look.
   - Steps 3 and 4 are open. Step 3 does not wait for the runs on the real model and costs nothing on the model key. Step 4, the trial and the measured run with the real model, waits for step 5 of task 5.
   - Decision record 0007, on the two tools, is proposed. Step 2 added three things to it: point 28 of "What waits for the owner".
 - Tasks 7 and 8, new knowledge with old versions, and the comparison of the keyword search at more sizes and with a second search library: wait. They stay coarse, and task 8 has new wording since 2026-12-29. They get their acceptance criteria, and the owner's approval of them, when tasks 1 to 5 are done.
@@ -211,7 +211,7 @@ The points keep their numbers, because other files name them. For a point that i
     - Two more cases give `error`: when not one result of a search fits into the longest result, and when no part of a text fits. Both need a very small limit or a very long title, and neither came up in the set `first`.
     - The words of the default system prompt with an index. They are in `backend/app/config.py`, and they hold the three rules of the plan and no other.
     - `runner.run_questions` ends with a message when `--document-set` and the named index do not agree. The plan did not have this. Without it, a variable that is still set in the shell of a paid day would give the two tools to the runs that are meant to have no knowledge.
-    - Three additions to the proposed decision record 0007: the `error` results, the longest `query` among the settings, and one sentence on a tension. A text of `error` says what to do next, and the record cites the provider's guidance against instructions in the result of a tool. The record stays proposed.
+    - Three additions to the proposed decision record 0007: the `error` results, the longest `query` among the settings, and one point that stays open. A text of `error` says what to do next. The record gives two pages of the provider: one says not to put instructions of your own into the result of a tool, and one advises error messages that say what to try next. Step 4 looks at what the real model does with such a result. The record stays proposed.
     - Told and not chosen: only the first test of step 2 was written before its code, and the other tests after it, though the plan asks for the tests first. The tests were then tried with faults: 42 by the builder, 21 by `reviewer` and 10 by the main agent, and each miss got a test.
 
 ### Work that waits
@@ -391,7 +391,7 @@ Earlier permissions for a night, of 2026-12-06, of 2026-12-22 and of 2026-12-23 
 - The settings of the index: `POC_DOCUMENT_INDEX_FILE` names the file, and none is set by default. With one named, the backend checks it at its start, the agent has the two tools `search` and `read_document`, and the default system prompt speaks of them. A `POC_SYSTEM_PROMPT` that is set is used as it is. `POC_MOST_SEARCH_RESULTS` (10), `POC_SEARCH_EXCERPT_WORDS` (64), `POC_MOST_SEARCH_WORDS` (32) and `POC_LONGEST_SEARCH_QUERY_CHARACTERS` (1,000) shape a search.
   - See the product with documents and no real model: start it against the stand-in, as "Start the product" says, with `POC_DOCUMENT_INDEX_FILE` in the environment of the child. `backend/tests/test_knowledge_tools_with_the_agent.py` shows how a plan of the stand-in asks for the two tools.
   - A run of the questions with documents: set `POC_DOCUMENT_INDEX_FILE` and give `runner.run_questions` the name of the set with `--document-set`, such as `first`. The command ends with a message when one is given without the other. `runner.run_in_order` cannot pass a set yet: step 4 of task 6 needs that.
-  - The session files of such a run, in `evaluation/runs/`, hold text of the documents. The log of Inspect holds only their ids.
+  - The session files of such a run, in `evaluation/runs/`, hold text of the documents. The log of Inspect holds no text of a tool result, and of the documents only their ids.
 
 ### Trials with the real model
 
