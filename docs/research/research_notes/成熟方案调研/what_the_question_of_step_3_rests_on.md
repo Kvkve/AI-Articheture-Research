@@ -7,6 +7,10 @@ the browser of the tests, and which rule holds for a thing that a tool fetches w
 **The question was not asked when this note was written.** The note records the facts. It
 gives no recommendation and no judgment on terms.
 
+The owner answered the question later on 2026-12-30. The answers, and what the main agent
+found in Docker Desktop before it asked, are under step 3 of the plan of task 9 in
+`docs/tasks.md`. This note was not changed after the answers, but for this paragraph.
+
 MB is 1,000,000 bytes. A size is that of the packed file as it travels, unless a line says
 "unpacked".
 
