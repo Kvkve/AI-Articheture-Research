@@ -8,16 +8,20 @@ from app.agent import Agent
 from app.agent_errors import add_agent_error_handlers
 from app.config import get_settings
 from app.database import open_connection, prepare_tables
+from app.document_index import check_index
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Runs once when the application starts. With the SQLite file, CREATE
-    # TABLE IF NOT EXISTS makes the tables on the first start and leaves the
-    # data alone on later starts. With SQL Server, the application only
-    # checks that the tables are there, and stops with a message that names
-    # the script when they are not.
+    # Runs once when the application starts. The index of the documents is
+    # checked first, so that a start that must fail has changed nothing.
     settings = get_settings()
+    if settings.document_index_file is not None:
+        check_index(settings.document_index_file)
+    # With the SQLite file, CREATE TABLE IF NOT EXISTS makes the tables on the
+    # first start and leaves the data alone on later starts. With SQL Server,
+    # the application only checks that the tables are there, and stops with a
+    # message that names the script when they are not.
     connection = open_connection(settings)
     try:
         prepare_tables(connection)

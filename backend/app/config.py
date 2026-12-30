@@ -18,6 +18,8 @@ SHORTEST_TOKEN_SECRET_KEY = 32
 # that Python can hold, and then every sign-in answers 500.
 LONGEST_TOKEN_EXPIRE_MINUTES = 60 * 24 * 365
 
+# The function snippet() of FTS5 gives no longer excerpt than this.
+MOST_EXCERPT_WORDS = 64
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are a helpful assistant in a chat application. "
@@ -127,6 +129,25 @@ class Settings(BaseSettings):
     # every later message of the conversation, as it does with a message.
     longest_tool_result_characters: int = Field(default=20_000, gt=0)
 
+    # The index of the documents, a file that the command
+    # app.build_document_index makes. When it is not set, the backend has no
+    # documents. When it is set, the backend checks the file at its start.
+    document_index_file: Path | None = None
+
+    # How many documents one search gives back at most.
+    most_search_results: int = Field(default=10, gt=0)
+
+    # The length of the excerpt in each result of a search. It counts the words
+    # as FTS5 splits them, so "ENG-1234" counts as two.
+    search_excerpt_words: int = Field(
+        default=MOST_EXCERPT_WORDS, gt=0, le=MOST_EXCERPT_WORDS
+    )
+
+    # How many words of one query are searched. The words after them are left
+    # out, because a search for very many words is slow. It counts the pieces
+    # between white space, so "ENG-1234" counts as one here.
+    most_search_words: int = Field(default=32, gt=0)
+
     # The longest message a user may send, in characters. The SDK stores each
     # message and sends it again with every later message of the
     # conversation, so one very long message would cost much at every turn.
@@ -154,6 +175,15 @@ class Settings(BaseSettings):
         if server is not None and not server.strip():
             return None
         return server
+
+    @field_validator("document_index_file", mode="before")
+    @classmethod
+    def take_an_empty_index_file_as_not_set(cls, file: object) -> object:
+        # As for the server above. It runs before the text becomes a path,
+        # because an empty text would become the current folder.
+        if isinstance(file, str) and not file.strip():
+            return None
+        return file
 
     @model_validator(mode="after")
     def refuse_database_settings_that_cannot_work(self) -> Self:
