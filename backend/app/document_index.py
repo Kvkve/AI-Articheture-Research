@@ -125,7 +125,7 @@ def check_place(index_file: Path) -> None:
     # SQLite finds the journal of a database by its name. What a crashed
     # program left of another database would be read into the new index.
     for ending in ("-journal", "-wal"):
-        old_journal = index_file.with_name(index_file.name + ending)
+        old_journal = Path(f"{index_file}{ending}")
         if old_journal.exists():
             raise DocumentIndexError(
                 f"{old_journal} is the journal of another database, and SQLite "

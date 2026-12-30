@@ -785,10 +785,10 @@ The same check found `fts5_query` (MIT, 1.1.0). It can join the words of a query
 | | APSW | `litesearch` |
 |---|---|---|
 | License | its own, in the style of zlib, or any license that the OSI approves | Apache-2.0 |
-| Maintainer | Roger Binns | not recorded |
-| Latest release | 3.55.0.0, 2026-12-14 | 0.1.66, the date was not read |
+| Maintainer | Roger Binns | the GitHub user Karthik777 |
+| Latest release | 3.55.0.0, 2026-12-14 | 0.1.66, 2026-11-25 |
 | "Any word" (OR) | yes: the module `apsw.fts5query` has `OR`, `PHRASE` and `to_query_string` | yes: `pre()` joins with `OR` |
 | Why not taken | A new package, and the owner chose SQLite with no new package. By a reading of its source, which was not tried, its `quote()` leaves a bare `AND` or `NOT` with no quotes, so the project's quoting would stay | A new package that brings many others. It drops common words and matches the beginnings of words |
 | Links | https://pypi.org/project/apsw/ and https://rogerbinns.github.io/apsw/textsearch.html | https://pypi.org/project/litesearch/ |
 
-So the choice of section B stays: the module `sqlite3` with the SQL as the documentation of FTS5 shows it. What changes is the reason. It is not that nothing joins with `OR`, but that a new package would save a few lines and leave the quoting to the project.
+So the choice of section B stays: the module `sqlite3` with the SQL as the documentation of FTS5 shows it. What changes is the reason. It is not that nothing joins with `OR`, but that a new package would save a few lines, and that APSW would leave the quoting to the project. How `litesearch` quotes was not read.

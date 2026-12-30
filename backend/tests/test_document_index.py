@@ -421,6 +421,17 @@ def test_a_build_leaves_a_folder_under_the_name_alone(
     assert index_file.is_dir()
 
 
+def test_a_build_stops_for_a_place_with_no_name(
+    documents_folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The current folder, as a person can type it in the place of a file.
+    write_documents(documents_folder, TWO_DOCUMENTS)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(DocumentIndexError):
+        build_index(documents_folder, Path("."))
+
+
 def test_a_build_needs_fts5(
     documents_folder: Path, index_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
