@@ -71,7 +71,7 @@ After a review by `reviewer`, `implementer` made five lists and the unpacked whe
 - `P`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4/volume/amd64-task9-f4e2631/product/backend/.venv/lib/python3.13/site-packages`
 
 - `R`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b_read`
-- `N`: `~/Library/Application Support/Claude/side-session-notes/local_b57fbd87-438e-43f8-a6a1-d3d7c9837b99/session-2026-12-30-night/task9_step3`. The path has a blank, so in a command it stands in quotes.
+- `N`: `$HOME/Library/Application Support/Claude/side-session-notes/local_b57fbd87-438e-43f8-a6a1-d3d7c9837b99/session-2026-12-30-night/task9_step3`. The path has a blank, so in a command it stands in double quotes, and it begins with `$HOME` because a shell does not open `~` inside quotes.
 
 A restart of the computer clears `S`, `T` and `R`, and not `N`.
 

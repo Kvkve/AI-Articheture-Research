@@ -589,7 +589,7 @@ No package has a folder `<name>.libs`.
   those are not in this wheel. The owner agreed to the terms of the driver on 2026-12-06: see
   `docs/sources.md`.
   Section 4 of the terms also says what the taker may not do. By 4 b: "reverse engineer, decompile or disassemble the software". By 4 e: share, publish, distribute or lend it,
-  but for the code that may be passed on. `researcher` recorded both, `reviewer` read 4 b, and `implementer` read section 4 after that.
+  but for the code that may be passed on; offer it "as a stand-alone hosted solution for others to use"; or transfer it or the agreement to a third party. `researcher` recorded 4 b and the first part of 4 e, `reviewer` read 4 b, and `implementer` read section 4 after that. The second read of `reviewer` named the last two parts of 4 e, and the main agent read them on 2026-12-30, in line 50 of the file `MICROSOFT_ODBC_DRIVER_FOR_SQL_SERVER_LICENSE.txt` in the folder `.dist-info` of the package.
 - **`secure`. For the owner.** 12 files in `secure/headers/` say that a text of the MDN Web Docs in
   them is under CC-BY-SA 2.5.
 - **`typing_extensions`.** Its license file holds the whole stack of the terms of Python, with the
@@ -894,7 +894,7 @@ recorded and did not judge. "No earlier answer" means that the reads name no ans
 **Terms that limit the use, or an agreement of a company or a person**
 
 - The ODBC driver of Microsoft in `mssql-python-odbc`. The read: an agreement, for use "to develop and
-  test your applications". The terms also forbid to "reverse engineer, decompile or disassemble the software", and to lend it. **The owner agreed on 2026-12-06.**
+  test your applications". The terms also forbid to "reverse engineer, decompile or disassemble the software". By their section 4 e they forbid to share, publish, distribute or lend it, but for the code that may be passed on, to offer it "as a stand-alone hosted solution for others to use", and to transfer it to a third party. **The owner agreed on 2026-12-06.**
 - **What the tool work of part A did with the compiled files of that package.** `file` and `strings` ran on them, and ScanCode Toolkit read them in its scan of the image. The brief of
   part A named `file`, to see what a file is, and did not name `strings`. So that went beyond the brief. No file was started or taken apart. "The libraries with no license file" has what was seen.
 - The terms of Microsoft Visual Studio 2017 Tools in the same package. No file for them was found in the
@@ -906,7 +906,7 @@ recorded and did not judge. "No earlier answer" means that the reads name no ans
 - **New: the notice of OpenVision** in the four packages of Kerberos, a company's terms with acceptance. No earlier answer.
 - **New: a notice of Unicode** in `perl-base`, lines 2369 to 2385 of the copyright file, for data files and software of Unicode. `researcher` saw no limit on the use in it, gave it **no case**, and says that
   it is worded as an agreement. `reviewer` read lines 2369 to 2374 and quotes the words "BY DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING" and "AGREE TO BE BOUND BY". `implementer` read the place after that:
-  the words are there, and a permission to use, copy, change and sell free of charge follows. No earlier answer.
+  the words are there, and a permission to use, copy, change and sell free of charge follows, to line 2396. It has three conditions: the notice stays with all copies, it stands in the documentation, and a changed file says that it was changed. After the part on warranty, lines 2409 to 2412 say that the name of a copyright holder is not used in advertising without written leave. The second read of `reviewer` named these lines, and the main agent read lines 2369 to 2412 on 2026-12-30. No earlier answer.
 - **New: the notice of the University of Southern California** in the same four packages of Kerberos, tied to the rules on export. No earlier answer.
 - **New: four more notices in the same four packages with the words "WITHIN THAT CONSTRAINT"**, which tie the permission to the rules on export: Apple (line 475), FundsXpress (from line 124), M.I.T.
   with Basch and Lehman Brothers (from line 883), and CyberSAFE with M.I.T. (from line 1142). The read put the one of Apple under case 2, by inference. It gave the three others **no case**. No earlier answer.
