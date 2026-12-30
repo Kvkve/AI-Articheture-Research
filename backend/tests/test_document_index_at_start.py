@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -95,11 +96,35 @@ def test_the_database_of_the_users_is_no_index(index_file: Path) -> None:
     assert "python -m app.build_document_index" in message
 
 
-@pytest.mark.parametrize("content", ["", "No database, only some text. " * 40])
-def test_a_file_that_is_no_database_is_no_index(index_file: Path, content: str) -> None:
-    index_file.write_text(content)
+def test_an_empty_file_is_no_index(index_file: Path) -> None:
+    index_file.write_text("")
 
     assert "no index of documents" in message_of_the_failed_start()
+
+
+def test_the_message_for_a_file_that_is_no_database_has_the_reason(
+    index_file: Path,
+) -> None:
+    index_file.write_text("No database, only some text. " * 40)
+
+    message = message_of_the_failed_start()
+
+    assert "SQLite cannot read it: file is not a database" in message
+    assert str(index_file) in message
+    assert "POC_DOCUMENT_INDEX_FILE" in message
+    assert "python -m app.build_document_index" in message
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="The user root may read every file.")
+def test_the_message_for_an_index_that_may_not_be_read_has_the_reason(
+    index_file: Path,
+) -> None:
+    index_file.chmod(0)
+
+    message = message_of_the_failed_start()
+
+    assert "SQLite cannot read it: unable to open database file" in message
+    assert "no index of documents" not in message
 
 
 def test_an_index_of_another_version_stops_the_start(index_file: Path) -> None:

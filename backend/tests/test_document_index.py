@@ -87,6 +87,18 @@ def test_a_character_with_the_code_0_is_left_out(
     assert (document.title, document.text) == ("A title", "A text")
 
 
+def test_a_byte_order_mark_is_no_part_of_the_title(
+    documents_folder: Path, index_file: Path
+) -> None:
+    # Some programs write this mark in front of the text of a UTF-8 file.
+    write_documents(documents_folder, {"wiki/d1__a.txt": "\ufeffA title\nA text"})
+
+    build_index(documents_folder, index_file)
+
+    [document] = documents_in(index_file)
+    assert (document.title, document.text) == ("A title", "A text")
+
+
 def test_the_title_and_the_text_follow_one_rule_for_a_line_break(
     documents_folder: Path, index_file: Path
 ) -> None:
@@ -340,17 +352,61 @@ def test_a_build_leaves_the_database_of_the_users_alone(
     assert list(database_file.parent.iterdir()) == [database_file]
 
 
-@pytest.mark.parametrize("content", ["", "No database, only some text. " * 40])
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        ("", "no index of documents"),
+        # The reason is in the words of SQLite.
+        ("No database, only some text. " * 40, "file is not a database"),
+    ],
+)
 def test_a_build_leaves_a_file_that_is_no_database_alone(
-    documents_folder: Path, index_file: Path, content: str
+    documents_folder: Path, index_file: Path, content: str, reason: str
 ) -> None:
     write_documents(documents_folder, TWO_DOCUMENTS)
     index_file.write_text(content)
 
-    with pytest.raises(DocumentIndexError):
+    with pytest.raises(DocumentIndexError, match=reason) as stopped:
         build_index(documents_folder, index_file)
 
+    assert str(index_file) in str(stopped.value)
     assert index_file.read_text() == content
+
+
+@pytest.mark.parametrize("ending", ["-journal", "-wal"])
+def test_a_build_stops_for_an_old_journal_next_to_the_index(
+    documents_folder: Path, index_file: Path, ending: str
+) -> None:
+    # SQLite would take this file for a journal of the new index, and write
+    # what it holds into it.
+    write_documents(documents_folder, TWO_DOCUMENTS)
+    old_journal = index_file.with_name(index_file.name + ending)
+    old_journal.write_text("What a crashed program left")
+
+    with pytest.raises(DocumentIndexError) as stopped:
+        build_index(documents_folder, index_file)
+
+    assert str(old_journal) in str(stopped.value)
+    assert old_journal.read_text() == "What a crashed program left"
+    assert list(index_file.parent.iterdir()) == [old_journal]
+
+
+@pytest.mark.parametrize("target_is_there", [True, False])
+def test_a_build_stops_for_a_link(
+    documents_folder: Path, index_file: Path, target_is_there: bool
+) -> None:
+    write_documents(documents_folder, TWO_DOCUMENTS)
+    target = index_file.with_name("target.db")
+    if target_is_there:
+        build_index(documents_folder, target)
+    index_file.symlink_to(target)
+
+    with pytest.raises(DocumentIndexError, match="is a link") as stopped:
+        build_index(documents_folder, index_file)
+
+    assert str(index_file) in str(stopped.value)
+    assert index_file.is_symlink()
+    assert target.exists() == target_is_there
 
 
 def test_a_build_leaves_a_folder_under_the_name_alone(

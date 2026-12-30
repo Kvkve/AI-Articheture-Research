@@ -758,7 +758,7 @@ Chosen: `tempfile` and `os.replace` of Python's standard library. `reuse-checker
 | `boltons`, the function `atomic_save` | BSD | 26.2.0, 2026-09-07 | It gives an open file, and SQLite needs a path |
 | `safer` | MIT | 6.1.0, 2026-10-10 | It opens streams |
 | `safewrite` | MIT | 0.1.3, 2026-08-17 | One maintainer, and it gives no path |
-| `VACUUM INTO` of SQLite | public domain | part of SQLite | It can leave a corrupt file when it is interrupted |
+| `VACUUM INTO` of SQLite | public domain | part of SQLite | By its page, the file can be corrupt when the command is interrupted "by an unplanned shutdown or power loss" |
 | The backup of SQLite | public domain | part of SQLite | It writes under the final name |
 
 - Not read: `safeatomic`.
@@ -777,3 +777,18 @@ The same check found `fts5_query` (MIT, 1.1.0). It can join the words of a query
 - https://www.sqlite.org/pragma.html: an application that uses SQLite as its file format should set the application ID to a unique integer. SQLite makes no use of the user version itself.
 - https://www.geopackage.org/guidance/getting-started: GeoPackage 1.2 and later has the application ID 0x47504B47, which is `GPKG` in ASCII, and gives its version in the user version.
 - https://raw.githubusercontent.com/sqlite/sqlite/master/magic.txt: the list of the assigned numbers. The number of this project, 0x50444F43 or `PDOC`, is not in it.
+
+### An addition to section B, of 2026-12-29: APSW and `litesearch`
+
+`reuse-checker` found both on 2026-12-29, in its check of the change. Section B says that no library read there joins the words of a free text with `OR`. These two do. Nothing was installed or run.
+
+| | APSW | `litesearch` |
+|---|---|---|
+| License | its own, in the style of zlib, or any license that the OSI approves | Apache-2.0 |
+| Maintainer | Roger Binns | not recorded |
+| Latest release | 3.55.0.0, 2026-12-14 | 0.1.66, the date was not read |
+| "Any word" (OR) | yes: the module `apsw.fts5query` has `OR`, `PHRASE` and `to_query_string` | yes: `pre()` joins with `OR` |
+| Why not taken | A new package, and the owner chose SQLite with no new package. By a reading of its source, which was not tried, its `quote()` leaves a bare `AND` or `NOT` with no quotes, so the project's quoting would stay | A new package that brings many others. It drops common words and matches the beginnings of words |
+| Links | https://pypi.org/project/apsw/ and https://rogerbinns.github.io/apsw/textsearch.html | https://pypi.org/project/litesearch/ |
+
+So the choice of section B stays: the module `sqlite3` with the SQL as the documentation of FTS5 shows it. What changes is the reason. It is not that nothing joins with `OR`, but that a new package would save a few lines and leave the quoting to the project.

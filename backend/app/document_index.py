@@ -68,6 +68,7 @@ HOW_TO_BUILD = (
     "From the folder backend, this command builds an index: "
     "uv run python -m app.build_document_index <folder of the set> <index file>"
 )
+LEFT_ALONE = "It was left as it is. Name another file for the index."
 
 
 class DocumentIndexError(Exception):
@@ -97,12 +98,7 @@ def build_index(documents_folder: Path, index_file: Path) -> int:
     An older index under the same name is replaced only by a whole new one.
     """
     check_fts5()
-    # The version may be another one: that is why somebody builds it again.
-    if index_file.exists() and read_marks(index_file)[0] != APPLICATION_ID:
-        raise DocumentIndexError(
-            f"{index_file} is there already and is no index of documents. "
-            "It was left as it is."
-        )
+    check_place(index_file)
     documents = read_documents(documents_folder)
 
     index_file.parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +112,39 @@ def build_index(documents_folder: Path, index_file: Path) -> int:
         write_index(new_file, documents)
         os.replace(new_file, index_file)
     return len(documents)
+
+
+def check_place(index_file: Path) -> None:
+    """Stop a build that could harm another file, or get harm from one."""
+    # os.replace would put the index in the place of the link, and the file
+    # that the link names would stay as it was.
+    if index_file.is_symlink():
+        raise DocumentIndexError(
+            f"{index_file} is a link, which is not replaced. Name the file itself."
+        )
+    # SQLite finds the journal of a database by its name. What a crashed
+    # program left of another database would be read into the new index.
+    for ending in ("-journal", "-wal"):
+        old_journal = index_file.with_name(index_file.name + ending)
+        if old_journal.exists():
+            raise DocumentIndexError(
+                f"{old_journal} is the journal of another database, and SQLite "
+                f"would read it into the index. {LEFT_ALONE}"
+            )
+    if not index_file.exists():
+        return
+    try:
+        application_id, _ = read_marks(index_file)
+    except sqlite3.Error as error:
+        raise DocumentIndexError(
+            f"{index_file} is there already, and SQLite cannot read it: {error}. "
+            f"{LEFT_ALONE}"
+        ) from error
+    # The version may be another one: that is why somebody builds it again.
+    if application_id != APPLICATION_ID:
+        raise DocumentIndexError(
+            f"{index_file} is there already and is no index of documents. {LEFT_ALONE}"
+        )
 
 
 def read_documents(documents_folder: Path) -> list[Document]:
@@ -152,7 +181,9 @@ def read_text_file(file: Path) -> Document:
             f"The name of {file} must be an id, then __, then the rest."
         )
     try:
-        content = file.read_text(encoding="utf-8")
+        # "sig" is the byte order mark that some programs write in front of the
+        # text. It would become the first character of the title.
+        content = file.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as error:
         raise DocumentIndexError(f"{file} is not UTF-8.") from error
 
@@ -199,14 +230,9 @@ def open_index(index_file: Path) -> sqlite3.Connection:
 
 def read_marks(index_file: Path) -> tuple[int, int]:
     """Return the application_id and the user_version of a file."""
-    try:
-        with closing(open_index(index_file)) as connection:
-            [application_id] = connection.execute("PRAGMA application_id").fetchone()
-            [version] = connection.execute("PRAGMA user_version").fetchone()
-    except sqlite3.Error:
-        # The file is no database, or it cannot be opened. So it has no marks,
-        # as a database that nobody marked.
-        return 0, 0
+    with closing(open_index(index_file)) as connection:
+        [application_id] = connection.execute("PRAGMA application_id").fetchone()
+        [version] = connection.execute("PRAGMA user_version").fetchone()
     return application_id, version
 
 
@@ -229,7 +255,14 @@ def check_index(index_file: Path) -> None:
     named = f"POC_DOCUMENT_INDEX_FILE names {index_file}"
     if not index_file.is_file():
         raise DocumentIndexError(f"{named}, but no file is there. {HOW_TO_BUILD}")
-    application_id, version = read_marks(index_file)
+    try:
+        application_id, version = read_marks(index_file)
+    except sqlite3.Error as error:
+        # The reason of SQLite tells a file that is no database from one that
+        # the backend is not allowed to read.
+        raise DocumentIndexError(
+            f"{named}, but SQLite cannot read it: {error}. {HOW_TO_BUILD}"
+        ) from error
     if application_id != APPLICATION_ID:
         raise DocumentIndexError(
             f"{named}, which is no index of documents. {HOW_TO_BUILD}"
