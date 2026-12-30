@@ -2,13 +2,12 @@
 
 Step 4 of task 9, part C. Date: 2026-12-30. The plan is in `docs/tasks.md`.
 
-**This note has the first half only: what is inside Syft itself. Syft has not run.** `AGENTS.md` asks that the
-parts inside a tool are read and recorded before its first run, and that the owner is asked first when terms of
-a certain kind are found. Such terms were found, so the work stopped here. The second half comes after the
-owner's answer.
+The note has two halves. The first is the record of what is inside Syft itself. `AGENTS.md` asks that the parts inside a
+tool are read and recorded before its first run. The second half is what Syft found.
 
 `implementer` did this work with tools, on files that the main agent had fetched. `researcher` read four modules at
-their sources and compared the ways to find a license. Nobody judged what follows from a license.
+their sources, compared the ways to find a license, and read the patent text of Google at its sources. Nobody judged
+what follows from a license.
 
 ## Result in short
 
@@ -18,32 +17,42 @@ their sources and compared the ways to find a license. Nobody judged what follow
 - The files of the tool name a license for the standard library only. So two public services were asked, with the
   owner's yes. deps.dev names a license for 272 of the 273, and ClearlyDefined had data for 157.
 - 235 modules are plain: deps.dev names one license, it is in the list, and ClearlyDefined names the same one or
-  has no data. 38 modules are not plain. An agent read four of these 38 at their sources. For the other 34, and for the 235
-  plain ones, the terms are as the services name them, and nobody read the files.
-- **For the owner, asked first: a patent text of Google in four modules**, `golang.org/x/exp`, `golang.org/x/time`,
-  `golang.org/x/xerrors` and `google.golang.org/protobuf`. The license of their code is BSD-3-Clause. The patent text
-  gives more rights, free of charge, and it ends when the user sues over patents. The note of step 2 counts the same kind
-  of text in the browser and in `ffmpeg` as terms for which the owner is asked first. So it counts here too.
+  has no data. 38 modules are not plain. An agent read four of these 38 at their sources, and in four more
+  the file `PATENTS`. For all others the terms are as the services name them, and nobody read their license files, but for the file `PATENTS` of eight plain modules.
+- **Asked first, and answered: a patent text of Google** in the standard library of Go and in 12 modules, next to BSD-3-Clause. It gives
+  the use of patents free of charge and for good. It names no group of users and no purpose. It ends only for one who starts a patent suit about
+  this implementation of Go. **The owner agreed on 2026-12-30 that Syft runs in the sandbox.** The text goes into the list of step 5.
 - No other part of the program is known to limit who may use it or for what. Some files of tests in the source of the modules may have such terms.
   They are not in the program, by inference.
 - To tell, with no question: six points, such as a line "borrowed from cespare" in `xxhash`. See "For the owner".
-- **Not done: the image, the packages of Debian against `dpkg-query -W`, and the compiled files.**
+- **Syft ran for the first time after this record was written, only in the sandbox that refuses every connection.** No run said that it could not reach a server.
+- **What had to stay unread stayed unread.** Syft met 8,303 of the 8,398 files of the image. The 95 that it did not meet are the 82 files of the runtime of the SDK and the 13
+  compiled files of the ODBC driver of Microsoft, and no other.
+- **The packages of Debian: the same 103 as `dpkg-query -W`,** with the same versions and architectures. No difference.
+- **The licenses of Debian from Syft are not usable as a record.** The report of the first word holds in 1.58.0: of 390 lines `License:` with more than one word, in 33 packages, only the first word is kept.
+  For 18 packages, `libcrypt1` among them, Syft names no license and gives only a hash of the file.
+- The packages of Python: the same 41 and `pip`. Next to them Syft names Python 3.13.18 itself and six small programs for Windows in `pip`.
+- **No compiled file that Syft read holds a list of its parts.** This covers the two files `.node` of npm, the five wheels with Rust, the browser, `ffmpeg` and the image. A made-up file with such a list was found, so the reader works.
+- **Left unseen: the inside of 826 compiled files of the image and of 389 of the checks,** and the folder of the runtime.
 
 ## The programs
 
 | Program | Version | What for |
 |---|---|---|
-| Syft, for macOS on ARM | 1.58.0, by the names of the files and by the list of modules inside the program | **not run** |
+| Syft, for macOS on ARM | 1.58.0, commit `0849d9ac0695f61ecbfa508ae7371db90d35ddea`, built 2026-12-16 with go1.27.5, by `syft version` | the packages of the image, and the lists of parts inside compiled files |
 | ScanCode Toolkit (`scancode-toolkit-mini`) | 33.0.0 | the three files of text of the archive, and the texts of four licenses from its own data |
 | `jq`, of macOS | 1.7.1 | the list of parts, and the answers of the two services |
 | `curl`, of macOS | 8.7.1 | the downloads and the requests, by the main agent |
 | `shasum`, `tar`, `file`, `strings`, `grep`, `awk`, `cut`, `sort`, `comm`, `cmp`, `join` | as macOS 15.7.8 has them | |
 
-In this note `W` is the folder of the repository, `Y` the scratch folder of Syft, and `T` the folder of the trial of ScanCode
-Toolkit. A restart of the computer clears `Y` and `T`.
+In this note `W` is the folder of the repository, `Y` the scratch folder of Syft, `T` the folder of the trial of ScanCode
+Toolkit, `A` and `B` the scratch folders of part A and part B, and `I` the unpacked image. `L` is `Y/part_c/second_half`. A restart of the computer clears all but `W`.
 
 - `Y`: `/private/tmp/claude-501/s/676557744641/scratchpad/syft`
 - `T`: `/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial`
+- `A`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4`
+- `B`: `/private/tmp/claude-501/s/676557744641/scratchpad/task9_step4_b`
+- `I`: `A/volume/amd64-task9-f4e2631`
 
 ## Syft itself
 
@@ -179,6 +188,7 @@ semicolon between them. For ClearlyDefined, "AND" is its own word, and `LicenseR
 `dco-1.1`, `unknown-license-reference`, and the two on the public domain.
 
 "Read" says whether an agent read the module at its source. **Where it says "no", the terms are as the two services name them, and nobody read the files.**
+A name of a file in this column means that only this file was read. These four cells were written by hand, after the script had made the rows.
 
 | Module | Version | deps.dev | ClearlyDefined | Read |
 |---|---|---|---|---|
@@ -215,10 +225,10 @@ semicolon between them. For ClearlyDefined, "AND" is its own word, and `LicenseR
 | `go.opentelemetry.io/otel/sdk/metric` | `v1.47.0` | Apache-2.0; BSD-3-Clause | no data | no |
 | `go.opentelemetry.io/otel/trace` | `v1.47.0` | Apache-2.0; BSD-3-Clause | no data | no |
 | `go.yaml.in/yaml/v3` | `v3.0.6` | MIT; Apache-2.0 | no data | no |
-| `golang.org/x/exp` | `v0.0.0-20260410095643-746e56fc9e2f` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | no |
-| `golang.org/x/time` | `v0.16.0` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | no |
-| `golang.org/x/xerrors` | `v0.0.0-20231012003039-104605ab7028` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | no |
-| `google.golang.org/protobuf` | `v1.36.12` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | no |
+| `golang.org/x/exp` | `v0.0.0-20260410095643-746e56fc9e2f` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | `PATENTS` |
+| `golang.org/x/time` | `v0.16.0` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | `PATENTS` |
+| `golang.org/x/xerrors` | `v0.0.0-20231012003039-104605ab7028` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | `PATENTS`, `LICENSE` |
+| `google.golang.org/protobuf` | `v1.36.12` | BSD-3-Clause | BSD-3-Clause AND google-patent-license-golang | `PATENTS`, `LICENSE` |
 | `howett.net/plist` | `v1.0.1` | BSD-2-Clause-Views; BSD-3-Clause | BSD-2-Clause-Views AND BSD-3-Clause | no |
 
 By kind:
@@ -259,23 +269,78 @@ By the read of `researcher`, on 2026-12-30, through a web tool that gives extrac
 
 ### The patent text of Google
 
-ScanCode Toolkit has the text under the key `google-patent-license-golang`, in the category "Patent License". `implementer` read it there. The files `PATENTS` of the
-four modules were not opened by anyone. That they hold this text is the word of ClearlyDefined.
+**What was known before the question.** ClearlyDefined names the text for four modules: `golang.org/x/exp`, `golang.org/x/time`, `golang.org/x/xerrors` and
+`google.golang.org/protobuf`. ScanCode Toolkit has the text under the key `google-patent-license-golang`, in the category "Patent License". `implementer` read it there.
 
-What the text says, in plain words: Google gives everyone the right to use, change and pass on this implementation of Go under the patents of Google, free of charge
-and with no end. It does not cover patents that are touched only because somebody changed the code. The right ends for a user who starts a patent suit about this
-implementation of Go.
+**What `researcher` read at the sources, on 2026-12-30.** This is its read, and `implementer` opened none of the pages. Each page came through a web tool with a small model in between. For some files
+it gave the exact text, and for others a summary. "Inference" is the mark of `researcher`.
 
-- The code of the four modules is under BSD-3-Clause, by both services. The patent text adds rights and has conditions.
-- It names no group of users and no purpose. `researcher` found no rating for the patent text of Google that comes with `libvpx`, which is a text of the same kind and
-  title. For this one nobody looked.
-- **Why it is counted as "asked first".** In `what_the_packages_of_the_checks_and_the_browser_hold.md`, "Asked first" has a row for `libvpx` in the browser: "A
-  patent grant of Google that ends when the taker sues". `researcher` read such texts as an agreement of a company. Point 39 of `docs/status.md`
-  counts the seven parts with a patent text among those for which `AGENTS.md` asks for the owner's answer. The same kind of text gets the same case here.
-- One thing is different. Those tools were in use before the text was found, and an exception of the owner covers them until step 5. Syft has not run yet.
-- **There may be more modules with it.** deps.dev does not name the text for the four, so its silence says nothing about others. ClearlyDefined has no data for eight more
-  modules of `golang.org/x`: `crypto`, `mod`, `net`, `sync`, `sys`, `term`, `text` and `tools`. For `golang.org/x/oauth2` it has data and names BSD-3-Clause only.
-  The list of parts names only BSD-3-Clause for the standard library. Whether these have a file `PATENTS` is unverified.
+A file `PATENTS` is at the root of 13 of the 15 things that it looked at. All 13 are the same file, byte for byte: the lists of the files at GitHub give the same hash
+`733099041f84fa1e58611ab2e11af51c1f26d1d2`, and 1,303 bytes. **So the standard library and 12 modules have it, and not only the four.** The versions are those that are in Syft.
+
+| Module | Version read | `PATENTS` at the root | Text seen as | Links |
+|---|---|---|---|---|
+| Go standard library | `go1.27.5` | yes | read in full | [tree](https://api.github.com/repos/golang/go/git/trees/go1.27.5), [file](https://go.googlesource.com/go/+/refs/tags/go1.27.5/PATENTS) |
+| `golang.org/x/exp` | commit `746e56fc9e2f` | yes | read in full | [tree](https://api.github.com/repos/golang/exp/git/trees/746e56fc9e2f), [file](https://github.com/golang/exp/blob/746e56fc9e2f/PATENTS) |
+| `golang.org/x/time` | `v0.16.0` | yes | read in full | [tree](https://api.github.com/repos/golang/time/git/trees/v0.16.0), [file](https://github.com/golang/time/blob/v0.16.0/PATENTS) |
+| `golang.org/x/xerrors` | commit `104605ab7028` | yes | read in full, but for the title line, which the web tool left out | [tree](https://api.github.com/repos/golang/xerrors/git/trees/104605ab7028), [file](https://go.googlesource.com/xerrors/+/104605ab7028/PATENTS) |
+| `google.golang.org/protobuf` | `v1.36.12` | yes | read in full | [tree](https://api.github.com/repos/protocolbuffers/protobuf-go/git/trees/v1.36.12), [file](https://github.com/protocolbuffers/protobuf-go/blob/v1.36.12/PATENTS) |
+| `golang.org/x/crypto` | `v0.59.0` | yes | read in full | [tree](https://api.github.com/repos/golang/crypto/git/trees/v0.59.0), [file](https://go.googlesource.com/crypto/+/refs/tags/v0.59.0/PATENTS) |
+| `golang.org/x/mod` | `v0.43.0` | yes | read in full | [tree](https://api.github.com/repos/golang/mod/git/trees/v0.43.0), [file](https://raw.githubusercontent.com/golang/mod/v0.43.0/PATENTS) |
+| `golang.org/x/net` | `v0.63.0` | yes | read in full | [tree](https://api.github.com/repos/golang/net/git/trees/v0.63.0), [file](https://github.com/golang/net/blob/v0.63.0/PATENTS) |
+| `golang.org/x/sync` | `v0.25.0` | yes | summary only; the hash is the same | [tree](https://api.github.com/repos/golang/sync/git/trees/v0.25.0), [file](https://github.com/golang/sync/blob/v0.25.0/PATENTS) |
+| `golang.org/x/sys` | `v0.50.0` | yes | read in full | [tree](https://api.github.com/repos/golang/sys/git/trees/v0.50.0), [file](https://github.com/golang/sys/blob/v0.50.0/PATENTS) |
+| `golang.org/x/term` | `v0.48.0` | yes | summary only; the hash is the same | [tree](https://api.github.com/repos/golang/term/git/trees/v0.48.0), [file](https://github.com/golang/term/blob/v0.48.0/PATENTS) |
+| `golang.org/x/text` | `v0.44.0` | yes | read in full | [tree](https://api.github.com/repos/golang/text/git/trees/v0.44.0), [file](https://raw.githubusercontent.com/golang/text/v0.44.0/PATENTS) |
+| `golang.org/x/tools` | `v0.53.0` | yes | read in full | [tree](https://api.github.com/repos/golang/tools/git/trees/v0.53.0), [file](https://github.com/golang/tools/blob/v0.53.0/PATENTS) |
+| `golang.org/x/oauth2` | `v0.37.0` | **no** | `LICENSE` only | [tree](https://api.github.com/repos/golang/oauth2/git/trees/v0.37.0) |
+| `google.golang.org/api` | `v0.299.0` | **no** | `LICENSE` only | [tree](https://api.github.com/repos/googleapis/google-api-go-client/git/trees/v0.299.0) |
+
+The same text is at [go.dev/PATENTS](https://go.dev/PATENTS). Every link of this section was opened on 2026-12-30.
+
+What the text says, and the words that decide it, from the [file at go1.27.5](https://go.googlesource.com/go/+/refs/tags/go1.27.5/PATENTS):
+
+- **Who gets what.** Google gives "You" a patent license to make, use, sell, change and pass on the contents of this implementation of Go. It is "no-charge, royalty-free" and
+  "perpetual, worldwide, non-exclusive". The file does not define "You".
+- **What it covers.** Only patent claims that Google can license and that this implementation necessarily infringes. A claim that is infringed only because somebody changed the code is not
+  covered. "This implementation" means "the copyrightable works distributed by Google as part of the Go project". The file does not say whether protobuf-go, which is in another
+  organization at GitHub, is a part of that project (inference).
+- **Limits on users or on purposes.** None was found. The limits are on which patent claims are covered.
+- **When it ends.** For one who starts, orders or agrees to a patent suit that says that this implementation of Go infringes a patent, "as of the date such litigation is filed". Others keep
+  their rights (inference). Only "any patent rights granted to you under this License" end. So the license of the code, BSD-3-Clause, does not end by it (inference from both files). "this License" is not
+  defined in the file.
+- **What a user must do.** No step of acceptance, no signature and no notice was found. The words are "Google hereby grants to You".
+- **The file `LICENSE`** has no word on patents. It was read in full for [Go](https://raw.githubusercontent.com/golang/go/go1.27.5/LICENSE), [xerrors](https://raw.githubusercontent.com/golang/xerrors/104605ab7028/LICENSE)
+  and [protobuf-go](https://raw.githubusercontent.com/protocolbuffers/protobuf-go/v1.36.12/LICENSE). The other ten have the same `LICENSE` as Go, by its hash.
+
+How others rate it:
+
+- **No rating of this text was found** at the [Open Source Initiative](https://opensource.org/licenses), the [Free Software Foundation](https://www.gnu.org/licenses/license-list.html) or the
+  [Blue Oak Council](https://blueoakcouncil.org/list). The Free Software Foundation has an entry for WebM, another project of Google with a patent text built alike, and calls all of its license free. That is not a rating of the text of Go (inference).
+- SPDX has no name for it, in the [licenses](https://spdx.org/licenses/) and in the [exceptions](https://spdx.org/licenses/exceptions-index.html). It has one for the text of WebM. ScanCode has a [key of its own](https://scancode-licensedb.aboutcode.org/google-patent-license-golang.html).
+  A thread on the legal list of SPDX spoke of such an exception (a search result only; the page gave an error).
+- Debian has Go in its area `main`, and its [copyright file of Go 1.24](https://sources.debian.org/src/golang-1.24/1.24.4-1/debian/copyright/) holds an older wording of the grant (inference: older). [Its rule](https://www.debian.org/doc/debian-policy/ch-archive.html) is that every package in `main` is free by the
+  guidelines of Debian. The file for [`golang.org/x/sys`](https://sources.debian.org/src/golang-golang-x-sys/0.50.0%2Bdfsg-1/debian/copyright/) names BSD-3-Clause, and no mention of `PATENTS` was found in it.
+- Fedora names [Go](https://packages.fedoraproject.org/pkgs/golang/golang/) as "BSD-3-Clause AND LicenseRef-Fedora-Public-Domain", with no word on the patent text.
+- No criticism of the text was found, by two searches and these pages.
+
+**What `researcher` did not read.** The exact words of the files of `x/sync` and `x/term`. Files `PATENTS` in folders below the root, which matters most for the two modules with none at the root. The modules as they are
+built into Syft: it read the sources at the same versions. Other modules of Syft, outside these 15. The mailing lists of the Open Source Initiative and of the Free Software Foundation, the thread at SPDX, and the
+table of allowed licenses, the legal mailing list and the build file of `golang` at Fedora. The copyright file of Debian for a newer Go than 1.24.
+
+**Why the owner was asked first.** In `what_the_packages_of_the_checks_and_the_browser_hold.md`, "Asked first" has a row for `libvpx` in the browser: "A
+patent grant of Google that ends when the taker sues". Point 39 of `docs/status.md` counts the seven parts with a patent text among those for which `AGENTS.md` asks for the owner's answer. The same
+kind of text gets the same case here. One thing was different: those tools were in use before the text was found, and Syft had never run. So the work stopped before the first run.
+
+**The owner's answer, of 2026-12-30, in the question dialog.** As the main agent handed it on:
+
+- The question, in short: the standard library of Go and 12 modules of Google inside Syft carry a patent text of Google. It gives the use of patents free of charge and for good, with no limit on who uses the
+  software or for what, and it ends only for one who starts a patent suit over this code of Go. Syft has never run. May it run in the sandbox that refuses every connection, to finish the two reads of step 4 that are left?
+- The three options: agree to the run, which was the recommendation; do not run it, and record the two criteria as gaps; or set it aside until the list of step 5.
+- **The answer: "同意运行 (Recommended)".** The text of that option: Syft reads the unpacked image and the compiled files in the sandbox, and the patent text goes into the list of step 5 as usual, where the owner decides on it
+  with the other terms.
+- **What it covers:** the patent text of Google in the standard library of Go and in the modules of Go inside Syft, for this run. **What it does not cover:** any other part under terms that limit who may use it or for what, or
+  under no free or open-source license, and any other tool.
 
 ### What else the answers name, file by file
 
@@ -312,28 +377,236 @@ The rule in `AGENTS.md` has three kinds of parts that are not under a license of
 
 | Kind | Parts |
 |---|---|
-| Terms that limit who may use a part or for what, or that are no free or open-source license: **the owner is asked first** | The patent text of Google in four modules, for the reason above |
+| Terms that limit who may use a part or for what, or that are no free or open-source license: **the owner is asked first** | The patent text of Google in the standard library of Go and in 12 modules. The owner was asked, and agreed to the run |
 | No license named, or not clear which terms hold: **the owner is told** | The six points under "To tell, no question" |
 | A free or open-source license that the list does not have: recorded | `xi2/xz`: public domain, by a clear statement of its authors. `go-digest`: CC-BY-SA-4.0, which `AGENTS.md` counts as free for a text. ImageMagick for `xxhash`, if it is no false match. GPL-2.0-or-later for `tools-golang` as one side of a choice |
 
-## Not done
+## How Syft was run
 
-Nothing below has been started. No small trial, no script for the sandbox and no list of the readers was made either.
+`T/scripts/syft_in_sandbox.sh` starts the program. It uses the sandbox of ScanCode Toolkit, `T/scripts/no_network.sb`, which refuses every connection and every write outside `T`. The text of each script is
+under "The small files of this read".
 
-- How Syft runs in the sandbox, and what shows that it makes no connection.
-- The image: the packages of Debian against `dpkg-query -W`, with `libcrypt1` and `perl-base`; the packages of Python; other packages.
-- The compiled files: the two packages of npm, the browser, `ffmpeg` and the wheels.
-- The list of what is left unseen.
+```sh
+zsh T/scripts/syft_in_sandbox.sh syft_version version
+zsh T/scripts/syft_in_sandbox.sh syft_help_scan scan --help
+zsh T/scripts/syft_in_sandbox.sh syft_settings_default config
+zsh T/scripts/syft_in_sandbox.sh syft_catalogers_all cataloger list -o json
+zsh T/scripts/syft_in_sandbox.sh syft_catalogers_image cataloger list -o json --override-default-catalogers image
+zsh T/scripts/syft_in_sandbox.sh syft_catalogers_directory cataloger list -o json --override-default-catalogers directory
+zsh T/scripts/syft_in_sandbox.sh syft_catalogers_directory_npm cataloger list -o json --override-default-catalogers directory --select-catalogers +javascript-package-cataloger
+```
 
-So the sections "What part C adds" of the notes of part A and part B still hold: Syft has not run.
+### No connection
+
+Two things show it:
+
+- **The sandbox.** It refuses every connection. The trial of ScanCode Toolkit tried that with a small script. So Syft could not have made one, whatever its settings are.
+- **The settings.** Every run over a folder had `-vv`, and then the log begins with the settings that hold. They were the same in each run: `check-for-app-update: false`, `enrich: []`, and no value (`null`) for
+  `golang.search-remote-licenses`, `javascript.search-remote-licenses`, `python.search-remote-licenses`, `java.use-network` and `cpp.vcpkg-allow-git-clone`. The output of `syft config` says "By default all enrichment is disabled". The look for a new version is on by default, and
+  the script switches it off. No option that switches one of the others on was given.
+
+`grep` for `dial tcp`, `no such host`, `operation not permitted` and `connection` in the logs of all runs finds nothing. So no run printed that it could not reach a server. Syft made empty folders for its cache in `T/cache/syft`.
+
+### The readers
+
+Syft calls a reader a "cataloger". It has 71. For an image it takes 38, and for a folder 61. With the reader for packages of npm it is 62.
+
+- For the image: `alpm-db`, `apk-db`, `apple-app-bundle`, `binary-classifier`, `bitnami`, `cargo-auditable-binary`, `conan-info`, `dotnet-deps-binary`, `dotnet-packages-lock`, `dpkg-db`, `elf-binary-package`, `file-content`, `file-digest`, `file-executable`, `file-metadata`, `gguf`, `go-module-binary`, `graalvm-native-image`, `homebrew`, `java-archive`, `java-jvm`, `javascript-package`, `linux-kernel`, `lua-rock`, `nix`, `pe-binary-package`, `perl-cpan-installed`, `php-composer-installed`, `php-interpreter`, `php-pear-serialized`, `portage`, `python-installed-package`, `r-package`, `rpm-db`, `ruby-installed-gemspec`, `safetensors`, `snap`, `wordpress-plugins`.
+- For the other folders: `alpm-db`, `apk-db`, `apple-app-bundle`, `binary-classifier`, `cargo-auditable-binary`, `cocoapods`, `conan`, `conda-meta`, `dart-pubspec`, `dart-pubspec-lock`, `deb-archive`, `dotnet-deps-binary`, `dotnet-packages-lock`, `dpkg-db`, `elf-binary-package`, `elixir-mix-lock`, `erlang-otp-application`, `erlang-rebar-lock`, `file-content`, `file-digest`, `file-executable`, `file-metadata`, `gguf`, `github-action-workflow-usage`, `github-actions-usage`, `go-module-binary`, `go-module-file`, `graalvm-native-image`, `haskell`, `homebrew`, `java-archive`, `java-gradle-lockfile`, `java-jvm`, `java-pom`, `javascript-lock`, `linux-kernel`, `lua-rock`, `nix`, `opam`, `pe-binary-package`, `perl-cpan-installed`, `perl-cpan-meta`, `php-composer-lock`, `php-interpreter`, `php-pear-serialized`, `portage`, `python-installed-package`, `python-package`, `r-package`, `rpm-archive`, `rpm-db`, `ruby-gemfile`, `ruby-gemspec`, `rust-cargo-lock`, `safetensors`, `snap`, `swift-package-manager`, `swipl-pack`, `terraform-lock`, `vcpkg-manifest`, `wordpress-plugins`.
+
+Both have the four readers for compiled files: `cargo-auditable-binary`, `elf-binary-package`, `binary-classifier` and `go-module-binary`. The first one reads the list that a file built from Rust can carry.
+
+### The small trial
+
+A folder of made-up files, in `T/inputs/syft_trial/`, tried the patterns and the links first. It has made-up packages of Python in a folder that stands for the runtime and in one next to the driver, files such as `libexample-1.2.so.3.4` and
+`example.rll`, and four links that lead out of the folder, two with an absolute target and two with `../`. All four lead to a thing that is there.
+
+| Run | What the result named |
+|---|---|
+| With no pattern and no `--base-path` | every file of the folder, also those that stand for the runtime and the driver. Nothing behind a link |
+| With the four patterns and `--base-path` | no file of the two groups. Nothing behind a link. The `.dist-info` folders, the readme and `mssql_py_core/example.abi3.so` were still there |
+
+- The first run shows that the trial can see a file that is not left out.
+- `./product/copilot-runtime` leaves out the folder and all below it. The longer form with `/**` was not needed.
+- **On links.** The help says of `--base-path`: "no links will be followed above this directory". In the trial Syft did not follow the links without it either: it takes the target of a link as a path below the folder. The option was given in every real run.
+- By default Syft writes only the files of a package into its result. The setting `file.metadata.selection: all` in `T/scripts/syft_settings.yaml` makes it write every file that it met. So the result can prove what was not met.
+
+A second trial tried the reader for Rust. `make_file_with_list.py` writes a tiny made-up file with a list of two parts, as `cargo auditable` puts it: packed JSON in a section `.dep-v0`. **Syft named both parts, with `cargo-auditable-binary-cataloger`.** So when it finds none
+in a real file, that is not because the reader does not work. The form of such a list is the own knowledge of `implementer`, and Syft read it.
+
+## The image
+
+```sh
+zsh T/scripts/syft_in_sandbox.sh syft_image scan dir:I --base-path I -c T/scripts/syft_settings.yaml --override-default-catalogers image \
+  --exclude './product/copilot-runtime' --exclude '**/site-packages/mssql_python_odbc/**/*.so*' \
+  --exclude '**/site-packages/mssql_python_odbc/**/*.rll' --exclude '**/site-packages/mssql_python/**/*.so*' -vv -o json
+```
+
+2 seconds, no error. The result is `T/results/syft_image.json`, in the JSON form of Syft.
+
+**Why the folder and not an archive.** By the read of `reuse-checker` of the code of Syft 1.58.0, Syft loads a whole image first and applies `--exclude` after that. Then its loader would handle the bytes of the runtime of the SDK. Over a folder, a path that is left out is passed by. The main agent chose
+the folder for this. An archive of `docker save` was not tried.
+
+### What was left out, and the proof
+
+| Left out | Files | Why |
+|---|---|---|
+| `product/copilot-runtime` | 82 | The plan: the binary of the runtime is not opened. A pattern cannot bring one file back, so `LICENSE.md` is left out too. ScanCode Toolkit read it in part A |
+| `mssql_python/ddbc_bindings.*.so` | 4 | They belong to one of the two packages for the ODBC driver of Microsoft, whose terms forbid to take the software apart |
+| `mssql_python_odbc/libs/linux/`: `libmsodbcsql-18.6.so.2.1`, `libodbcinst.so.2` and `msodbcsqlr18.rll`, three copies each | 9 | the same |
+
+```sh
+P=product/backend/.venv/lib/python3.13/site-packages; J=T/results/syft_image.json
+(cd I; find product/copilot-runtime -type f; find $P/mssql_python $P/mssql_python_odbc -type f \( -name '*.so*' -o -name '*.rll' \)) | LC_ALL=C sort > L/left_out.txt
+(cd I; find . -type f | sed 's|^\./||') | LC_ALL=C sort > L/image_all_files.txt
+jq -r '.files[]|select(.metadata.type=="RegularFile")|.location.path|ltrimstr("/")' $J | LC_ALL=C sort > L/image_files_met.txt
+jq -r '.artifacts[].locations[]|.path,.accessPath' $J | sed 's|^/||' | LC_ALL=C sort -u > L/image_locations.txt
+LC_ALL=C comm -12 L/left_out.txt L/image_files_met.txt
+LC_ALL=C comm -12 L/left_out.txt L/image_locations.txt
+LC_ALL=C comm -23 L/image_all_files.txt L/image_files_met.txt | diff - L/left_out.txt
+LC_ALL=C comm -23 L/image_locations.txt L/image_all_files.txt
+jq -r '.files[]|select(.metadata.type=="SymbolicLink")|.metadata.linkDestination' $J | grep -v '^I'
+```
+
+- The two `comm -12` print nothing: none of the 95 is in `.files[]` or in a location of a package.
+- **The files on the disk that Syft did not meet are the 95, and no other.** `diff` prints nothing. 8,398 less 95 is 8,303, the number of files in the result. The log says the same: "file digests cataloger processed 8303 files".
+- No location lies outside the folder. The fourth `comm` prints three paths, the copyright files of `libgcc-s1`, `libstdc++6` and `libncursesw6`. Their folders are links inside the image, and Syft gives the real path next to them.
+- All 842 links are in the result as links only, and the target that Syft gives for each lies below the folder.
+- **The names of the 13 files do stand in the result**, in the records of the two packages of Python. Syft copies the lines of the file `RECORD`, which is text. The files were not opened.
+
+### The packages of Debian
+
+```sh
+jq -r '.artifacts[]|select(.type=="deb")|[.name,.version,.metadata.architecture]|@tsv' T/results/syft_image.json | LC_ALL=C sort > L/debian_syft.tsv
+LC_ALL=C sort A/lists/debian_true.tsv | LC_ALL=C comm -3 - L/debian_syft.tsv
+```
+
+**`comm` prints nothing. Syft names the same 103 packages as `dpkg-query -W`, with the same version and architecture.** So there is no difference to explain. Both read the same record: each of the 103 has the location `/var/lib/dpkg/status`.
+
+ScanCode Toolkit has one more, `debian`, from an example file in `ca-certificates`. It takes each path `debian/copyright` for the record of a package, and Syft takes its packages from the file `status`.
+
+**One package shows only with another setting.** The log says that `elf-binary-package-cataloger` found one package. It is not in the result, because Syft leaves out a compiled file that a package of Debian owns. With `exclude-binary-overlap-by-ownership: false`, in a second run named `syft_image_overlap`, it is `systemd` 252.39-1~deb12u2, of
+the type `deb`, from a note inside `libsystemd.so.0.35.0` and `libudev.so.1.7.5`. `systemd` is the name of the source package. The packages in the image are `libsystemd0` and `libudev1`, and both are in the 103.
+
+### The licenses of the packages of Debian
+
+**The report of the first word holds in Syft 1.58.0.** The first word of each line `License:` was taken from the copyright files with `sed` and held against the names that Syft gives.
+
+```sh
+jq -r '.artifacts[]|select(.type=="deb")|[.name,(.locations[]|select(.path|endswith("/copyright"))|.path)]|@tsv' T/results/syft_image.json > L/copyright_files.tsv
+zsh L/first_words.sh L/copyright_files.tsv I > L/first_words.tsv
+jq -r '.artifacts[]|select(.type=="deb")|.name as $n|.licenses[]|select(.type=="declared")|[$n,.value]|@tsv' T/results/syft_image.json | LC_ALL=C sort -u > L/syft_words.tsv
+LC_ALL=C comm -3 L/first_words.tsv L/syft_words.tsv
+# for each copyright file: the lines "Format:", the lines "License:", and those of them with more than one word
+grep -c '^Format:' <file>; grep -cE '^License:' <file>; grep -cE '^License: +[^ ]+ +[^ ]' <file>
+```
+
+- 85 of the 103 packages have a machine-readable copyright file, with a line `Format:`. These have 1,643 lines `License:`. **390 of them, in 33 packages, have more than one word, and Syft keeps the first word only.** No name of a license in the result has a blank in it.
+- Of the 471 pairs of a package and a first word, Syft has 469. The two others: `none` for `liblzma5`, which names no license, and `CC0-1.0` for `perl-base`. In that file the two lines are "License:  CC0-1.0", with two blanks. **Syft misses such a line.** That the second blank is the reason is an inference.
+- Syft has 132 more pairs. Each of them is a name such as `GPL-2` for which the same file points to `/usr/share/common-licenses/`. A search for each of the 132 found that path.
+- **18 packages have no line `Format:`, and for exactly these Syft names no license.** It gives the SHA-256 of the copyright file in the place of a name: `base-files`, `debian-archive-keyring`, `gcc-12-base`, `libc-bin`, `libc6`, `libcrypt1`, `libgcc-s1`, `libgcrypt20`, `libgnutls30`, `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`,
+  `libkrb5support0`, `libselinux1`, `libsemanage-common`, `libsemanage2`, `libstdc++6` and `libtasn1-6`. All 18 files point to `/usr/share/common-licenses/`, and Syft does not use that for them.
+
+| Package | ScanCode Toolkit, in part A | Syft |
+|---|---|---|
+| `libcrypt1`, from `libxcrypt` | A whole expression: LGPL-2.1 or later, BSD, 0BSD, public domain, GPL with exceptions, and `fsf-ap` | **No name.** `sha256:5a5e7ca0e9f3f9679977e3a3e9ede45ad92885a3297ea78e766979f9866c5a16`, which is the hash of the copyright file. The file is not machine-readable |
+| `perl-base` | A whole expression with the choices, such as `gpl-1.0-plus OR artistic-perl-1.0`. The terms of `REGCOMP` are found by their text | 25 single names with no word on how they go together. Line 107, "REGCOMP, and GPL-1+ or Artistic", gives `REGCOMP,` with the comma. The 165 lines "GPL-1+ or Artistic" give `GPL-1+`, so the choice is lost. `Artistic` is there from other lines. `CC0-1.0` is missing |
+
+**So for the terms of the packages of Debian the record stays that of ScanCode Toolkit and of the read of `researcher`.** Syft is a check of the names and versions only.
+
+### The other packages
+
+```sh
+jq -r '.artifacts[]|select(.type=="python")|[.name,.version]|.[0]|=(ascii_downcase|gsub("[-_.]+";"-"))|@tsv' T/results/syft_image.json | LC_ALL=C sort > L/python_syft.tsv
+jq -Rr 'split("\t")|[(.[1]|ascii_downcase|gsub("[-_.]+";"-")),.[2]]|@tsv' A/lists/python_amd64-task9-f4e2631.tsv | LC_ALL=C sort > L/python_true.tsv
+LC_ALL=C comm -3 L/python_true.tsv L/python_syft.tsv
+jq -c '.artifacts[]|select(.type!="deb" and .type!="python")|[.name,.version,.foundBy,[.locations[].path]]' T/results/syft_image.json
+```
+
+- **Python: 42 packages, the 41 of part A and `pip` 26.2.2. `comm` prints nothing.** Syft writes names in small letters with `-`, such as `pyjwt` for `PyJWT`, so both lists were brought to that form first.
+- The copies of other packages inside `pip/_vendor` are not in the result. They have no `.dist-info` folder with a file `METADATA`, and that file is what the reader looks for.
+- Licenses: for 40 of the 42 Syft takes the name from the metadata. For `microsoft-copilot-sdk` it gives MIT, from the line that ScanCode Toolkit missed. For `pwdlib` it takes MIT from the text of the license file. **For `mssql-python`, whose metadata names no license, it gives only a hash of the file `LICENSE`.** That
+  file has the terms of Microsoft next to MIT, by part A. For `mssql-python-odbc` it gives "Other/Proprietary License".
+- For `mssql-python-rs` it gives MIT, and does not say that there is no license file.
+
+| Another package | Reader | File | Why `dpkg-query` and the metadata of Python do not have it |
+|---|---|---|---|
+| `python` 3.13.18 | `binary-classifier`, which knows some programs by a pattern in their text | `usr/local/bin/python3.13` and `libpython3.13.so.1.0` | It is built from source in the base image, and no record of a package names it. Part A has it. No license is named |
+| `Simple Launcher` 1.1.0.14, six times | `pe-binary-package`, which reads the version inside a program for Windows | six files `.exe` in `pip/_vendor/distlib/` | They are files of `pip`. No license is named. The note of part B has such six files of `pip` 25.0, with no terms named |
+
+With the setting of the second run the `binary-classifier` also names `bash` 5.2.15, `gzip` 1.12, `krb5` 1.20.1, `openssl` 3.0.22 and `util-linux` 2.38.1. Each is a file of a package of Debian that is in the 103, so the first run leaves them out. There is no package of npm, Go or Rust in the result.
+
+## The compiled files
+
+```sh
+# for each <name> and <folder>; for the two packages of npm also: --select-catalogers '+javascript-package-cataloger'
+zsh T/scripts/syft_in_sandbox.sh <name> scan dir:<folder> --base-path <folder> -c T/scripts/syft_settings.yaml -vv -o json
+find B/unpacked/scan B/browser B/ffmpeg B/npm/*_unpacked -name '*msodbc*' -o -name '*odbcinst*' -o -name '*ddbc*' -o -iname '*mssql*'
+```
+
+`find` printed nothing: no file of the two packages of Microsoft is in these folders. So no pattern was needed.
+
+| Run | Folder | Files | Compiled files that Syft knows | Packages that Syft names | List of parts inside a file |
+|---|---|---|---|---|---|
+| `syft_npm_rolldown` | `B/npm/rolldown_unpacked` | 3 | 1 | `@rolldown/binding-linux-x64-gnu` 1.2.19, MIT, by `javascript-package`, from `package.json` | **none** |
+| `syft_npm_lightningcss` | `B/npm/lightningcss_unpacked` | 4 | 1 | `lightningcss-linux-x64-gnu` 1.33.0, MPL-2.0, by the same reader, from `package.json` | **none** |
+| `syft_browser` | `B/browser` | 287 | 5 | none | **none** |
+| `syft_ffmpeg` | `B/ffmpeg` | 2 | 1 | none | **none** |
+| `syft_wheels` | `B/unpacked/scan` | 5,621 | 376 | the 26 wheels, by `python-installed-package`, from `METADATA`; and `node` 24.21.0, by `binary-classifier`, from `playwright/driver/node`, with no license | **none** |
+| `syft_image` | the image | 8,303 | 812 | see above | **none** |
+
+**The files of Rust.** In each run the log says "discovered 0 packages" for `cargo-auditable-binary-cataloger`:
+
+| File | A list inside? | A list next to it, in the wheel? |
+|---|---|---|
+| `rolldown-binding.linux-x64-gnu.node` | no | no |
+| `lightningcss.linux-x64-gnu.node` | no | no |
+| `tiktoken` | no | no. By part B, its text names eleven packages of Rust |
+| `ast_serialize`, `jiter`, `rpds_py`, `ruff` | no | yes: 96, 47, 17 and 330 parts, read with `jq` in part B |
+| in the image: `cryptography`, `pydantic_core`, `mssql_py_core.abi3.so` | no | yes: read with `jq` in part A |
+
+**A second look, with another tool.** `grep` searched the name of the section, `.dep-v0`, in the 389 compiled files of the checks and in the 813 of the image that were not left out. **No file has it.** In the made-up file it finds it. This also covers six files that Syft does not take for a program: `python.o` in the image, two files
+`.obj` of `greenlet`, two files `.a` of `numpy`, and `webp_codec.wasm` of `playwright`.
+
+```sh
+# L/grep_files.txt: the 381 files of B/lists/compiled_files_wheels.txt, the two .node, and each file of the browser and of ffmpeg that `file` calls ELF
+tr '\n' '\0' < L/grep_files.txt | LC_ALL=C xargs -0 grep -l -a -F '.dep-v0'
+LC_ALL=C comm -13 L/left_out.txt A/lists/compiled_files.txt > L/image_compiled_read.txt
+(cd I; tr '\n' '\0' < L/image_compiled_read.txt | LC_ALL=C xargs -0 grep -l -a -F '.dep-v0')
+```
+
+## What is left unseen
+
+For none of these files did ScanCode Toolkit or Syft give a list of the parts inside. What they hold is not guessed here.
+
+| Where | Files | Count |
+|---|---|---|
+| The image | of packages of Debian | 717 |
+| The image | of Python itself: 78 modules, `libpython3.13.so.1.0`, `libpython3.so`, `python3.13` and `python.o` | 82 |
+| The image | of six packages of Python: `charset-normalizer` and `mssql-python-rs` two each, `argon2-cffi-bindings`, `cffi`, `cryptography` and `pydantic_core` one each | 8 |
+| The image | the programs for Windows in `pip` | 6 |
+| The image | left out: of `mssql-python` and `mssql-python-odbc` | 13 |
+| **The image, together** | | **826** |
+| The image | the folder of the runtime of the SDK: 82 files, and nobody counted which are compiled | not counted |
+| The checks | of the 26 wheels, 233 of them of `mypy`, 45 of `pandas`, 40 of `pyarrow` and 22 of `numpy` | 381 |
+| The checks | the two files `.node` of npm | 2 |
+| The checks | the browser and its four libraries | 5 |
+| The checks | `ffmpeg-linux` | 1 |
+| **The checks, together** | | **389** |
+
+- For seven wheels a list of parts lies next to the file: `cryptography`, `pydantic_core` and `mssql-python-rs` in the image, and `ast_serialize`, `jiter`, `rpds_py` and `ruff` in the checks. It says what the makers name, and not what is in the file.
+- For the browser and for some wheels, such as `numpy` and `pyarrow`, a license file names parts. The notes of part A and part B have them.
+- Syft gives a name and a version for `python3.13` and `node`. That is no list of their parts.
+- The compiled files of the eight wheels that the image and the checks share are counted in the image only.
+- The plan names `cargo-about` as the reserve for the parts of Rust. It needs Rust and downloads, so the owner is asked first. It was not used.
 
 ## For the owner
 
-### Asked first
+### Asked first, and answered
 
-| Part | The fact that decides it |
-|---|---|
-| Syft 1.58.0: `golang.org/x/exp`, `golang.org/x/time`, `golang.org/x/xerrors` and `google.golang.org/protobuf` | A patent text of Google next to BSD-3-Clause. It gives rights free of charge, and it ends when the user starts a patent suit about the code. More modules of `golang.org/x` may have it |
+| Part | The fact that decides it | The answer |
+|---|---|---|
+| Syft 1.58.0: the standard library of Go; `crypto`, `exp`, `mod`, `net`, `sync`, `sys`, `term`, `text`, `time`, `tools` and `xerrors` of `golang.org/x`; and `google.golang.org/protobuf` | A patent text of Google next to BSD-3-Clause. It gives rights free of charge, limits no user and no purpose, and ends for one who starts a patent suit about this implementation of Go. No rating was found | On 2026-12-30: Syft may run in the sandbox. The text itself waits for the list of step 5 |
 
 ### To tell, no question
 
@@ -346,18 +619,28 @@ So the sections "What part C adds" of the notes of part A and part B still hold:
 | The files of the table "What else the answers name" | Other terms, or terms that the service could not name. Most are tests and readmes. Two texts on tests may limit the use |
 | Data that the program may hold besides modules | No file of the tool names any |
 
+From the runs of Syft, also with no question:
+
+| Part | The fact that decides it |
+|---|---|
+| `rolldown-binding.linux-x64-gnu.node`, `lightningcss.linux-x64-gnu.node` and the compiled file of `tiktoken` | Built from Rust, with no list of parts inside or next to them. What is built into the first two stays unseen |
+| The six programs for Windows in `pip` 26.2.2 in the image, `Simple Launcher` 1.1.0.14 | Syft names no license for them |
+
 ## For the list of step 5
 
-The patent text of Google in the modules of Go inside Syft, next to the seven patent texts of step 2.
+- The patent text of Google in the standard library of Go and in 12 modules inside Syft, next to the seven patent texts of step 2.
+- From the runs of Syft: no new part under other terms. What is left unseen is above.
 
 ## Who read what
 
 - **Read by a tool.** ScanCode Toolkit read the three files of text of the archive. `grep` took the modules out of the program, and `strings` its text. `jq` read the list of parts and the
   546 saved answers. The two services had read the files of the modules before, with their own tools.
+  Syft read the image, the two packages of npm, the browser, `ffmpeg` and the 26 wheels. `grep` searched the compiled files for the name of one section.
 - **Read by `implementer` itself.** The lines of `README.md` on licenses. The texts of the patent license and of the Developer Certificate of Origin, in the data of ScanCode Toolkit. The rows of the 38
   modules. The list of files with licenses, but for those of `licensecheck`. `implementer` is an agent.
-- **Read by `researcher`.** Four modules at their sources, in part, and the pages on the seven ways.
-- **Not read by anyone.** The files of the other 269 modules. The files `PATENTS`. The code of the program.
+- **Read by `researcher`.** Four modules at their sources, in part, and the pages on the seven ways. The file `PATENTS` of 12 more modules and of the standard library, three files `LICENSE`, and pages on how others rate the text.
+- **Read by `reuse-checker`.** The code and the documentation of Syft 1.58.0, in extracts. What this note takes from it: the order in which Syft loads an image and leaves out files.
+- **Not read by anyone.** The inside of the compiled files under "What is left unseen". The files of the other 257 modules. For two of them, `golang.org/x/oauth2` and `google.golang.org/api`, `researcher` saw the names of the files at the root. The code of the program.
 
 ## The small files of this read
 
@@ -489,7 +772,147 @@ for key in sys.argv[1:]:
     print(license.text)
 ```
 
+### The runs of Syft
+
+`syft_in_sandbox.sh`:
+
+```sh
+#!/bin/zsh
+# syft_in_sandbox.sh <name> <arguments of Syft>: starts Syft in the sandbox that refuses every connection and every write outside T.
+# The output goes to results/<name>.json, and what Syft says about its work to results/<name>.log.
+set -eu
+T=/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial
+Y=/private/tmp/claude-501/s/676557744641/scratchpad/syft
+name=$1; shift
+start=$(date +%s)
+# The folder of T is also the working folder, so that Syft finds no settings file of the owner.
+cd $T/tmp
+env -i HOME=$T/home PATH=/usr/bin:/bin TMPDIR=$T/tmp XDG_CACHE_HOME=$T/cache XDG_CONFIG_HOME=$T/home/.config \
+  LANG=en_US.UTF-8 SYFT_CHECK_FOR_APP_UPDATE=false \
+  sandbox-exec -f $T/scripts/no_network.sb $Y/unpacked/syft "$@" > $T/results/$name.json 2> $T/results/$name.log
+echo "$name: ended without error, $(( $(date +%s) - start )) seconds" | tee -a $T/results/times.log
+```
+
+`syft_settings.yaml`:
+
+```yaml
+# Syft writes every file that it met into the result, and not only the files of a package. So the result shows which files it did not meet.
+file:
+  metadata:
+    selection: all
+```
+
+`syft_settings_overlap.yaml`:
+
+```yaml
+# As syft_settings.yaml, and Syft also keeps the compiled programs that it knows when a package of Debian owns the same file.
+file:
+  metadata:
+    selection: all
+package:
+  exclude-binary-overlap-by-ownership: false
+```
+
+`make_syft_trial.sh`:
+
+```sh
+#!/bin/zsh
+# make_syft_trial.sh: a small folder of made-up files that tries the patterns and the links before the real runs.
+# Each place holds a made-up package of Python, so that a file that is read shows in the result by its name.
+set -eu
+T=/private/tmp/claude-501/s/644203369904/scratchpad/scanner_trial
+F=$T/inputs/syft_trial/folder
+O=$T/inputs/syft_trial/outside
+S=$F/product/backend/.venv/lib/python3.13/site-packages
+package() { # <folder> <name>
+  mkdir -p $1/$2-1.0.dist-info
+  printf 'Metadata-Version: 2.1\nName: %s\nVersion: 1.0\nLicense: MIT\n' $2 > $1/$2-1.0.dist-info/METADATA
+}
+mkdir -p $F/product/copilot-runtime/inner $S/mssql_python $S/mssql_python_odbc/libs/linux/rhel/x86_64/lib $S/mssql_python_odbc/libs/linux/rhel/x86_64/share $S/mssql_py_core $O $F/etc
+package $S mssql_python_odbc; package $S mssql_python; package $S kept
+package $F/product/copilot-runtime/inner in_the_runtime
+package $O behind_absolute_link; package $O behind_relative_link
+echo runtime > $F/product/copilot-runtime/runtime.node
+echo license > $F/product/copilot-runtime/LICENSE.md
+echo library > $S/mssql_python_odbc/libs/linux/rhel/x86_64/lib/libexample-1.2.so.3.4
+echo messages > $S/mssql_python_odbc/libs/linux/rhel/x86_64/share/example.rll
+echo text > $S/mssql_python_odbc/libs/linux/rhel/readme.txt
+echo module > $S/mssql_python/example.cpython-313.so
+echo kept > $S/mssql_py_core/example.abi3.so
+echo 'file outside' > $O/outside.txt
+ln -s $O/behind_absolute_link-1.0.dist-info $S/behind_absolute_link-1.0.dist-info
+ln -s $O/outside.txt $F/etc/absolute
+ln -s ../../../../../../../outside/behind_relative_link-1.0.dist-info $S/behind_relative_link-1.0.dist-info
+ln -s ../../outside/outside.txt $F/etc/relative
+```
+
+`make_file_with_list.py`:
+
+```python
+"""Writes a tiny made-up ELF file that carries a list of parts as `cargo auditable` puts it: zlib-packed JSON in the section `.dep-v0`.
+
+It is no program and is never started. It tries whether the reader of Syft finds such a list.
+Use: make_file_with_list.py <new file>
+"""
+import json
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+parts = {"packages": [
+    {"name": "made-up-part", "version": "1.2.3", "source": "crates.io", "kind": "runtime", "dependencies": []},
+    {"name": "made-up-program", "version": "0.1.0", "source": "local", "kind": "runtime", "dependencies": [0], "root": True},
+]}
+packed = zlib.compress(json.dumps(parts).encode())
+names = b"\0.dep-v0\0.shstrtab\0"
+header_size, section_size = 64, 64
+packed_at = header_size
+names_at = packed_at + len(packed)
+sections_at = names_at + len(names)
+
+# The head: 64 bits, little endian, a shared object for x86-64, with three sections. The third holds the names.
+head = b"\x7fELF" + bytes([2, 1, 1, 0]) + bytes(8)
+head += struct.pack("<HHIQQQIHHHHHH", 3, 62, 1, 0, 0, sections_at, 0, header_size, 0, 0, section_size, 3, 2)
+
+
+def section(name_at, kind, start, size):
+    return struct.pack("<IIQQQQIIQQ", name_at, kind, 0, 0, start, size, 0, 0, 1, 0)
+
+
+sections = section(0, 0, 0, 0) + section(names.index(b".dep-v0"), 1, packed_at, len(packed)) + section(names.index(b".shstrtab"), 3, names_at, len(names))
+Path(sys.argv[1]).write_bytes(head + packed + names + sections)
+```
+
+`first_words.sh`:
+
+```sh
+#!/bin/zsh
+# first_words.sh <list with a tab: package, copyright file> <folder of the image>: the first word of each line "License:" of each machine-readable copyright file.
+set -eu
+while IFS=$'\t' read -r package file; do
+  grep -q '^Format:' $2$file || continue
+  sed -n -E 's/^License: *([^ ]+).*/\1/p' $2$file | sed "s|^|$package	|"
+done < $1 | LC_ALL=C sort -u
+```
+
+The two trials. `F` is `T/inputs/syft_trial/folder`, and `G` is `T/inputs/syft_trial_list`:
+
+```sh
+zsh T/scripts/make_syft_trial.sh
+zsh T/scripts/syft_in_sandbox.sh syft_trial_control scan dir:F -c T/scripts/syft_settings.yaml --override-default-catalogers image -vv -o json
+# syft_trial: the same with --base-path F and the four --exclude of the image
+jq -r '.artifacts[]|.name+"  "+([.locations[].path]|join(" "))' T/results/syft_trial.json; jq -r '.files[]?.location.path' T/results/syft_trial.json
+uv run --no-sync python T/scripts/make_file_with_list.py G/made_up.so
+zsh T/scripts/syft_in_sandbox.sh syft_trial_list scan dir:G --base-path G -c T/scripts/syft_settings.yaml -vv -o json
+```
+
+`syft_image_overlap` is the run over the image with `syft_settings_overlap.yaml` in the place of `syft_settings.yaml`.
+
 ## New files in the scratch folders
 
-- In `T`: `inputs/syft_text_files/` with three files, `results/syft_text_files.json` and `.log`, `results/syft_license_texts.txt`, and one more line in `results/times.log`. No script of `T` was changed.
+- In `T`: `inputs/syft_text_files/` with three files, `results/syft_text_files.json` and `.log`, `results/syft_license_texts.txt`, and one more line in `results/times.log`.
 - In `Y/part_c/`: the scripts `not_plain.sh`, `rows.sh`, `files_with_licenses.sh` and `license_texts.py`, and the lists that they and the commands above write.
+- From the runs, in `T`: `scripts/syft_in_sandbox.sh`, `syft_settings.yaml`, `syft_settings_overlap.yaml`, `make_syft_trial.sh` and `make_file_with_list.py`; `inputs/syft_trial/` and `inputs/syft_trial_list/`; in `results/`, a file `.json` and a file `.log` for each run named
+  above, and for `syft_help`, `syft_help_cataloger` and `syft_help_config`; more lines in `results/times.log`; and the empty cache of Syft in `cache/syft/`. No script that was there before was changed.
+- From the runs, in `Y`: `part_c/second_half/`, with `first_words.sh`, the lists that the commands above write, and the scripts that put the text into the documents.

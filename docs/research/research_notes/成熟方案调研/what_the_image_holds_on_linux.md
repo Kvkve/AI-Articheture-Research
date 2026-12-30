@@ -1305,8 +1305,9 @@ Latex2e on that page: "It is not a proof."
 
 ## What part C adds
 
-Syft has not run, so the second list of the packages of Debian is still missing. The main agent fetched Syft 1.58.0
-on 2026-12-30, with the owner's yes, and has not run it.
+Syft 1.58.0 ran over the unpacked image on 2026-12-30, in the same sandbox, without the runtime of the SDK and the compiled files of the driver of Microsoft. It names the same 103 packages of Debian as `dpkg-query -W`,
+and the same 41 packages of Python and `pip`, with no difference. Its licenses for Debian do not replace those of this note, because it keeps only the first word of a line `License:`, and no compiled file that it read holds a list of its parts.
+The note: `docs/research/research_notes/成熟方案调研/what_syft_holds_and_what_it_finds.md`.
 
 ## Who read what
 

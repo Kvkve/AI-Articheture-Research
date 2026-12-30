@@ -978,9 +978,8 @@ Both readings stand here. Nobody has decided between them. `implementer` made th
 
 ## What part C adds
 
-Syft has not read the compiled files yet. These wait for it: the 381 compiled files of the 26 wheels, of which five are of Rust by their text (`ast_serialize`, `jiter`,
-`rpds_py`, `ruff` and `tiktoken`); the compiled files of the eight wheels of part A, but for those under the terms of Microsoft; the two `.node` files of
-npm; the program and the four libraries of the browser; and `ffmpeg-linux`.
+Syft 1.58.0 read the compiled files of the 26 wheels, of the two packages of npm, of the browser and of `ffmpeg` on 2026-12-30, in the sandbox. None of the 389 holds a list of its parts, also not the seven files of Rust, so what is inside them stays
+unseen. The compiled files of the eight wheels of part A were read with the image, but for those under the terms of Microsoft. The note: `docs/research/research_notes/成熟方案调研/what_syft_holds_and_what_it_finds.md`.
 
 ## Who read what
 
