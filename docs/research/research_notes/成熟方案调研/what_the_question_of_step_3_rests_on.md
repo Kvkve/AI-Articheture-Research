@@ -129,8 +129,10 @@ check of one header are the places where browsers could differ. Both are inferen
 ### What the comparison lacks
 
 The rule "Use mature outside work first" in `AGENTS.md` asks for more on each candidate than
-the reads found. `reuse-checker` named these gaps on 2026-12-30. Nothing was read to close
-them.
+the reads found. `reuse-checker` named the general gaps on 2026-12-30: the use by others, most release
+dates, the download sizes of Firefox and WebKit, who builds each candidate, what data leaves
+the machine, and the candidate with Selenium. The gaps of each single candidate below were
+worked out by `implementer` from the read of `researcher`. Nothing was read to close them.
 
 | Candidate | What is missing |
 |---|---|
@@ -148,7 +150,7 @@ tool, so the browser test would be written again. Selenium is under Apache-2.0. 
 Mozilla is at 0.37.1 of 2026-07-20, with its license not verified. Mozilla gives its Firefox
 programs out under MPL-2.0.
 
-The comparison is enough to ask whether the browser stays for now. Before another browser is
+The question of step 3 asks only whether the browser stays for now. Before another browser is
 chosen, `researcher` completes it, and the owner is asked again with the complete comparison.
 
 ### How others treat the build of Chrome for Testing
@@ -569,8 +571,9 @@ if len(sys.argv) > 4:
         print(f"    {size:>10}  {file}")
 ```
 
-Its own are the platform names for Linux, the markers of each platform, and the sums. Nothing
-gives the names and the markers for another machine than the one that runs the script. The
+Its own are the platform names for Linux, the markers of each platform, and the sums. `packaging`
+does not give the names and the markers for another machine than the one that runs the
+script; uv and pip work them out inside for a named platform. The
 names are right for this estimate, by `reuse-checker`. Where the script could go wrong:
 
 - On a Linux with musl in the place of glibc. The names are for glibc only.
