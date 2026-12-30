@@ -95,6 +95,20 @@ describe('readAnswerStream', () => {
     ])
   })
 
+  it('reads the message that names a document that was read', async () => {
+    const messages = await readAll([
+      'data: {"type":"text","text":"Until May."}\n\n',
+      'data: {"sourceId":"d1","mediaType":"text/plain","title":"The <b>bridge</b>","type":"source-document"}\n\n',
+      'data: {"type":"end"}\n\n',
+    ])
+
+    expect(messages).toEqual([
+      { type: 'text', text: 'Until May.' },
+      { type: 'source-document', sourceId: 'd1', mediaType: 'text/plain', title: 'The <b>bridge</b>' },
+      { type: 'end' },
+    ])
+  })
+
   it('reads a message cut in two chunks', async () => {
     const messages = await readAll(['data: {"type":"te', 'xt","text":"Hello"}\n\n'])
 
@@ -209,6 +223,19 @@ describe('readAnswerStream', () => {
     await expect(readAll(['data: {"type":"error"}\n\n'])).rejects.toBeInstanceOf(StreamFormatError)
     await expect(readAll(['data: {"type":"reasoning"}\n\n'])).rejects.toBeInstanceOf(StreamFormatError)
   })
+
+  it.each(['sourceId', 'mediaType', 'title'])(
+    'reports a "source-document" whose field %s is missing or is not a text',
+    async (field) => {
+      const whole = { type: 'source-document', sourceId: 'd1', mediaType: 'text/plain', title: 'The bridge' }
+      // JSON.stringify leaves a field out when its value is undefined.
+      const missing = JSON.stringify({ ...whole, [field]: undefined })
+      const wrongType = JSON.stringify({ ...whole, [field]: 7 })
+
+      await expect(readAll([`data: ${missing}\n\n`])).rejects.toBeInstanceOf(StreamFormatError)
+      await expect(readAll([`data: ${wrongType}\n\n`])).rejects.toBeInstanceOf(StreamFormatError)
+    },
+  )
 
   it('reports JSON that is not an object with a type', async () => {
     await expect(readAll(['data: [1, 2]\n\n'])).rejects.toBeInstanceOf(StreamFormatError)

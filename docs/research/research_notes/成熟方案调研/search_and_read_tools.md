@@ -587,6 +587,24 @@ All cells are READ unless marked.
 - Data that leaves: none found. Cost: none found for this package; MUI X also sells Pro and Premium [C2].
 - Problems: alpha. The README calls it unstable and says the API will change [C12] READ.
 
+#### Ant Design X, a fourth component
+
+`reuse-checker` found this one on 2026-12-29, when it checked the change of the page (step 3 of task 6, second pull request). `researcher` did not compare it. `reuse-checker` read its pages through a tool that sums a page up. An `implementer` wrote this part from its report and opened no page. Nothing was installed or run.
+
+- `Sources` of Ant Design X: https://x.ant.design/components/sources
+- The page of the component does not show most of the facts below. `reuse-checker` read these pages for them, each through the same tool, on 2026-12-29:
+  - the `a` element: https://raw.githubusercontent.com/ant-design/x/main/packages/x/components/sources/Sources.tsx (the branch `main`, not the tag of 2.10.0)
+  - the license, `antd` 6, `mermaid` and the code highlighter: https://registry.npmjs.org/@ant-design/x/latest
+  - the date of the release: https://api.github.com/repos/ant-design/x/releases/latest
+  - the stars: https://github.com/ant-design/x
+  - the downloads: https://api.npmjs.org/downloads/point/last-week/@ant-design/x
+- License: MIT. Latest release: 2.10.0 of 2026-10-29.
+- Use: 4.9k stars on GitHub, and 173,210 downloads from npm from 2026-12-22 to 2026-12-28, for the whole package.
+- An item needs a `title`, and its `url` is optional. Each item is drawn as an `a` element, also with no address.
+- It needs `antd` 6 and its styles. It brings `mermaid` and a code highlighter.
+- Not in the report: the maintainer, criticism, the cost, and what data leaves the machine.
+- It does not fit, by the judgment of `reuse-checker`: the page has no such styles, and these documents have no address. So the result below holds for the four.
+
 #### Result for the plan (INFERENCE)
 
 The plan's choice (none of the three) still holds. Each one needs a styling system that the page lacks, or is deprecated or alpha. `ChatMessageSources` could show plain titles, but it adds Material UI for one heading and one list.
