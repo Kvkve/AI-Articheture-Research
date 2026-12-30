@@ -14,7 +14,13 @@ from conftest import STAND_IN_WAIT_SECONDS, wait_until_free
 from model_stand_in import ModelStandIn, ToolResult
 from pydantic import BaseModel
 
-from app.agent import TOOL_FAILED_TEXT, Agent, AnswerPiece, HistoryMessage
+from app.agent import (
+    TOOL_FAILED_TEXT,
+    Agent,
+    AnswerPiece,
+    HistoryMessage,
+    ReportedToolCall,
+)
 from app.agent_tool import AgentTool
 from app.config import Settings
 
@@ -273,7 +279,18 @@ def test_the_history_of_a_conversation_with_a_tool_call_has_only_the_messages(
 
     assert asyncio.run(steps()) == [
         HistoryMessage(role="user", text="Which word?"),
-        HistoryMessage(role="assistant", text="The word is maple."),
+        HistoryMessage(
+            role="assistant",
+            text="The word is maple.",
+            tool_calls=[
+                ReportedToolCall(
+                    "read_note",
+                    {"name": "trees"},
+                    worked=True,
+                    result="The note trees says: maple.",
+                )
+            ],
+        ),
     ]
 
 
