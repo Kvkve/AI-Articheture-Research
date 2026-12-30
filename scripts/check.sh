@@ -31,6 +31,14 @@ step() {
 # "--no-sync" stops uv from installing anything here.
 python_tool=(uv run --no-sync --project "$backend")
 
+# How many worker processes "-n auto" starts in the two long pytest steps. The
+# variable belongs to the plugin pytest-xdist. Without it, the plugin counts the
+# processors, and in another way in each of the two projects: with psutil where
+# that is installed, which is only in evaluation/. On the owner's computer,
+# more than 6 gave no gain on 2026-12-29. A value that is already set is kept,
+# and 0 runs the tests one after another, with no worker.
+export PYTEST_XDIST_AUTO_NUM_WORKERS="${PYTEST_XDIST_AUTO_NUM_WORKERS:-6}"
+
 step "Document map"
 "${python_tool[@]}" python "$repository_root/scripts/check_document_map.py"
 
@@ -52,7 +60,7 @@ step "Python: mypy (backend and scripts)"
 "${python_tool[@]}" mypy --config-file "$python_config" backend scripts
 
 step "Python: pytest (backend and scripts)"
-(cd "$backend" && uv run --no-sync pytest)
+(cd "$backend" && uv run --no-sync pytest -n auto)
 
 # The project evaluation/ has an environment of its own, because the product
 # does not hold Inspect. So its tools run from its folder, with its Python. Its
@@ -75,7 +83,7 @@ step "Evaluation: mypy"
 uv run --no-sync mypy .
 
 step "Evaluation: pytest"
-uv run --no-sync pytest
+uv run --no-sync pytest -n auto
 
 cd "$frontend"
 
@@ -98,6 +106,9 @@ npm run --silent build
 # and once as the container serves it, with the built page. A "-m" given
 # here replaces the one in addopts of backend/pyproject.toml, so only the
 # browser tests run.
+# It gets no "-n": a test here picks a port before its server starts, so two
+# tests side by side could pick the same one. Without "-n" the plugin does not
+# read its variable.
 step "Browser test of the whole product"
 (cd "$backend" && uv run --no-sync pytest -m browser)
 
