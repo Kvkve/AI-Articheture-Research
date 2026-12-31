@@ -30,6 +30,7 @@ What the figures rest on. `docs/sources.md` has the versions, the licenses and t
 | The class "not attempted" | The grader of SimpleQA, as `inspect_evals` 0.30.0 has it, run by Inspect too |
 | Cohen's kappa | `nltk` 3.10.4 |
 | The prices | `genai-prices` 0.4.1. For two rows of section 6 see "Next to the estimate" |
+| Document recall | The formula of EnterpriseRAG-Bench, followed with no code copied. The project's own `document_recall` works it out |
 | The tables | `pandas` 3.1.2 |
 
 "Sonnet" is the judge `claude-sonnet-5-6` and "Haiku" the judge `claude-haiku-5-5`. The agent was
@@ -465,6 +466,11 @@ These are the main agent's readings, and no results.
   - That note calls this way "the official protocol". The `methodology.md` of the dataset, at the link
     in section 3, says that correctness and completeness are judged apart, and gives no figure that
     joins them. Which of the two is right was not looked into in this change.
+  - The two may not conflict. The same older note says that the headline score on the Hugging Face
+    card of the dataset is the mean over the questions of correctness times completeness. With a
+    verdict of yes or no for correctness, that is completeness when the answer is judged correct, and
+    0 else. So the joined figure may come from the card. `implementer` pointed this out. Nobody read
+    the card again for this change.
 - Reading: the class "not attempted" is not the same as "the model said that it does not know". The
   controls show it: most texts that answer another question get this class too.
 
@@ -473,7 +479,7 @@ These are the main agent's readings, and no results.
 - No person read an answer or a verdict. No source that the project found measured the judge of this
   dataset against people.
 - Whether the official way of the dataset joins correctness and completeness in one figure. Section 7
-  has the two sources that do not say the same.
+  has the two sources that do not say the same, and what may join them.
 - The prices are from a price list and not from the invoice.
 - The kappa for correctness rests on 3 answers judged right among 42. It says little about hard
   cases. A run with documents will have more answers that are nearly right.

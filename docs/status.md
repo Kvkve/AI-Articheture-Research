@@ -575,7 +575,7 @@ They are not urgent. The points of "What waits for the owner" come first.
 - For step 4 of task 6: `runner.run_in_order` never passes `--document-set`, so it can start only runs with no knowledge. A day with documents needs a way to pass the set.
 - For the plan of step 4 of task 6: how a run with documents is compared with the run with no knowledge. The owner chooses it. Section 7 of `docs/research/research_notes/成熟方案调研/real_runs_results.md` has what is known, and one point on the dataset's own way that is open.
 - For the plan of step 4 of task 6 too: if a model reads the answers again, the plan first needs the comparison of what exists for such a read. Section 3 of the same note names three candidates and what was not read of them.
-- No source measured the judge of this dataset against people, and nobody in this project reads the answers. The record of every run must say so.
+- No source that the project found measured the judge of this dataset against people, and nobody in this project reads the answers. The record of every run must say so.
 - Nobody verified in step 3 of task 5: the commands by hand on Linux; two scorings of one log at the same time, where the last to write would win. A stop with Ctrl-C was tried by hand, and no test holds it. No test holds the exit code of the controls when the judge answers all with no usable verdict.
 - Of the packages of step 3, nobody read the machine code of the 85 compiled files, the terms at the outside sources that the code names, and at that time the wheels for Linux, whose files of text task 9 has read since. More such sources may be there.
 - Nobody verified in step 4 of task 5: a price against a real invoice; Linux by hand; how the diagram looks when it is drawn.
