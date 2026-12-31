@@ -2730,7 +2730,10 @@ The tasks:
           - 6, the checks that stand in for a person: holds. Built in step 3, run in this night, with the results above.
           - 7, the tests with the stand-ins: holds. Steps 1 and 2.
           - 8, no real model in `./scripts/check.sh`, and Inspect not in the product: holds. Step 1.
-          - 9, one run with no knowledge: holds, with the record above. It looked for a question that can be answered without the documents, and found none.
+          - 9, one run with no knowledge: holds, read as what the run is for. Its last half sentence can be read in two ways.
+            - The run was made, with 42 questions. The record above gives what the criterion asks: the scores, the cost, and the class "not attempted". The owner chose on 2026-12-28 to give this class, under its own name, in place of a count of answers that say that the model does not know. The class is no such count.
+            - The last half sentence is "it finds a question that can be answered without them". The run found three questions that are judged right with no documents every time: `qst_0485`, `qst_0491` and `qst_0498`. Their right answer is that the documents do not say. It found no question that the model answers right from what it knows already. `qst_0361` was judged right in 3 of 6 scorings, and `qst_0228` in 1 of its 3 repeated runs. By the subagent that read the answers, neither answer is right.
+            - Read as what the run is for, the point holds. Read as a promise that such a question is found beyond those three, it does not. Whether it counts as met is the owner's to say. `reviewer` holds that the tick of task 5 is right with this said openly. The main agent left the tick, and the owner can take it back.
           - Of the point "Step 5", all is done but the deletion of the keys, which only the owner can do and nobody has confirmed.
         - The two reads of this record: see below.
 

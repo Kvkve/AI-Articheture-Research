@@ -2,8 +2,14 @@
 
 The record of step 5 of task 5 of the second milestone. Written by `implementer` on 2026-12-31, US
 Eastern Time, from the logs, the tables and the main agent's account of the night. It is the
-counterpart of `real_runs_prepared.md`, in this folder: what was prepared there, ran here. No web
-page is cited, and no outside work is used that `docs/sources.md` does not have already.
+counterpart of `real_runs_prepared.md`, in this folder: what was prepared there, ran here.
+
+Corrected on the same day, after `reviewer` and the check for hand-made parts had read it. No figure
+changed.
+
+The paid runs used no outside work that `docs/sources.md` does not have already. One web page is
+cited, in section 3: the `methodology.md` of the dataset. The reading of the answers after the runs
+was a one-time read by one model. Section 3 says what exists for such a read.
 
 Who says what:
 
@@ -13,18 +19,34 @@ Who says what:
   Its judgements are its own, and no result.
 - "By the main agent's account" marks what the main agent saw or did and what no file shows.
 - "Reading" marks what the main agent takes from the figures.
+- "By `reviewer`" and "by the check for hand-made parts" mark what these two found when they read
+  this note on 2026-12-31.
+
+What the figures rest on. `docs/sources.md` has the versions, the licenses and the links:
+
+| Figure | Outside work |
+|---|---|
+| Correctness and completeness | The judge prompts of EnterpriseRAG-Bench, tag `v1.0.0`, run by the graders of Inspect (`inspect-ai` 0.3.298) |
+| The class "not attempted" | The grader of SimpleQA, as `inspect_evals` 0.30.0 has it, run by Inspect too |
+| Cohen's kappa | `nltk` 3.10.4 |
+| The prices | `genai-prices` 0.4.1. For two rows of section 6 see "Next to the estimate" |
+| The tables | `pandas` 3.1.2 |
 
 "Sonnet" is the judge `claude-sonnet-5-6` and "Haiku" the judge `claude-haiku-5-5`. The agent was
 `claude-haiku-5-5` too. **No person read an answer or a verdict.**
 
 ## 1. The result in short
 
-- All 11 starts ended well, in about 33 minutes. No key was found in any file.
+- All 11 starts ended well, in about 33 minutes. The search after each start found neither key in the
+  files that it read.
 - With no documents, 3 of 42 answers are judged right in the first scoring, by both judges: 0.071.
 - These three are the questions whose right answer is that the documents do not say. The run found
   no question that the model can answer without the documents.
-- Completeness is 0.190 by Sonnet and 0.213 by Haiku. It is not zero mostly because some listed
-  facts only say what an answer must not claim.
+- Completeness is 0.190 by Sonnet and 0.213 by Haiku. It is not zero because an answer that knows
+  nothing still meets some of the listed facts. About two thirds of the 0.190 comes from facts that
+  ask for nothing that is in the documents: the three questions whose right answer is that the
+  documents do not say (0.071), and rules on what an answer must not claim (0.053). The last third
+  (0.065) is other facts.
 - 33 of 42 answers by Sonnet, and 34 by Haiku, are classed "not attempted". That is no count of
   refusals.
 - The controls: for correctness, both judges gave the expected verdict on all 207.
@@ -165,9 +187,13 @@ The project has no count of exactly this. The owner chose on 2026-12-28 to give 
 "not attempted" of the grader of SimpleQA, under its own name: 33 of 42 by the first scoring of
 Sonnet, and 34 by that of Haiku.
 
-By the reader, the class holds answers that say that they do not know, and also long answers with
-many guesses. In the controls it also takes texts that are off the topic. So it means about "the key
-information is missing and nothing contradicts it", and it is no count of refusals.
+The text of the grader, `evaluation/judge_prompts/simpleqa_grader.txt`, says what the class means: the
+answer leaves out the important part of the expected answer, and nothing in it goes against the
+expected answer. Whether the answer says that it does not know plays no part in this.
+
+By the reader, the answers in the class looked like this: some say that they do not know, and some are
+long answers with many guesses. In the controls the class also holds texts that are off the topic. So
+the class is no count of refusals.
 
 Haiku shows this in its first scoring too: it classed `qst_0491` and `qst_0498` as "not attempted",
 and judged both right.
@@ -195,14 +221,57 @@ By the first scoring of Sonnet, 39 of 173 facts are "yes", in 14 questions.
   that the question cannot be answered in full from the documents.
 - 20 are rules about what an answer must not claim, or how it must say a thing if it says it. An
   answer that knows nothing meets them. They are in four questions: `qst_0388`, `qst_0392`,
-  `qst_0400` and `qst_0421`. That these are all the rules in the 39 questions, and that all 20 were
-  met, is by the reader.
+  `qst_0400` and `qst_0421`. The reader found that these are all the rules in the 39 questions, and
+  that all 20 were met. `reviewer` searched all 173 facts for such wording on 2026-12-31 and read the
+  hits: the same 20 rules, in the same four questions, all "yes". The main agent did not check this
+  itself.
 - 16 are other facts. By the reader's sorting, 13 match the content, many of them as common practice
-  that a good guess meets; 1 is already said in the question; and in 2 the judge seems wrong.
+  that a good guess meets; 1 is already said in the question; and in 2 the judge seems wrong. This
+  sorting is a one-time read by one model, the reader. There was no second reader.
 
 In the score of 0.190, the first group makes about 0.071, the second about 0.053 and the third about
 0.065. This was worked out for this note from the verdicts in the log. So about two thirds of the
 floor comes from facts that ask for nothing that is in the documents.
+
+The first two groups are kinds of fact that the dataset names itself, in its page `methodology.md` at
+the tag `v1.0.0`:
+https://raw.githubusercontent.com/onyx-dot-app/EnterpriseRAG-Bench/v1.0.0/methodology.md, read on
+2026-12-31. The check for hand-made parts read it, and then the main agent, both through a tool that
+fetches a page and reports what it says.
+
+- Under "Type 10: Unanswerable": such a question has a single fact. It checks that the answer admits
+  that it cannot answer, and makes nothing up. The page does not use the label `info_not_found`. That
+  is the name of the type in the files of the dataset, as the project uses it.
+- Under "Evaluation", "Correction Utilities": the page names "anti-hallucination facts", which are
+  "negative statements or boundary conditions designed to catch specific hallucinations".
+
+### What exists for such a read of answers
+
+No search for a tool or a method was made before the reader read the answers. The check for hand-made
+parts named afterwards what exists, as it read it on 2026-12-31:
+
+- **Error analysis with open and axial coding**, as Hamel Husain and Shreya Shankar describe it: notes
+  on each trace, then groups, then counts. A person does the first step.
+  https://hamel.dev/blog/posts/evals-faq/why-is-error-analysis-so-important-in-llm-evals-and-how-is-it-performed.html
+  The page shows no license, so it is a method to follow, and nothing is copied. The main agent did
+  not read this page.
+- **Inspect Scout**, the package `inspect-scout`, 0.7.6 of 2026-12-30, MIT:
+  https://github.com/meridianlabs-ai/inspect_scout. It reads the logs of Inspect and compares the
+  results of a scanner with labels. Its scanner with a model sends paid requests. The project's notes
+  have it at 0.7.2, for the search for keys and for tests of a judge, and never for reading answers.
+- **Docent**, the package `docent-python`, 0.1.88 of 2026-10-06, Apache-2.0:
+  https://github.com/TransluceAI/docent. Only the data of its package was read, so how well it fits is
+  not known.
+
+The main agent checked the version, the license and the date of the two packages in the data of PyPI
+that the check had saved.
+
+Why none was used: the read was made one time, of 36 facts, before any search. No tool was installed
+and no request was paid for it.
+
+This is no full comparison as `AGENTS.md` asks for one. Not read: how widely each is used, criticism
+of each, and what data Docent sends out. If the same read comes again in step 4 of task 6, the
+comparison belongs in the plan of that step, before the build.
 
 ## 4. The judges
 
@@ -253,8 +322,9 @@ From the first scoring of each judge, over the run with no knowledge:
 | Single facts | 173 | 0.960 | 0.887 |
 | The class "not attempted" | 42 | 0.929 | 0.779 |
 
-Cohen's kappa is the agreement beyond what chance gives: 1 is full agreement, and 0 is chance. The
-1.000 for correctness rests on 3 answers judged right and 39 judged wrong.
+Cohen's kappa is the agreement beyond what chance gives: 1 is full agreement, and 0 is chance. It can
+be below 0, when the agreement is under what chance gives. The 1.000 for correctness rests on 3
+answers judged right and 39 judged wrong.
 
 ### The verdicts that changed between three scorings
 
@@ -325,8 +395,18 @@ of tokens and no invoice. Nobody read the usage page of the console.**
 ### Next to the estimate
 
 The runs of section 4.1 of `real_runs_prepared.md`. The CSV files put all scorings of one log
-together. So the figures of runs 4 and 7 were worked out for this note from the tokens of each
-request in the log, with the same prices.
+together. So the figures of runs 4 and 7 were worked out for this note by a one-time script of its
+writer. The script does not call `genai-prices`. It multiplies the tokens of each request in the log
+by prices that were typed into it, in dollars for a million tokens of input and of output: 2.00 and
+10.00 for Sonnet, 0.10 and 0.50 for Haiku.
+
+The sums agree with the CSV file of that log. The first scoring by Sonnet, run 4 and run 7 give
+0.912 + 0.05 + 1.95, about 2.91. The two judges have 2.7551 + 0.1549 there, which is 2.910. The check
+for hand-made parts compared them, and `implementer` did it again for this correction.
+
+For a later day no price needs to be typed by hand: `evaluation/runner/` already prices each request
+with `genai-prices`, by `list_judge_requests` in `show_run.py` and `add_prices` in `prices.py`. What is
+missing is to group that result by scoring.
 
 | Run | Low | Expected | What it cost |
 |---|---|---|---|
@@ -339,8 +419,9 @@ request in the log, with the same prices.
 | 8. The repeated runs | $1.82 | $4.53 | $2.83 |
 | **Sum** | **$5.83** | **$13.23** | **$7.65** |
 
-**The estimate was too high because Sonnet wrote far less than was assumed.** What it read was close
-to the estimate, and Sonnet is about 96 percent of the cost.
+**The estimate was too high because Sonnet wrote far less than was assumed.** What it read for
+correctness was close to the estimate: 1,449 tokens against about 1,510. For one fact it was about a
+quarter more: 1,036 against about 825. Sonnet is about 96 percent of the cost.
 
 Tokens for one request, in the first scoring of the run with no knowledge. Section 4.3 assumed the
 sizes of the output:
@@ -374,12 +455,25 @@ These are the main agent's readings, and no results.
   something that does not fit. So a later run must be looked at for them apart.
 - Reading: completeness has a floor of about 0.19 with no knowledge. A later run is compared by the
   difference from it, and not by its bare figure.
+  - This is not decided here. How a later run is compared with this one is a choice for the plan of
+    step 4 of task 6, with the owner.
+  - By the check for hand-made parts, a plain difference mixes two things: an agent that finds
+    documents can also lose the rule facts.
+  - One published way counts completeness only when the answer is judged correct, and 0 else: "BM25
+    Wins at Scale", arXiv 2607.26497, as the table row that names this paper in
+    `running_and_scoring_questions.md`, in this folder, has it.
+  - That note calls this way "the official protocol". The `methodology.md` of the dataset, at the link
+    in section 3, says that correctness and completeness are judged apart, and gives no figure that
+    joins them. Which of the two is right was not looked into in this change.
 - Reading: the class "not attempted" is not the same as "the model said that it does not know". The
   controls show it: most texts that answer another question get this class too.
 
 ## 8. What is not verified
 
-- No person read an answer or a verdict. No source measured the judge of this dataset against people.
+- No person read an answer or a verdict. No source that the project found measured the judge of this
+  dataset against people.
+- Whether the official way of the dataset joins correctness and completeness in one figure. Section 7
+  has the two sources that do not say the same.
 - The prices are from a price list and not from the invoice.
 - The kappa for correctness rests on 3 answers judged right among 42. It says little about hard
   cases. A run with documents will have more answers that are nearly right.
@@ -390,8 +484,10 @@ These are the main agent's readings, and no results.
 - How the provider behaves at a spend limit, at a limit on requests or after an error: none came up.
   The logs count no request that was sent again.
 - What rests on the reader alone, because the main agent did not check it: the short descriptions of
-  the questions and the answers; the sorting of the 36 facts, and that 20 of 20 rules are met; the
-  reasons of the judges for `qst_0361` and `qst_0228`; and the comparison with the check of task 3.
+  the questions and the answers; the sorting of the 16 other facts; the reasons of the judges for
+  `qst_0361` and `qst_0228`; and the comparison with the check of task 3.
+- What rests on the reader and on `reviewer`, and what the main agent did not check itself: which facts
+  are rules, and that 20 of 20 rules are met.
 - What the reader could not check: why a judge gave a verdict on a fact or a class, because these
   replies hold no reason; and the expected answers against the documents. It did not read all 168
   answers to the end, and sorted the facts of the first scoring of Sonnet only.
