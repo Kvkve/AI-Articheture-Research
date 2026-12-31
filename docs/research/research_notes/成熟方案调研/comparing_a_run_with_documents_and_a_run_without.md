@@ -218,3 +218,40 @@ The owner chooses. These are my proposals.
 - Issue trackers of SciPy and statsmodels for faults in these functions.
 - TREC RAG and other retrieval benchmarks for a no-retrieval comparison. My search for criticism of the +1 / 0 / −1 scoring gave snippets only, and none that I rely on.
 - No source on comparing runs when the scores come from a model judge, beyond the notes already in this folder.
+
+---
+
+## Added after the first check of the plan, on 2026-12-31
+
+Found by `reuse-checker`, and not by the writer of this note. `implementer` added this part from its
+report.
+
+**The interval can contradict the exact test for right or wrong.** The arithmetic is that of
+`reuse-checker`, with no question lost. `implementer` ran `ci` of Inspect 0.3.298 on the same four
+cases and got the same lower ends:
+
+| Questions in the group | Gained | Lower end of the t interval | Exact McNemar test |
+|---|---|---|---|
+| 42 | 4 | +0.003 | needs 6 |
+| 42 | 5 | +0.017 | needs 6 (5 gives p = 0.0625) |
+| 23 | 4 | +0.006 | needs 6 |
+| 19 | 4 | +0.009 | needs 6 |
+
+So with 4 or 5 gained the interval leaves out 0, while the test says that this is not told from
+chance. The plan prints no interval for correctness and for the class "not attempted". This changes
+recommendation B above, which gave each figure an interval.
+
+**One more case of the exact test:** with 3 questions lost, 12 gained are needed (p = 0.035; 11 gives
+0.057). The run with no documents has 3 right answers in the main scoring, so no more can be lost.
+
+**The paired interval is a published method.** `reuse-checker` read section 4.2 of Miller raw
+(https://arxiv.org/html/2411.00640v1). `ci` on the differences gives the ordinary paired t interval. No
+ready paired comparison is installed: Inspect, `nltk`, `pandas` and `numpy` were searched. The nearest is
+`approxrand` in `nltk.metrics.scores`, which is for independent lists and does not fit.
+
+**Two packages that this note missed.** By the data of the packages and not by their source:
+
+| Package | License | Latest release | Use | Why not |
+|---|---|---|---|---|
+| `evalci` 0.1.0 | MIT | 2026-07-05 | 3 stars | Brings SciPy. Not mature |
+| `evalsig` 0.1.2 | Apache-2.0 | 2026-05-17 | 2 stars | Brings SciPy. Not mature |

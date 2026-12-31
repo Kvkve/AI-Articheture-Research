@@ -243,3 +243,40 @@ holds two or three answers, a read adds little [inf].
   call of this log follows from the solver, which sets none. It was not tried on a log.
 - No log of a run was opened. Nothing under `test_documents/` was opened.
 - Not verified: whether `events.jsonl` holds every tool result and the order of text and calls.
+
+## Added after the first check of the plan, on 2026-12-31
+
+Found and read by `reuse-checker`, and not by the writer of this note. `implementer` added this part
+from its report. The report is in the scratch folder of the session, so what matters is here.
+
+### Published splits of wrong answers of an agent that searches and reads
+
+This note missed them. **They take the place of the names of Barnett in the plan**: these papers are
+about an agent that searches and then reads, and Barnett describes a fixed pipeline. So the table
+under "How B1 and B6 fit together" is no longer what the plan does. `reuse-checker` read the named
+sections raw, and not the whole papers.
+
+| Paper | Its groups | A model for the split? | Code |
+|---|---|---|---|
+| arXiv 2608.02751, version 3 of 2026-08-28, CC BY 4.0, section 6.2, Figure 7 and appendix D.4 (https://arxiv.org/html/2608.02751) | Retrieval failure: no gold page surfaced. Selection failure: one surfaced and none was accessed. Synthesis failure: one was accessed and the answer is wrong | No, from the interaction traces, by `reuse-checker`. See below | `ielab/skim-search-agent`, Apache-2.0, 21 stars, no release. No ready function for the split was found |
+| arXiv 2609.14412, version 1 of 2026-09-13, CC BY 4.0, Table 7 (https://arxiv.org/html/2609.14412) | Never surfaced; surfaced and never previewed; previewed and never opened or cited; opened or cited and still wrong. The earliest stage holds | None named | `radinhamidi/Question-s-Gambit`, MIT, 13 stars |
+| arXiv 2608.01913, version 1, CC BY 4.0, section 4.3 (https://arxiv.org/html/2608.01913v1) | Retrieval gap and utilization gap. The second is split into all gold retrieved or only a part | No, on its main benchmark | `liuqi6777/search_agent`, Apache-2.0, 10 stars. Its README says that the analysis code is not released |
+| arXiv 2608.02011, version 2 of 2026-08-05, arXiv license (https://arxiv.org/html/2608.02011v2) | No read before the answer; wrong after a gold read; retrieval; the rest. The first match holds | No for the labels | The link to its repository gave 404 |
+
+- These are recent preprints and no packages. Their citations were not checked.
+- The first paper asks for at least one gold document. The plan asks for all listed ones, and says so.
+- A subagent that fetches pages then read section 6.2 with Figure 7 of the first paper and Table 7 of
+  the second word for word, for the main agent. It could not confirm from the text whether a model
+  takes part in the split of the first paper, and it saw appendix D.4 only as a summary.
+- Two names of Barnett do not fit, by the raw text: "Incomplete" is there for answers that are not
+  incorrect, and "Not in Context" is a step that drops documents, and no choice of an agent.
+
+### One more place for the facts of a tool call: `transcript().info`
+
+Inspect 0.3.298 has a public, documented call for facts of one's own in a log:
+`transcript().info(data, source=...)`. It writes an `InfoEvent`, in order, which the transcript of the
+viewer shows (https://inspect.aisi.org.uk/agent-custom.html, through a tool that sums a page up; the
+installed source was read too). An older note of the project, `inspect_pieces_for_task_5.md`, section B,
+has it. `state.metadata` is a way of Inspect too. The plan takes the metadata, because `samples_df`
+reads it directly, and `events_df` has no default column for the data of such an event and would need
+an `EventColumn`. Whether the viewer shows such an event well for this log was not tried.
