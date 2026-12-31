@@ -7,9 +7,11 @@ counterpart of `real_runs_prepared.md`, in this folder: what was prepared there,
 Corrected on the same day, after `reviewer` and the check for hand-made parts had read it. No figure
 changed.
 
-The paid runs used no outside work that `docs/sources.md` does not have already. One web page is
-cited, in section 3: the `methodology.md` of the dataset. The reading of the answers after the runs
-was a one-time read by one model. Section 3 says what exists for such a read.
+The paid runs used no outside work that `docs/sources.md` does not have already. Web pages are cited
+in section 3: the `methodology.md` of the dataset, and the pages of what exists for a read of
+answers. Section 7 cites the card of the dataset, and one paper through an older note. The reading
+of the answers after the runs was a one-time read by one model. Section 3 says what exists for such
+a read.
 
 Who says what:
 
@@ -174,8 +176,9 @@ Most categories hold one to four questions, so a figure of one category says lit
   scorings. Their right answer is that the documents do not say. By the reader, the agent said each
   time that it has no information on the thing that was asked, and made up no value.
 - **`qst_0361`**: right in three of six scorings of one and the same answer. Sonnet said no, yes, no,
-  and Haiku no, yes, yes. By the reader's judgement the answer is not right: the way to sort the
-  cases fits, and most of what the expected answer says on the reply of the support team is missing.
+  and Haiku no, yes, yes. The reader calls the answer borderline, and leans to "not right": the way
+  to sort the cases fits, and most of what the expected answer says on the reply of the support team
+  is missing.
   The judges saw the same gaps and differed on how much they weigh.
 - **`qst_0228`**, in the repeated runs only: section 5.
 
@@ -190,7 +193,8 @@ Sonnet, and 34 by that of Haiku.
 
 The text of the grader, `evaluation/judge_prompts/simpleqa_grader.txt`, says what the class means: the
 answer leaves out the important part of the expected answer, and nothing in it goes against the
-expected answer. Whether the answer says that it does not know plays no part in this.
+expected answer. Neither condition asks whether the answer says that it does not know, though such an
+answer is among the examples of the class.
 
 By the reader, the answers in the class looked like this: some say that they do not know, and some are
 long answers with many guesses. In the controls the class also holds texts that are off the topic. So
@@ -258,7 +262,7 @@ parts named afterwards what exists, as it read it on 2026-12-31:
   not read this page.
 - **Inspect Scout**, the package `inspect-scout`, 0.7.6 of 2026-12-30, MIT:
   https://github.com/meridianlabs-ai/inspect_scout. It reads the logs of Inspect and compares the
-  results of a scanner with labels. Its scanner with a model sends paid requests. The project's notes
+  results of a scanner with labels. Its scanner with a model sends paid requests when the model is a paid one. The project's notes
   have it at 0.7.2, for the search for keys and for tests of a judge, and never for reading answers.
 - **Docent**, the package `docent-python`, 0.1.88 of 2026-10-06, Apache-2.0:
   https://github.com/TransluceAI/docent. Only the data of its package was read, so how well it fits is
@@ -462,15 +466,23 @@ These are the main agent's readings, and no results.
     documents can also lose the rule facts.
   - One published way counts completeness only when the answer is judged correct, and 0 else: "BM25
     Wins at Scale", arXiv 2607.26497, as the table row that names this paper in
-    `running_and_scoring_questions.md`, in this folder, has it.
-  - That note calls this way "the official protocol". The `methodology.md` of the dataset, at the link
-    in section 3, says that correctness and completeness are judged apart, and gives no figure that
-    joins them. Which of the two is right was not looked into in this change.
-  - The two may not conflict. The same older note says that the headline score on the Hugging Face
-    card of the dataset is the mean over the questions of correctness times completeness. With a
-    verdict of yes or no for correctness, that is completeness when the answer is judged correct, and
-    0 else. So the joined figure may come from the card. `implementer` pointed this out. Nobody read
-    the card again for this change.
+    `running_and_scoring_questions.md`, in this folder, has it. That note calls this way "the
+    official protocol".
+  - It is the headline score of the dataset itself. The card of the dataset on Hugging Face,
+    https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench/raw/main/README.md, read on
+    2026-12-31, gives "Overall Score = mean(answer_correct × completeness)" as the figure by which
+    systems are ranked. Correctness is 0 or 1 there, so an answer that is judged wrong counts 0,
+    however complete it is.
+  - The `methodology.md` of the dataset, at the link in section 3, defines correctness and
+    completeness apart, and gives no figure that joins them. The card joins them. So the two sources
+    do not conflict.
+  - Who read the card: the check for hand-made parts, in its second read, and then the main agent,
+    both through a tool that fetches a page and reports what it says. `implementer` had pointed out
+    that the older note has this score. The card was read on the branch `main` and names no version.
+  - By the check for hand-made parts, reckoned from the figures of this note and not by a command of
+    the project: for the run with no knowledge this score is 3/42, about 0.071, by the first scoring
+    of Sonnet. Only the three `info_not_found` questions are judged right, and the one fact of each is
+    met. The rule facts of the four other questions add nothing to it.
 - Reading: the class "not attempted" is not the same as "the model said that it does not know". The
   controls show it: most texts that answer another question get this class too.
 
@@ -478,8 +490,8 @@ These are the main agent's readings, and no results.
 
 - No person read an answer or a verdict. No source that the project found measured the judge of this
   dataset against people.
-- Whether the official way of the dataset joins correctness and completeness in one figure. Section 7
-  has the two sources that do not say the same, and what may join them.
+- Whether the card of the dataset said the same at the tag `v1.0.0`. Section 7 has what it says on
+  the branch `main`.
 - The prices are from a price list and not from the invoice.
 - The kappa for correctness rests on 3 answers judged right among 42. It says little about hard
   cases. A run with documents will have more answers that are nearly right.
