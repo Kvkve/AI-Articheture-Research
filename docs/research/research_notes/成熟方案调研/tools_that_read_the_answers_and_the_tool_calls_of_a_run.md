@@ -286,7 +286,7 @@ an `EventColumn`. Whether the viewer shows such an event well for this log was n
 What the check for hand-made parts of part 1 of step 4 of task 6 looked at and did not take. It is
 here so that the next check does not search again. `reuse-checker` found and read these, before the
 build and in the read of the change. Nobody else checked them. `implementer` copied this part from its
-report, with its marks. It read web pages through a tool that sums a page up, but for the package data
+report, with its marks. `reuse-checker` read web pages through a tool that sums a page up, but for the package data
 of PyPI.
 
 - **`ToolCallError.type` of Inspect** (`inspect_ai/tool/_tool_call.py`, line 75, in the installed

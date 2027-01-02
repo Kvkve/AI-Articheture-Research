@@ -421,7 +421,7 @@ def test_an_answer_that_the_time_limit_stopped_is_in_a_group(
     # The last number is that of the answers that ended with an error.
     assert printed.startswith(f"{COUNTS}mockllm/planned 1 first 1 0 0 0 0 1 0 0\n")
     assert "a 1 first synthesis failure all all 1 1\n" in printed
-    assert "An answer that the time limit stopped has a verdict" in printed
+    assert "An answer that the time limit stopped is judged like any other" in printed
 
 
 def test_a_log_with_no_finished_answer_has_no_wrong_one(

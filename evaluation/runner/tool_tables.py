@@ -83,7 +83,8 @@ LIMITS_OF_THE_SPLIT = (
     "found or not read need not be the cause.\n"
     "A listed document that is not in the index can never be found. A wrong answer to\n"
     "its question is always a retrieval failure, whatever the agent did.\n"
-    "An answer that the time limit stopped has a verdict, so it is in a group by it.\n"
+    "An answer that the time limit stopped is judged like any other, and the table\n"
+    "does not mark it.\n"
     "The list of documents may be incomplete, and no person checked the verdicts."
 )
 
@@ -255,7 +256,8 @@ def add_groups(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
     # One row for each answer in each scoring of its correctness. For an answer that
     # ended with an error no judge was asked, so it has no score of any kind. It gets
     # no group, and stays in the table. An answer that the time limit stopped has
-    # scores, and gets a group.
+    # scores, and is judged like any other: it gets a group, which counts when it is
+    # judged wrong.
     answer = ["id", "epoch"]
     sets = samples[[*answer, "question_set"]].fillna({"question_set": NO_SET_NAMED})
     with_groups = group_answers(leave_out_failed_answers(samples))
