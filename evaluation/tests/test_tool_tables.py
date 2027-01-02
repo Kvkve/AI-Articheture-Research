@@ -286,7 +286,8 @@ def test_the_log_of_a_real_agent_that_used_up_its_turns(
 
 COUNTS = (
     "judge scoring set of the question answers judged right no listed document "
-    "retrieval failure selection failure synthesis failure no verdict not finished\n"
+    "retrieval failure selection failure synthesis failure no verdict "
+    "ended with an error\n"
 )
 WRONG_ANSWERS = (
     "question run set of the question group listed documents found "
@@ -403,6 +404,24 @@ def test_an_answer_that_was_scored_later_is_in_a_group_with_its_old_error(
     printed = split(log_file, capsys)
     assert "mockllm/one 1 first 1 0 0 0 0 0 1 0\n" in printed
     assert "mockllm/other 1 first 1 0 0 1 0 0 0 0\n" in printed
+
+
+def test_an_answer_that_the_time_limit_stopped_is_in_a_group(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sample = answered(
+        "a", listed="d1", found="d1", read="d1", reaches_the_time_limit=True
+    )
+    log_file = make_log(tmp_path, [PlannedJudge(ALL_WRONG)], sample)
+    [stopped] = read_log(log_file).samples or []
+    assert stopped.limit is not None
+    assert stopped.error is None
+
+    printed = split(log_file, capsys)
+    # The last number is that of the answers that ended with an error.
+    assert printed.startswith(f"{COUNTS}mockllm/planned 1 first 1 0 0 0 0 1 0 0\n")
+    assert "a 1 first synthesis failure all all 1 1\n" in printed
+    assert "An answer that the time limit stopped has a verdict" in printed
 
 
 def test_a_log_with_no_finished_answer_has_no_wrong_one(

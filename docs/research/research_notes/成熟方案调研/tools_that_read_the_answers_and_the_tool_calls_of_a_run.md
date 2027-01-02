@@ -280,3 +280,30 @@ installed source was read too). An older note of the project, `inspect_pieces_fo
 has it. `state.metadata` is a way of Inspect too. The plan takes the metadata, because `samples_df`
 reads it directly, and `events_df` has no default column for the data of such an event and would need
 an `EventColumn`. Whether the viewer shows such an event well for this log was not tried.
+
+## Added after the build of part 1, on 2027-01-02
+
+What the check for hand-made parts of part 1 of step 4 of task 6 looked at and did not take. It is
+here so that the next check does not search again. `reuse-checker` found and read these, before the
+build and in the read of the change. Nobody else checked them. `implementer` copied this part from its
+report, with its marks. It read web pages through a tool that sums a page up, but for the package data
+of PyPI.
+
+- **`ToolCallError.type` of Inspect** (`inspect_ai/tool/_tool_call.py`, line 75, in the installed
+  0.3.298): "parsing", "limit", "approval", "unknown" and others. It is a near list of names for the
+  outcome of a call, and only a list. None of the names clearly means "the calls of this answer are
+  used up".
+- **Packages.** None of them replaces a part.
+
+  | Package | What the check wrote |
+  |---|---|
+  | `ragdiag` 0.1.1 (https://pypi.org/project/ragdiag/) | MIT, 2026-09-04. Releases on one day only, not mature |
+  | `agent-failure-debugger` 0.4.0 (https://pypi.org/project/agent-failure-debugger/) and `llm-failure-atlas` 0.1.5 (https://pypi.org/project/llm-failure-atlas/) | Both 2026-04-28. About a month of releases. License not verified |
+  | `triage-agent` 1.1.0 (https://pypi.org/project/triage-agent/) | 2026-12-18. Sorts why an agent failed, by its search summary only. License and use not verified |
+  | `tool-scorer` 1.6.0 (https://pepy.tech/projects/tool-scorer) | Apache-2.0, 2026-03-20, by a search summary. Compares calls with an expected path. It counts no empty search and no refusal |
+  | Pydantic Evals 2.85.0 (https://pydantic.dev/docs/ai/evals/evaluators/agentic/) | MIT. Fixed checks on traces, such as repeated calls and budgets. This log has no such traces. Release date not verified |
+- **SearchAuditor** (https://arxiv.org/abs/2608.05212): a model does the attribution. The check found
+  no code link.
+- **Inspect Viz** (https://meridianlabs-ai.github.io/inspect_viz/view-tool-calls.html): a view of tool
+  calls. By the search summary it reads messages, which this log does not have. The same search found
+  no ready function for a table of tool calls over an Inspect log.

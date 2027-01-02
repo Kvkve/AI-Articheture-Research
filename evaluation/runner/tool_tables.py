@@ -39,7 +39,7 @@ SYNTHESIS_FAILURE = "synthesis failure"
 
 JUDGED_RIGHT = "judged right"
 NO_VERDICT = "no verdict"
-NOT_FINISHED = "not finished"
+ENDED_WITH_AN_ERROR = "ended with an error"
 
 OUTCOMES = [
     JUDGED_RIGHT,
@@ -48,7 +48,7 @@ OUTCOMES = [
     SELECTION_FAILURE,
     SYNTHESIS_FAILURE,
     NO_VERDICT,
-    NOT_FINISHED,
+    ENDED_WITH_AN_ERROR,
 ]
 
 QUESTION_SET = "set of the question"
@@ -83,6 +83,7 @@ LIMITS_OF_THE_SPLIT = (
     "found or not read need not be the cause.\n"
     "A listed document that is not in the index can never be found. A wrong answer to\n"
     "its question is always a retrieval failure, whatever the agent did.\n"
+    "An answer that the time limit stopped has a verdict, so it is in a group by it.\n"
     "The list of documents may be incomplete, and no person checked the verdicts."
 )
 
@@ -251,15 +252,17 @@ def group_answers(answers: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_groups(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
-    # One row for each answer in each scoring of its correctness. An answer that the
-    # agent did not finish has no verdict and no group, and stays in the table.
+    # One row for each answer in each scoring of its correctness. For an answer that
+    # ended with an error no judge was asked, so it has no score of any kind. It gets
+    # no group, and stays in the table. An answer that the time limit stopped has
+    # scores, and gets a group.
     answer = ["id", "epoch"]
     sets = samples[[*answer, "question_set"]].fillna({"question_set": NO_SET_NAMED})
-    finished = group_answers(leave_out_failed_answers(samples))
+    with_groups = group_answers(leave_out_failed_answers(samples))
     return (
         verdicts[verdicts["score"] == CORRECTNESS]
         .merge(sets, on=answer)
-        .merge(finished, on=answer, how="left")
+        .merge(with_groups, on=answer, how="left")
         .rename(columns={"question_set": QUESTION_SET})
     )
 
@@ -267,7 +270,7 @@ def add_groups(samples: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
 def count_groups(grouped: pd.DataFrame) -> pd.DataFrame:
     outcome = grouped["group"].case_when(
         [
-            (grouped["group"].isna(), NOT_FINISHED),
+            (grouped["group"].isna(), ENDED_WITH_AN_ERROR),
             (grouped["verdict"].isna(), NO_VERDICT),
             (grouped["verdict"].eq("yes").fillna(False), JUDGED_RIGHT),
         ]
@@ -281,7 +284,7 @@ def count_groups(grouped: pd.DataFrame) -> pd.DataFrame:
 def list_wrong_answers(grouped: pd.DataFrame) -> pd.DataFrame:
     # One row for each answer that one scoring or more judged wrong. Its group rests
     # on the log only, so it is the same in every scoring. groupby leaves out the
-    # answers with no group, which did not finish.
+    # answers with no group, which ended with an error.
     about_an_answer = [
         "id",
         "epoch",

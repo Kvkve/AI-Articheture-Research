@@ -215,7 +215,7 @@ def print_tables(log: EvalLog) -> None:
         if not classes.empty:
             print(f"\n{WHAT_YES_AND_NO_MEAN}")
 
-    # These two also count the answers that did not finish.
+    # These two also count the answers that ended with an error.
     print_tools(log, all_samples)
     print_split(log, all_samples)
 
