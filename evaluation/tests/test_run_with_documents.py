@@ -84,8 +84,22 @@ def test_a_run_records_the_documents_and_no_text_of_a_result(
     assert sample.scores is not None
     assert sample.scores["document_recall"].value == 0.5
     assert sample.metadata["answer_report"]["tool_calls"][:2] == [
-        {"name": "search", "arguments": {"query": "bridge"}, "worked": True},
-        {"name": "read_document", "arguments": {"id": "none"}, "worked": True},
+        {
+            "name": "search",
+            "arguments": {"query": "bridge"},
+            "worked": True,
+            "outcome": "worked",
+            "results_found": 2,
+            "result_error": None,
+        },
+        {
+            "name": "read_document",
+            "arguments": {"id": "none"},
+            "worked": True,
+            "outcome": "worked",
+            "results_found": None,
+            "result_error": "unknown_id",
+        },
     ]
     whole_log = log.model_dump_json()
     for word in ("walnut", "pelican", "next_start_index", "No document has this id"):

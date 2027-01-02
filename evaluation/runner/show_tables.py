@@ -1,4 +1,4 @@
-"""Print how far the judges of a kept log can be trusted.
+"""Print how far the judges of a kept log can be trusted, and what the agent did.
 
 Start it from the folder evaluation/, with a log of a run or of the controls:
 
@@ -20,6 +20,7 @@ from nltk.metrics.agreement import AnnotationTask
 from runner.run_controls import CONTROLS_TASK
 from runner.score_again import WrongLogError, read_log
 from runner.scorers import COMPLETENESS, CORRECTNESS
+from runner.tool_tables import print_split, print_tools
 from runner.verdicts import (
     CLASS_NOT_ATTEMPTED,
     ITEM,
@@ -157,7 +158,8 @@ def print_table(table: pd.DataFrame) -> None:
 def print_tables(log: EvalLog) -> None:
     if not log.samples:
         raise WrongLogError("This log holds no question.")
-    samples = read_samples(log)
+    all_samples = read_samples(log)
+    samples = all_samples
     is_controls = log.eval.task == CONTROLS_TASK
     print(f"Log: {log.location}")
     print(f"Status: {log.status}")
@@ -213,11 +215,16 @@ def print_tables(log: EvalLog) -> None:
         if not classes.empty:
             print(f"\n{WHAT_YES_AND_NO_MEAN}")
 
+    # These two also count the answers that did not finish.
+    print_tools(log, all_samples)
+    print_split(log, all_samples)
+
 
 def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="runner.show_tables",
-        description="Print how far the judges of a kept log can be trusted.",
+        description="Print how far the judges of a kept log can be trusted, and "
+        "what the agent did with its tools.",
     )
     parser.add_argument(
         "log_file", type=Path, help="the log of a run or of the controls"
