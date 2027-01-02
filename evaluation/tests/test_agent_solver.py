@@ -80,7 +80,14 @@ def test_the_log_holds_what_an_answer_with_a_tool_call_used(
     assert sample.output.completion == "Let me look. The word is maple."
     report = sample.metadata["answer_report"]
     assert report["tool_calls"] == [
-        {"name": "read_note", "arguments": {"name": "trees"}, "worked": True}
+        {
+            "name": "read_note",
+            "arguments": {"name": "trees"},
+            "worked": True,
+            "outcome": "worked",
+            "results_found": None,
+            "result_error": None,
+        }
     ]
     assert report["model_requests"] == 2
     assert [tokens["input"] for tokens in report["tokens_of_each_request"]] == [
@@ -156,6 +163,7 @@ def test_a_question_that_fails_before_its_answer_begins_has_the_same_keys(
         "attempts_given_up": 0,
         "documents_found": [],
         "documents_read": [],
+        "texts_before_a_tool_call": 0,
     }
     assert answered.output.completion == "Fine."
     assert answered.metadata.keys() == failed.metadata.keys()

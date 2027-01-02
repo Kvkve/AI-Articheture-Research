@@ -34,6 +34,8 @@ def read_samples(log: EvalLog) -> pd.DataFrame:
         columns=[
             SampleColumn("id", path="id", required=True, type=str),
             SampleColumn("epoch", path="epoch", required=True),
+            SampleColumn("error", path="error"),
+            SampleColumn("question_set", path="metadata.project.set"),
             SampleColumn("metadata_*", path="metadata"),
             *SampleScores,
         ],

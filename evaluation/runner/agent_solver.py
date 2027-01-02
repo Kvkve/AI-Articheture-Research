@@ -7,9 +7,47 @@ from typing import Any
 
 from inspect_ai.model import ModelOutput
 from inspect_ai.solver import Generate, Solver, TaskState, solver
+from pydantic import ValidationError
 
-from app.agent import Agent, AnswerPiece, AnswerReport
-from app.knowledge_tools import documents_of
+from app.agent import (
+    TOOL_CALL_REFUSED_TEXT,
+    TOOL_FAILED_TEXT,
+    Agent,
+    AnswerPiece,
+    AnswerReport,
+    ReportedToolCall,
+)
+from app.knowledge_tools import (
+    NO_PART_FITS,
+    NO_RESULT_FITS,
+    QUERY_TOO_LONG,
+    READ_DOCUMENT,
+    SEARCH,
+    START_BEHIND_THE_END,
+    UNKNOWN_ID,
+    SearchResults,
+    ToolError,
+    documents_of,
+)
+
+# How a tool call ended, for the log. The tables of tool_tables.py read these names.
+WORKED = "worked"
+REFUSED_AT_THE_LIMIT = "refused_at_the_limit"
+FUNCTION_FAILED = "function_failed"
+# For example a wrong argument, or a tool that does not exist.
+OTHER_REASON = "other_reason"
+NOT_ENDED = "not_ended"
+
+# The log names the error of a result and does not hold its text. A test fails when
+# the product gets a text that is not here.
+ERROR_NAMES = {
+    QUERY_TOO_LONG: "query_too_long",
+    NO_RESULT_FITS: "no_result_fits",
+    UNKNOWN_ID: "unknown_id",
+    START_BEHIND_THE_END: "start_behind_the_end",
+    NO_PART_FITS: "no_part_fits",
+}
+ERROR_WITH_NO_NAME = "error_with_no_name"
 
 
 class AnswerText:
@@ -20,11 +58,17 @@ class AnswerText:
         # Kept apart, because the runtime can give up an attempt and make the
         # same call of the model again. Only the pieces of that call are void.
         self._text_of_this_call = ""
+        # How many calls of the model wrote a text and were followed by a further
+        # call. The pieces do not say why a further call came. So a call that
+        # follows a text cut at the limit of output tokens counts too.
+        self.texts_before_a_further_call = 0
 
     def take(self, piece: AnswerPiece) -> None:
         if piece.kind == "text":
             self._text_of_this_call += piece.text
         elif piece.kind == "further_model_call":
+            if self._text_of_this_call.strip():
+                self.texts_before_a_further_call += 1
             self._text_of_ended_calls += self._text_of_this_call
             self._text_of_this_call = ""
         elif piece.kind == "attempt_given_up":
@@ -34,12 +78,61 @@ class AnswerText:
         return self._text_of_ended_calls + self._text_of_this_call
 
 
+def how_it_ended(call: ReportedToolCall) -> str:
+    if call.worked is None:
+        return NOT_ENDED
+    if call.worked:
+        return WORKED
+    result = call.result or ""
+    # The runtime puts words of its own in front of this text, so the two are not
+    # equal.
+    if TOOL_CALL_REFUSED_TEXT in result:
+        return REFUSED_AT_THE_LIMIT
+    if result == TOOL_FAILED_TEXT:
+        return FUNCTION_FAILED
+    return OTHER_REASON
+
+
+def count_results(call: ReportedToolCall) -> int | None:
+    if call.name != SEARCH or not call.worked or call.result is None:
+        return None
+    try:
+        return len(SearchResults.model_validate_json(call.result).results)
+    except ValidationError:
+        # A result with the field "error", or a text of another shape.
+        return None
+
+
+def name_error(call: ReportedToolCall) -> str | None:
+    if call.name not in (SEARCH, READ_DOCUMENT) or not call.worked:
+        return None
+    if call.result is None:
+        return None
+    try:
+        text = ToolError.model_validate_json(call.result).error
+    except ValidationError:
+        return None
+    return ERROR_NAMES.get(text, ERROR_WITH_NO_NAME)
+
+
+def short_form_of(call: ReportedToolCall) -> dict[str, Any]:
+    # Made while an answer ends, also one that failed. So it must take every report:
+    # an error from here would hide the one of the answer.
+    return {
+        "outcome": how_it_ended(call),
+        "results_found": count_results(call),
+        "result_error": name_error(call),
+    }
+
+
 def report_for_the_log(report: AnswerReport) -> dict[str, Any]:
     # The log holds no text of a result: with documents it would hold their
-    # text. The ids of the documents are in two lists of their own.
+    # text. A short form takes its place. The ids of the documents are in two lists
+    # of their own.
     logged = asdict(report)
-    for call in logged["tool_calls"]:
-        del call["result"]
+    for logged_call, call in zip(logged["tool_calls"], report.tool_calls, strict=True):
+        del logged_call["result"]
+        logged_call.update(short_form_of(call))
     return logged
 
 
@@ -63,6 +156,7 @@ def ask_the_agent(agent: Agent, model_name: str) -> Solver:
             # that were read.
             documents_found=[],
             documents_read=[],
+            texts_before_a_tool_call=0,
         )
         conversation_id = await agent.start_conversation()
         answer = await agent.begin_answer(conversation_id, state.input_text)
@@ -95,6 +189,7 @@ def ask_the_agent(agent: Agent, model_name: str) -> Solver:
                 attempts_given_up=attempts_given_up,
                 documents_found=[document.id for document in documents.found],
                 documents_read=[document.id for document in documents.read],
+                texts_before_a_tool_call=text.texts_before_a_further_call,
             )
         return state
 
